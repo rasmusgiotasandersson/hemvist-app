@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Workspace server: serves a project's file tree and edits its files.
+
+Usage: uv run .template/workspace/server.py [--root DIR] [--port N]
+Standard library only. Binds to localhost.
+"""
+import argparse
+import json
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+HERE = Path(__file__).parent
+SKIP = {".git", ".venv", "node_modules", "__pycache__", ".DS_Store"}
+INBOX = "inbox"
+
+
+def tree(d: Path, root: Path):
+    out = []
+    for p in sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
+        if p.name in SKIP:
+            continue
+        rel = p.relative_to(root).as_posix()
+        if p.is_dir():
+            out.append({"name": p.name, "path": rel, "dir": True, "children": tree(p, root)})
+        else:
+            out.append({"name": p.name, "path": rel, "dir": False})
+    return out
+
+
+def make_handler(root: Path):
+    def safe(rel: str) -> Path:
+        p = (root / rel).resolve()
+        if p != root and root not in p.parents:
+            raise PermissionError(rel)
+        return p
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def reply(self, code, body, ctype="application/json"):
+            data = body if isinstance(body, bytes) else (
+                body.encode() if isinstance(body, str) else json.dumps(body).encode())
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def route(self, method):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length).decode() if length else ""
+            try:
+                if method == "GET" and u.path == "/":
+                    return self.reply(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+                if method == "GET" and u.path == "/api/tree":
+                    return self.reply(200, {"name": root.name, "children": tree(root, root)})
+                if method == "GET" and u.path == "/api/file":
+                    return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
+                if method == "PUT" and u.path == "/api/file":
+                    p = safe(q["path"])
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(body)
+                    return self.reply(200, {"path": p.relative_to(root).as_posix()})
+                if method == "POST" and u.path == "/api/new":
+                    req = json.loads(body or "{}")
+                    if req.get("dir"):
+                        safe(req["path"]).mkdir(parents=True, exist_ok=True)
+                        return self.reply(200, {"path": req["path"]})
+                    rel = req.get("path") or f"{INBOX}/{datetime.now():%Y-%m-%d-%H%M%S}.md"
+                    p = safe(rel)
+                    if p.exists():
+                        return self.reply(409, {"error": "exists"})
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text("")
+                    return self.reply(200, {"path": p.relative_to(root).as_posix()})
+                return self.reply(404, {"error": "not found"})
+            except PermissionError:
+                return self.reply(403, {"error": "outside project"})
+            except (FileNotFoundError, KeyError, IsADirectoryError):
+                return self.reply(404, {"error": "not found"})
+
+        def do_GET(self):
+            self.route("GET")
+
+        def do_PUT(self):
+            self.route("PUT")
+
+        def do_POST(self):
+            self.route("POST")
+
+    return Handler
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--port", type=int, default=8765)
+    a = ap.parse_args()
+    root = Path(a.root).resolve()
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root))
+    print(f"workspace for {root} at http://localhost:{a.port}", flush=True)
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

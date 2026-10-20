@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/dist/toastui-editor.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/dist/theme/toastui-editor-dark.css">
+<style>
+  :root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --side:#f5f5f7; --accent:#0a66c2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1c1c1e; --fg:#f2f2f7; --muted:#98989f; --line:#38383a; --side:#242426; --accent:#4da3ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; font:14px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  #side { width:280px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #bar { padding:10px; display:flex; gap:6px; border-bottom:1px solid var(--line); }
+  button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; flex:1; }
+  #tree { overflow:auto; padding:6px 0; flex:1; }
+  .row { padding:3px 10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row:hover { background:var(--line); }
+  .row.sel { background:var(--accent); color:#fff; }
+  .dir { color:var(--muted); font-weight:600; }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #head { padding:10px 16px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; justify-content:space-between; }
+  #editor { flex:1; min-height:0; }
+  #empty { margin:auto; color:var(--muted); }
+  .toastui-editor-defaultUI { border:none; }
+</style>
+</head>
+<body>
+<div id="side">
+  <div id="bar">
+    <button class="primary" id="note">+ Note</button>
+    <button id="newfile" title="New file at a path">File</button>
+    <button id="newdir" title="New folder">Folder</button>
+  </div>
+  <div id="tree"></div>
+</div>
+<div id="main">
+  <div id="head"><span id="path"></span><span id="status"></span></div>
+  <div id="empty">Select a file, or start a note.</div>
+  <div id="editor" hidden></div>
+</div>
+<script type="module">
+import Editor from "https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/+esm";
+const $ = s => document.querySelector(s);
+let editor, current = null, timer = null, loading = false;
+const open = new Set(JSON.parse(localStorage.getItem('open') || '["inbox"]'));
+
+async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
+const q = p => encodeURIComponent(p);
+
+function render(nodes, el, depth) {
+  for (const n of nodes) {
+    const d = document.createElement('div');
+    d.className = 'row' + (n.dir ? ' dir' : '') + (n.path === current ? ' sel' : '');
+    d.style.paddingLeft = (10 + depth * 14) + 'px';
+    d.textContent = (n.dir ? (open.has(n.path) ? '▾ ' : '▸ ') : '') + n.name;
+    d.onclick = () => n.dir ? toggle(n.path) : openFile(n.path);
+    el.append(d);
+    if (n.dir && open.has(n.path)) render(n.children, el, depth + 1);
+  }
+}
+async function loadTree() {
+  const t = await (await api('/api/tree')).json();
+  const el = $('#tree'); el.innerHTML = ''; render(t.children, el, 0);
+}
+function toggle(p) {
+  open.has(p) ? open.delete(p) : open.add(p);
+  localStorage.setItem('open', JSON.stringify([...open])); loadTree();
+}
+function ensureEditor() {
+  if (editor) return;
+  $('#editor').hidden = false; $('#empty').hidden = true;
+  editor = new Editor({
+    el: $('#editor'), height: '100%', initialEditType: 'wysiwyg', previewStyle: 'vertical',
+    hideModeSwitch: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', usageStatistics: false,
+    events: { change: () => { if (!loading) scheduleSave(); } },
+  });
+}
+async function openFile(p) {
+  await save();
+  ensureEditor();
+  const text = await (await api('/api/file?path=' + q(p))).text();
+  loading = true; editor.setMarkdown(text); loading = false; editor.focus();
+  current = p; $('#path').textContent = p; $('#status').textContent = '';
+  loadTree();
+}
+function scheduleSave() { $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
+async function save() {
+  clearTimeout(timer); timer = null;
+  if (!current || !editor) return;
+  await api('/api/file?path=' + q(current), { method: 'PUT', body: editor.getMarkdown() });
+  $('#status').textContent = 'saved';
+}
+async function create(body) {
+  const r = await api('/api/new', { method: 'POST', body: JSON.stringify(body) });
+  const { path } = await r.json();
+  const parts = path.split('/'); for (let i = 1; i < parts.length; i++) open.add(parts.slice(0, i).join('/'));
+  if (!body.dir) await openFile(path); else loadTree();
+}
+$('#note').onclick = () => create({});
+$('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
+$('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
+window.addEventListener('beforeunload', () => { if (timer) save(); });
+loadTree();
+Object.assign(window, { toggle });
+</script>
+</body>
+</html>
