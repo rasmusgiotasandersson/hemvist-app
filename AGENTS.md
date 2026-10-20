@@ -167,6 +167,12 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   never a fabricated address. Keeps agent commits attributable and
   machine-parseable (by name for model-level, by domain for vendor-level)
   for future metrics, regardless of which tool is used.
+- Local servers the person uses (the workspace, a dashboard, a generated
+  app) are the agent's to run. Start the server yourself, in the
+  background, and give the person the URL; don't hand them a command.
+  Restart it after any change to server code or when it stops
+  responding, and say that you did. Check that it answers before
+  reporting it as up.
 - Everything above — including this document — is open to revision at any
   time. Nothing here is fixed by precedent; if something stops fitting,
   say so and change it. Removing content that's gone stale (e.g. steps
