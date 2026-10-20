@@ -61,11 +61,13 @@ def make_handler(root: Path):
                     return self.reply(200, {"name": root.name, "children": tree(root, root)})
                 if method == "GET" and u.path == "/api/file":
                     return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
+                if method == "GET" and u.path == "/api/stat":
+                    return self.reply(200, {"mtime": safe(q["path"]).stat().st_mtime_ns})
                 if method == "PUT" and u.path == "/api/file":
                     p = safe(q["path"])
                     p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_text(body)
-                    return self.reply(200, {"path": p.relative_to(root).as_posix()})
+                    return self.reply(200, {"path": p.relative_to(root).as_posix(), "mtime": p.stat().st_mtime_ns})
                 if method == "POST" and u.path == "/api/new":
                     req = json.loads(body or "{}")
                     if req.get("dir"):
@@ -81,6 +83,8 @@ def make_handler(root: Path):
                 return self.reply(404, {"error": "not found"})
             except PermissionError:
                 return self.reply(403, {"error": "outside project"})
+            except UnicodeDecodeError:
+                return self.reply(415, {"error": "not a text file"})
             except (FileNotFoundError, KeyError, IsADirectoryError):
                 return self.reply(404, {"error": "not found"})
 

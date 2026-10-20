@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/dist/toastui-editor.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/dist/theme/toastui-editor-dark.css">
 <style>
   :root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --side:#f5f5f7; --accent:#0a66c2; }
   @media (prefers-color-scheme: dark) {
@@ -24,9 +22,21 @@
   .dir { color:var(--muted); font-weight:600; }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; }
   #head { padding:10px 16px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; justify-content:space-between; }
-  #editor { flex:1; min-height:0; }
+  #editor { flex:1; min-height:0; overflow:auto; }
+  #plain { flex:1; border:none; outline:none; resize:none; padding:20px 24px; background:var(--bg); color:var(--fg); font:13px/1.5 ui-monospace, Menlo, monospace; tab-size:4; }
   #empty { margin:auto; color:var(--muted); }
-  .toastui-editor-defaultUI { border:none; }
+  .ProseMirror { max-width:860px; margin:0; padding:28px 32px 120px; outline:none; font-size:16px; line-height:1.6; min-height:100%; }
+  .ProseMirror h1, .ProseMirror h2, .ProseMirror h3 { line-height:1.25; margin:1.4em 0 .5em; }
+  .ProseMirror h1 { font-size:1.9em; } .ProseMirror h2 { font-size:1.5em; } .ProseMirror h3 { font-size:1.2em; }
+  .ProseMirror p { margin:.6em 0; }
+  .ProseMirror code { background:var(--side); padding:1px 5px; border-radius:4px; font-size:.9em; }
+  .ProseMirror pre { background:var(--side); padding:12px 14px; border-radius:8px; overflow:auto; }
+  .ProseMirror pre code { background:none; padding:0; }
+  .ProseMirror blockquote { border-left:3px solid var(--line); margin:.8em 0; padding-left:14px; color:var(--muted); }
+  .ProseMirror hr { border:none; border-top:1px solid var(--line); margin:1.5em 0; }
+  .ProseMirror table { border-collapse:collapse; } .ProseMirror td, .ProseMirror th { border:1px solid var(--line); padding:4px 10px; }
+  .ProseMirror ul[data-type="taskList"] { list-style:none; padding-left:.4em; }
+  .ProseMirror ul[data-type="taskList"] li { display:flex; gap:8px; }
 </style>
 </head>
 <body>
@@ -42,9 +52,32 @@
   <div id="head"><span id="path"></span><span id="status"></span></div>
   <div id="empty">Select a file, or start a note.</div>
   <div id="editor" hidden></div>
+  <textarea id="plain" hidden spellcheck="false"></textarea>
 </div>
+<script type="importmap">
+{ "imports": {
+  "@tiptap/core": "https://esm.sh/@tiptap/core@2.27.3",
+  "@tiptap/pm/": "https://esm.sh/@tiptap/pm@2.27.3/",
+  "@tiptap/starter-kit": "https://esm.sh/@tiptap/starter-kit@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-hard-break": "https://esm.sh/@tiptap/extension-hard-break@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "tiptap-markdown": "https://esm.sh/tiptap-markdown@0.8.10?external=@tiptap/core,@tiptap/pm"
+} }
+</script>
 <script type="module">
-import Editor from "https://cdn.jsdelivr.net/npm/@toast-ui/editor@3.2.2/+esm";
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { Markdown } from "tiptap-markdown";
+import HardBreak from "@tiptap/extension-hard-break";
+
+// A line break is saved as a plain newline, the way it was written, not as "\\" or two trailing spaces.
+const PlainBreak = HardBreak.extend({
+  addStorage() {
+    return { markdown: { serialize(state, node, parent, index) {
+      for (let i = index + 1; i < parent.childCount; i++)
+        if (parent.child(i).type !== node.type) { state.write('\n'); return; }
+    }, parse: {} } };
+  },
+});
 const $ = s => document.querySelector(s);
 let editor, current = null, timer = null, loading = false;
 const open = new Set(JSON.parse(localStorage.getItem('open') || '["inbox"]'));
@@ -63,50 +96,96 @@ function render(nodes, el, depth) {
     if (n.dir && open.has(n.path)) render(n.children, el, depth + 1);
   }
 }
-async function loadTree() {
-  const t = await (await api('/api/tree')).json();
-  const el = $('#tree'); el.innerHTML = ''; render(t.children, el, 0);
+let treeJson = '';
+async function loadTree(force) {
+  const raw = await (await api('/api/tree')).text();
+  if (!force && raw === treeJson) return;
+  treeJson = raw;
+  const el = $('#tree'); el.innerHTML = ''; render(JSON.parse(raw).children, el, 0);
 }
 function toggle(p) {
   open.has(p) ? open.delete(p) : open.add(p);
-  localStorage.setItem('open', JSON.stringify([...open])); loadTree();
+  localStorage.setItem('open', JSON.stringify([...open])); loadTree(true);
 }
+const isMd = p => /\.(md|markdown)$/i.test(p);
+let plain = false;
 function ensureEditor() {
   if (editor) return;
-  $('#editor').hidden = false; $('#empty').hidden = true;
   editor = new Editor({
-    el: $('#editor'), height: '100%', initialEditType: 'wysiwyg', previewStyle: 'vertical',
-    hideModeSwitch: false, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', usageStatistics: false,
-    events: { change: () => { if (!loading) scheduleSave(); } },
+    element: $('#editor'),
+    extensions: [StarterKit.configure({ hardBreak: false }), PlainBreak, Markdown.configure({ html: false, tightLists: true, breaks: true })],
+    onUpdate: () => { if (!loading) scheduleSave(); },
   });
 }
+$('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
+// Markdown files get the WYSIWYG editor; everything else (scripts, hooks, config) is edited as plain text, byte for byte.
+function showMode(p) {
+  plain = !isMd(p); if (!plain) ensureEditor();
+  $('#editor').hidden = plain; $('#plain').hidden = !plain; $('#empty').hidden = true;
+}
+const getText = () => plain ? $('#plain').value : editor.storage.markdown.getMarkdown().replace(/\n*$/, '\n');
+function setText(t) {
+  loading = true;
+  if (plain) $('#plain').value = t; else editor.commands.setContent(t, false);
+  loading = false;
+}
+let mtime = null;
 async function openFile(p) {
   await save();
-  ensureEditor();
-  const text = await (await api('/api/file?path=' + q(p))).text();
-  loading = true; editor.setMarkdown(text); loading = false; editor.focus();
-  current = p; $('#path').textContent = p; $('#status').textContent = '';
-  loadTree();
+  const res = await fetch('/api/file?path=' + q(p));
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#plain').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (!res.ok) throw new Error(res.status);
+  const text = await res.text();
+  mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
+  showMode(p); setText(text);
+  if (plain) $('#plain').focus(); else editor.commands.focus('end');
+  current = p; history.replaceState(null, '', '#' + p);
+  $('#path').textContent = p; $('#status').textContent = '';
+  loadTree(true);
 }
 function scheduleSave() { $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
 async function save() {
   clearTimeout(timer); timer = null;
-  if (!current || !editor) return;
-  await api('/api/file?path=' + q(current), { method: 'PUT', body: editor.getMarkdown() });
+  if (!current) return;
+  const r = await api('/api/file?path=' + q(current), { method: 'PUT', body: getText() });
+  mtime = (await r.json()).mtime;
   $('#status').textContent = 'saved';
 }
+// Hot reload: pick up changes made on disk (by the agent, git, another tool) unless there are unsaved edits.
+async function poll() {
+  try {
+    await loadTree();
+    if (!current || timer) return;
+    const st = await fetch('/api/stat?path=' + q(current));
+    if (!st.ok) { $('#status').textContent = 'deleted on disk'; return; }
+    const m = (await st.json()).mtime;
+    if (m === mtime) return;
+    const text = await (await api('/api/file?path=' + q(current))).text();
+    if (timer) return;
+    if (plain) {
+      const t = $('#plain'), a = t.selectionStart, b = t.selectionEnd;
+      setText(text); t.setSelectionRange(Math.min(a, text.length), Math.min(b, text.length));
+    } else {
+      const { from, to } = editor.state.selection;
+      setText(text);
+      const max = editor.state.doc.content.size;
+      editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+    }
+    mtime = m; $('#status').textContent = 'updated from disk';
+  } catch (e) { /* server restarting; try again next tick */ }
+}
+setInterval(poll, 2000);
 async function create(body) {
   const r = await api('/api/new', { method: 'POST', body: JSON.stringify(body) });
   const { path } = await r.json();
   const parts = path.split('/'); for (let i = 1; i < parts.length; i++) open.add(parts.slice(0, i).join('/'));
-  if (!body.dir) await openFile(path); else loadTree();
+  if (!body.dir) await openFile(path); else loadTree(true);
 }
 $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
 $('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
 window.addEventListener('beforeunload', () => { if (timer) save(); });
-loadTree();
-Object.assign(window, { toggle });
+loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(() => {}); });
 </script>
 </body>
 </html>
