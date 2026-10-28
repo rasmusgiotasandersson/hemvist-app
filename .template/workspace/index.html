@@ -339,13 +339,33 @@ function rawBlocksRule(state) {
   }
   state.tokens = out;
 }
+// Inline markdown for table cells: `code`, **bold**, *italic* / _italic_ and [links](url), built as DOM nodes (never as HTML).
+const INLINE = [
+  [/`([^`]+)`/, 'code'], [/\[([^\]]+)\]\(([^)\s]+)\)/, 'a'], [/\*\*([^*]+)\*\*/, 'strong'], [/__([^_]+)__/, 'strong'],
+  [/(?<![*\w])\*([^*\s][^*]*)\*(?![*\w])/, 'em'], [/(?<![_\w])_([^_\s][^_]*)_(?![_\w])/, 'em'],
+];
+function inlineMd(text) {
+  const frag = document.createDocumentFragment();
+  while (text) {
+    let best = null;
+    for (const [re, tag] of INLINE) { const m = re.exec(text); if (m && (!best || m.index < best.m.index)) best = { m, tag }; }
+    if (!best) { frag.append(text); break; }
+    const { m, tag } = best;
+    if (m.index) frag.append(text.slice(0, m.index));
+    const el = document.createElement(tag);
+    if (tag === 'code') el.textContent = m[1];
+    else { el.append(inlineMd(m[1])); if (tag === 'a') el.setAttribute('href', m[2]); }
+    frag.append(el); text = text.slice(m.index + m[0].length);
+  }
+  return frag;
+}
 function drawRaw(dom, raw, kind) {
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   const lines = raw.split('\n');
   if (kind === 'table') {
     const rows = []; let i = 0;
-    while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
-    const table = el('table'); rows.forEach((cells, r) => { if (r === 1) return; const tr = el('tr'); cells.forEach(c => tr.append(el(r === 0 ? 'th' : 'td', c))); table.append(tr); });
+    while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')));
+    const table = el('table'); rows.forEach((cells, r) => { if (r === 1) return; const tr = el('tr'); cells.forEach(c => { const cell = el(r === 0 ? 'th' : 'td'); cell.append(inlineMd(c)); tr.append(cell); }); table.append(tr); });
     dom.append(table); if (i < lines.length) dom.append(el('div', lines.slice(i).join('\n'), 'raw-note'));
   } else dom.append(el('div', raw.length > 160 ? raw.slice(0, 160) + '…' : raw, 'raw-note'));
 }
