@@ -13,7 +13,7 @@ numbers and cross-document claims honest. It carries no project content.
 | `githooks/` | Pre-commit: stale tables and failing tests block a commit. |
 | `commands/` | `/consistency`, `/fix-consistency` for Claude Code. |
 | `skeleton/` | Files each project owns, copied once by `bootstrap.sh`. |
-| `workspace/` | Local web interface: file tree, WYSIWYG markdown editor, inbox notes. |
+| `workspace/` | Local web interface: file tree, WYSIWYG markdown editor, notes, links. |
 | `bootstrap.sh` | Wires a new repo to this template. |
 
 ## Starting a project

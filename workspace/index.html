@@ -36,6 +36,13 @@
   .ProseMirror hr { border:none; border-top:1px solid var(--line); margin:1.5em 0; }
   .ProseMirror table { border-collapse:collapse; } .ProseMirror td, .ProseMirror th { border:1px solid var(--line); padding:4px 10px; }
   .ProseMirror ul[data-type="taskList"] { list-style:none; padding-left:.4em; }
+  .ProseMirror a { color:var(--accent); cursor:pointer; }
+  #pick { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
+  #pick[hidden] { display:none; }
+  #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,.3); }
+  #pickq { width:100%; padding:12px 14px; font:inherit; border:none; border-bottom:1px solid var(--line); outline:none; background:var(--bg); color:var(--fg); }
+  #pickl { max-height:300px; overflow:auto; }
+  #pickl .row.sel { background:var(--accent); color:#fff; }
   .ProseMirror ul[data-type="taskList"] li { display:flex; gap:8px; }
 </style>
 </head>
@@ -49,17 +56,19 @@
   <div id="tree"></div>
 </div>
 <div id="main">
-  <div id="head"><span id="path"></span><span id="status"></span></div>
+  <div id="head"><span><span id="path"></span> <button id="rename" hidden>Rename</button></span><span id="status"></span></div>
   <div id="empty">Select a file, or start a note.</div>
   <div id="editor" hidden></div>
   <textarea id="plain" hidden spellcheck="false"></textarea>
 </div>
+<div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>
 <script type="importmap">
 { "imports": {
   "@tiptap/core": "https://esm.sh/@tiptap/core@2.27.3",
   "@tiptap/pm/": "https://esm.sh/@tiptap/pm@2.27.3/",
   "@tiptap/starter-kit": "https://esm.sh/@tiptap/starter-kit@2.27.3?external=@tiptap/core,@tiptap/pm",
   "@tiptap/extension-hard-break": "https://esm.sh/@tiptap/extension-hard-break@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-link": "https://esm.sh/@tiptap/extension-link@2.27.3?external=@tiptap/core,@tiptap/pm",
   "tiptap-markdown": "https://esm.sh/tiptap-markdown@0.8.10?external=@tiptap/core,@tiptap/pm"
 } }
 </script>
@@ -68,6 +77,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
 import HardBreak from "@tiptap/extension-hard-break";
+import Link from "@tiptap/extension-link";
 
 // A line break is saved as a plain newline, the way it was written, not as "\\" or two trailing spaces.
 const PlainBreak = HardBreak.extend({
@@ -80,7 +90,7 @@ const PlainBreak = HardBreak.extend({
 });
 const $ = s => document.querySelector(s);
 let editor, current = null, timer = null, loading = false;
-const open = new Set(JSON.parse(localStorage.getItem('open') || '["inbox"]'));
+const open = new Set(JSON.parse(localStorage.getItem('open') || '["notes"]'));
 
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
 const q = p => encodeURIComponent(p);
@@ -90,10 +100,11 @@ function render(nodes, el, depth) {
     const d = document.createElement('div');
     d.className = 'row' + (n.dir ? ' dir' : '') + (n.path === current ? ' sel' : '');
     d.style.paddingLeft = (10 + depth * 14) + 'px';
-    d.textContent = (n.dir ? (open.has(n.path) ? '▾ ' : '▸ ') : '') + n.name;
-    d.onclick = () => n.dir ? toggle(n.path) : openFile(n.path);
+    const key = n.path || n.name;
+    d.textContent = (n.dir ? (open.has(key) ? '▾ ' : '▸ ') : '') + n.name;
+    d.onclick = () => n.dir ? toggle(key) : openFile(n.path);
     el.append(d);
-    if (n.dir && open.has(n.path)) render(n.children, el, depth + 1);
+    if (n.dir && open.has(key)) render(n.children, el, depth + 1);
   }
 }
 let treeJson = '';
@@ -113,8 +124,13 @@ function ensureEditor() {
   if (editor) return;
   editor = new Editor({
     element: $('#editor'),
-    extensions: [StarterKit.configure({ hardBreak: false }), PlainBreak, Markdown.configure({ html: false, tightLists: true, breaks: true })],
+    extensions: [StarterKit.configure({ hardBreak: false }), PlainBreak, Link.configure({ openOnClick: false, autolink: false }), Markdown.configure({ html: false, tightLists: true, breaks: true })],
     onUpdate: () => { if (!loading) scheduleSave(); },
+    editorProps: { handleTextInput(view, from, to, text) {
+      // Typing "[[" opens the document picker, as Cmd+K does.
+      if (text !== '[' || view.state.doc.textBetween(Math.max(0, from - 1), from) !== '[') return false;
+      editor.commands.deleteRange({ from: from - 1, to: from }); openPicker(); return true;
+    } },
   });
 }
 $('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
@@ -131,7 +147,7 @@ function setText(t) {
 }
 let mtime = null;
 async function openFile(p) {
-  await save();
+  await save(true);
   const res = await fetch('/api/file?path=' + q(p));
   if (res.status === 415) { current = null; $('#editor').hidden = $('#plain').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
@@ -140,15 +156,20 @@ async function openFile(p) {
   showMode(p); setText(text);
   if (plain) $('#plain').focus(); else editor.commands.focus('end');
   current = p; history.replaceState(null, '', '#' + p);
-  $('#path').textContent = p; $('#status').textContent = '';
+  $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
   loadTree(true);
 }
+function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
+  current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
+}
 function scheduleSave() { $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
-async function save() {
+async function save(final) {
   clearTimeout(timer); timer = null;
   if (!current) return;
-  const r = await api('/api/file?path=' + q(current), { method: 'PUT', body: getText() });
-  mtime = (await r.json()).mtime;
+  const r = await api('/api/file?path=' + q(current) + (final === true ? '&final=1' : ''), { method: 'PUT', body: getText() });
+  const j = await r.json();
+  mtime = j.mtime;
+  if (j.path !== current) moved(j.path);
   $('#status').textContent = 'saved';
 }
 // Hot reload: pick up changes made on disk (by the agent, git, another tool) unless there are unsaved edits.
@@ -184,7 +205,67 @@ async function create(body) {
 $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
 $('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
-window.addEventListener('beforeunload', () => { if (timer) save(); });
+window.addEventListener('beforeunload', () => { if (current) save(true); });
+
+// Renaming moves the file and rewrites every link to it, so none break.
+$('#rename').onclick = async () => {
+  const to = prompt('New path (links to this file are updated)', current);
+  if (!to || to === current) return;
+  await save();
+  const r = await fetch('/api/rename', { method: 'POST', body: JSON.stringify({ from: current, to }) });
+  if (!r.ok) { alert(r.status === 409 ? 'That name is taken.' : 'Rename failed.'); return; }
+  moved(to);
+  const text = await (await api('/api/file?path=' + q(to))).text();
+  mtime = (await (await api('/api/stat?path=' + q(to))).json()).mtime; setText(text);
+};
+
+// Links: stored as plain relative markdown links, so they work in git, other editors and agents alike.
+const relPath = (from, to) => {
+  const a = from.split('/').slice(0, -1), b = to.split('/'); let i = 0;
+  while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+  return [...a.slice(i).map(() => '..'), ...b.slice(i)].map(encodeURIComponent).join('/').replace(/%2F/g, '/');
+};
+const mdFiles = ns => ns.flatMap(n => n.dir ? mdFiles(n.children) : isMd(n.path) ? [n.path] : []);
+let pickItems = [], pickSel = 0;
+async function openPicker() {
+  if (plain || !current) return;
+  pickItems = mdFiles((await (await api('/api/tree')).json()).children).filter(p => p !== current);
+  $('#pick').hidden = false; $('#pickq').value = ''; drawPick(); $('#pickq').focus();
+}
+function shown() { const f = $('#pickq').value.toLowerCase(); return pickItems.filter(p => p.toLowerCase().includes(f)).slice(0, 50); }
+function drawPick() {
+  const l = shown(); pickSel = Math.min(pickSel, Math.max(0, l.length - 1));
+  $('#pickl').innerHTML = '';
+  l.forEach((p, i) => { const d = document.createElement('div'); d.className = 'row' + (i === pickSel ? ' sel' : ''); d.textContent = p; d.onclick = () => choose(p); $('#pickl').append(d); });
+}
+function closePick() { $('#pick').hidden = true; editor.commands.focus(); }
+function choose(p) {
+  const href = relPath(current, p), { from, to } = editor.state.selection;
+  const label = from !== to ? null : p.split('/').pop().replace(/\.md$/i, '').replace(/[-_]+/g, ' ');
+  const c = editor.chain().focus();
+  if (label) c.insertContent({ type: 'text', text: label, marks: [{ type: 'link', attrs: { href } }] }).run();
+  else c.setLink({ href }).run();
+  $('#pick').hidden = true;
+}
+$('#pickq').addEventListener('input', () => { pickSel = 0; drawPick(); });
+$('#pickq').addEventListener('keydown', e => {
+  const l = shown();
+  if (e.key === 'Escape') closePick();
+  else if (e.key === 'Enter' && l[pickSel]) choose(l[pickSel]);
+  else if (e.key === 'ArrowDown') { pickSel = Math.min(pickSel + 1, l.length - 1); drawPick(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { pickSel = Math.max(pickSel - 1, 0); drawPick(); e.preventDefault(); }
+});
+$('#pick').addEventListener('mousedown', e => { if (e.target === $('#pick')) closePick(); });
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openPicker(); } });
+// Clicking a link opens the target document here; external links open in a new tab.
+$('#editor').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  const href = a.getAttribute('href');
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return window.open(href, '_blank');
+  const path = decodeURIComponent(new URL(href, 'http://x/' + current.split('/').map(encodeURIComponent).join('/')).pathname.slice(1));
+  openFile(path.split('#')[0]).catch(() => { $('#status').textContent = 'link target not found'; });
+});
 loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(() => {}); });
 </script>
 </body>

@@ -1,14 +1,15 @@
 # workspace
 
-The "mother" interface: one local web page through which a person works in a project, so they don't have to move between an agent session, deliverables and a file browser. Generic function, shipped in `.template/workspace/`; each project supplies only content. Status: working slice (tree, editor, inbox note, create at a path, hot reload); start page, manifest and triage are not built.
+The "mother" interface: one local web page through which a person works in a project, so they don't have to move between an agent session, deliverables and a file browser. Generic function, shipped in `.template/workspace/`; each project supplies only content. Status: working slice (tree, editor, notes, links, rename, create at a path, hot reload); start page and manifest are not built.
 
 ## What it does
 
 - **File tree.** The whole project is browsable in a tree beside the editor.
 - **WYSIWYG markdown editor.** Opens and saves the project's real files. Renders markdown as you type: `## ` makes a heading, `*text*` italic, `**text**` bold, lists, quotes and code likewise. A lone `*` stays a `*`. Line breaks are saved as plain newlines and files keep their trailing newline, so a round trip leaves a file as written. Only `.md` files use this editor; every other file (scripts, hooks, config) opens as plain text, byte for byte, and binary files are listed but not opened.
-- **Zero-friction capture.** A new note starts in one click with no filename and no location. It is saved to the project's inbox under a generated name (timestamp, later the first line). The agent files inbox notes into the tree, or leaves them in unstructured notes, at its own pace. Capture never asks "where does this go".
-- **Creating at a chosen place is equally available.** The user decides: new file or folder anywhere in the tree, named as they like. The inbox is the default, never a requirement.
-- **System files are visible.** The tree shows everything except `.git` and caches, including `.template/`, `.claude/` and the process files, so the person can read or edit how the project works.
+- **Zero-friction capture.** A new note starts in one click with no filename and no location. It is created as `notes/untitled.md` and renamed from its first line once there is a second line of content, or when the person leaves it, so `Pricing ideas for Q4` becomes `notes/pricing-ideas-for-q4.md`. Only notes still called `untitled` are renamed this way; after that the name is stable. The agent may rename a note to something that fits it better, with `links.py` below. Nothing is left for the person to file.
+- **Creating at a chosen place is equally available.** The user decides: new file or folder anywhere in the tree, named as they like. `notes/` is the default, never a requirement.
+- **Links between documents.** `Cmd+K` or typing `[[` opens a picker of the project's markdown files and inserts a link; clicking a link opens its target in the workspace. Links are stored as plain relative markdown links (`[text](../notes/pricing.md)`), so they work in git, other editors and for agents. Renaming or moving a file or folder (the Rename button, or `uv run .template/workspace/links.py OLD NEW`) rewrites every link to it in every markdown file, and the links inside a moved file, so none break. Renaming with plain `mv` or `git mv` does not.
+- **System files are visible, and out of the way.** The tree shows everything except `.git` and caches. Files that tools require at the root (`AGENTS.md`, `CLAUDE.md`, `pyproject.toml`, `uv.lock`, dotfiles and dot-folders such as `.template/` and `.claude/`) are grouped under a collapsed **System** entry, so the person can read or edit how the project works without it crowding their own documents.
 - **State and freshness.** The open file is kept in the URL hash, so a refresh returns to it; folder expansion is remembered in the browser. The page polls the server every two seconds and picks up changes made on disk (by the agent, git or another tool), unless there are unsaved edits.
 - **Start page.** Links every deliverable of the project (boards, generated documents, apps). Dashboards appear on the start page itself, or as a summary that links to a detail page.
 
@@ -16,8 +17,7 @@ The "mother" interface: one local web page through which a person works in a pro
 
 - **Local server.** A small server run with `uv run`, in line with the rest of the tooling. A page opened from disk can't write to the repo, and the server also serves the live tree.
 - **Deliverables are declared in a manifest** that the project owns, not discovered by scanning. The agent adds an entry whenever it produces a deliverable.
-- **The inbox is a plain folder of markdown files.** Nothing about it is special to the editor, so any tool or agent can triage it.
-- **Triage is the agent's job**, defined in the process rules and runnable as a slash command, like `/consistency`.
+- **Notes are a plain folder of markdown files.** Nothing about it is special to the editor, so any tool or agent can read, rename or reorganise them.
 
 ## Running it
 
