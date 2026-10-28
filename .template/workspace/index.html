@@ -58,13 +58,32 @@
   #banner { display:flex; align-items:center; gap:12px; padding:8px 20px; background:var(--accent-soft); color:var(--fg); border-bottom:1px solid var(--line); }
   [hidden] { display:none !important; }
   #editor { flex:1; min-height:0; overflow:auto; background:var(--desk); }
-  #plain { flex:1; border:1px solid var(--line); border-radius:14px; outline:none; resize:none; padding:40px 48px; background:var(--bg); color:var(--fg); box-shadow:var(--page-shadow); width:100%; max-width:var(--page-max); margin:28px auto; align-self:center; min-height:0; font:13px/1.65 ui-monospace, "SF Mono", Menlo, monospace; tab-size:4; }
+  #codewrap { position:relative; flex:1; min-height:0; width:100%; max-width:var(--page-max); margin:28px auto; align-self:center; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); overflow:hidden; }
+  #codehl, #plain { position:absolute; inset:0; margin:0; padding:40px 48px; border:0; outline:none; resize:none; font:13px/1.65 ui-monospace, "SF Mono", Menlo, monospace; tab-size:4; white-space:pre; overflow:auto; letter-spacing:0; }
+  #codehl { color:var(--fg); pointer-events:none; overflow:hidden; }
+  #codehl code { font:inherit; display:block; }
+  #plain { background:transparent; color:transparent; caret-color:var(--fg); }
+  #plain::selection { background:var(--accent-soft); color:transparent; }
+  #plain.nohl { color:var(--fg); } #plain.nohl::selection { color:var(--fg); }
+  /* syntax colours, per theme */
+  :root { --t-kw:#8250df; --t-str:#0a7d4f; --t-com:#737987; --t-num:#b35900; --t-fn:#0b66c3; --t-attr:#a1356b; --t-type:#0e7490; --t-meta:#8a6d00; }
+  :root[data-theme="dark"] { --t-kw:#c4a5ff; --t-str:#8fd6a8; --t-com:#8691ab; --t-num:#ffb86b; --t-fn:#7cb7ff; --t-attr:#ff9ac1; --t-type:#6fd3e6; --t-meta:#e5c07b; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --t-kw:#c4a5ff; --t-str:#8fd6a8; --t-com:#8691ab; --t-num:#ffb86b; --t-fn:#7cb7ff; --t-attr:#ff9ac1; --t-type:#6fd3e6; --t-meta:#e5c07b; } }
+  .hljs-keyword, .hljs-selector-tag, .hljs-bullet, .hljs-operator, .hljs-doctag { color:var(--t-kw); }
+  .hljs-string, .hljs-regexp, .hljs-symbol, .hljs-code, .hljs-addition { color:var(--t-str); }
+  .hljs-comment, .hljs-quote { color:var(--t-com); font-style:italic; }
+  .hljs-number, .hljs-literal { color:var(--t-num); }
+  .hljs-title, .hljs-built_in, .hljs-section, .hljs-link, .hljs-selector-id, .hljs-selector-class { color:var(--t-fn); }
+  .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property, .hljs-params, .hljs-name { color:var(--t-attr); }
+  .hljs-type, .hljs-class .hljs-title { color:var(--t-type); }
+  .hljs-meta, .hljs-subst, .hljs-deletion { color:var(--t-meta); }
+  .hljs-section, .hljs-strong { font-weight:700; } .hljs-emphasis { font-style:italic; }
   #empty { margin:auto; color:var(--muted); }
 
   .ProseMirror { max-width:var(--page-max); margin:28px auto; padding:56px 60px 120px; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); outline:none; font-size:17px; line-height:1.72; min-height:calc(100% - 56px); caret-color:var(--accent); }
   .ProseMirror p, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { text-align:var(--align); hyphens:auto; }
   :root[data-align="center"] .ProseMirror li p, :root[data-align="right"] .ProseMirror li p { text-align:left; }   /* a list stays beside its bullets */
-  @media (max-width: 900px) { .ProseMirror { margin:12px; padding:32px 24px 80px; } #plain { margin:12px; padding:24px; width:auto; } }
+  @media (max-width: 900px) { .ProseMirror { margin:12px; padding:32px 24px 80px; } #codewrap { margin:12px; width:auto; } #codehl, #plain { padding:24px; } }
   .ProseMirror ::selection { background:var(--accent-soft); }
   .ProseMirror > :first-child { margin-top:0; }
   .ProseMirror p { margin:.8em 0; }
@@ -134,7 +153,7 @@
   <div id="empty">Select a file, or start a note.</div>
   <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
-  <textarea id="plain" hidden spellcheck="false"></textarea>
+  <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
   <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
 <div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>
@@ -192,8 +211,8 @@ const setWidth = (w, save) => {
   if (save) try { w === DEFAULT_W ? localStorage.removeItem('pageWidth') : localStorage.setItem('pageWidth', w); } catch (e) {}
   placeHandles();
 };
-const pageEl = () => plain ? $('#plain') : document.querySelector('#editor .ProseMirror');
-const hostEl = () => plain ? $('#plain') : $('#editor');
+const pageEl = () => plain ? $('#codewrap') : document.querySelector('#editor .ProseMirror');
+const hostEl = () => plain ? $('#codewrap') : $('#editor');
 function placeHandles() {
   const visible = $('#empty').hidden && !hostEl().hidden;
   for (const h of [$('#hl'), $('#hr')]) h.hidden = !visible;
@@ -367,7 +386,59 @@ function ensureEditor() {
     } },
   });
 }
-$('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
+// Syntax highlighting (highlight.js, loaded per language on first use) is drawn under a transparent textarea,
+// so editing stays native (undo, selection, IME) while the colours follow the text.
+const HLJS = 'https://esm.sh/highlight.js@11.11.1/lib/';
+const LANG_BY_EXT = { py:'python', sh:'bash', bash:'bash', zsh:'bash', js:'javascript', mjs:'javascript', cjs:'javascript', ts:'typescript', json:'json', yml:'yaml', yaml:'yaml',
+  toml:'ini', lock:'ini', ini:'ini', cfg:'ini', html:'xml', htm:'xml', xml:'xml', svg:'xml', css:'css', md:'markdown', mdc:'markdown', markdown:'markdown', sql:'sql', diff:'diff', patch:'diff' };
+const LANG_BY_NAME = { '.gitignore':'bash', '.python-version':'plaintext', '.template-source':'ini', 'pre-commit':'bash', 'makefile':'makefile', 'dockerfile':'dockerfile' };
+const langFor = (path, text) => {
+  const name = path.split('/').pop().toLowerCase(), ext = name.includes('.') ? name.split('.').pop() : '';
+  if (LANG_BY_NAME[name]) return LANG_BY_NAME[name];
+  if (LANG_BY_EXT[ext]) return LANG_BY_EXT[ext];
+  const she = text.match(/^#!.*\b(python3?|bash|sh|zsh|node)\b/);
+  return she ? { python3:'python', python:'python', node:'javascript' }[she[1]] || 'bash' : 'plaintext';
+};
+let hljs = null, codeLang = 'plaintext'; const langsLoaded = new Set();
+async function ensureLang(lang) {
+  if (lang === 'plaintext') return;
+  if (!hljs) hljs = (await import(HLJS + 'core')).default;
+  if (!langsLoaded.has(lang)) { try { hljs.registerLanguage(lang, (await import(HLJS + 'languages/' + lang)).default); } catch (e) { return; } langsLoaded.add(lang); }
+}
+const escapeHtml = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function drawCode() {
+  const t = $('#plain').value, lang = codeLang;
+  const colour = lang !== 'plaintext' && hljs && langsLoaded.has(lang) && t.length < 400000;   // very large files stay uncoloured
+  $('#plain').classList.toggle('nohl', !colour);
+  $('#codehl code').innerHTML = (colour ? hljs.highlight(t, { language: lang, ignoreIllegals: true }).value : escapeHtml(t)) + '\n';
+  syncCode();
+}
+const syncCode = () => { $('#codehl').scrollTop = $('#plain').scrollTop; $('#codehl').scrollLeft = $('#plain').scrollLeft; };
+let hlFrame = 0; const drawSoon = () => { cancelAnimationFrame(hlFrame); hlFrame = requestAnimationFrame(drawCode); };
+async function setCodeLang(path, text) { codeLang = langFor(path, text); drawCode(); await ensureLang(codeLang); drawCode(); }
+$('#plain').addEventListener('scroll', syncCode);
+$('#plain').addEventListener('input', () => { drawSoon(); if (!loading) scheduleSave(); });
+// Code editing niceties in the textarea: Tab indents, Shift+Tab outdents, Enter keeps the line's indentation.
+$('#plain').addEventListener('keydown', e => {
+  const t = e.target, v = t.value, a = t.selectionStart, b = t.selectionEnd;
+  if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    const start = v.lastIndexOf('\n', a - 1) + 1;
+    if (e.shiftKey) {
+      const lead = v.slice(start).match(/^( {1,4}|\t)/);
+      if (lead) { t.setSelectionRange(start, start + lead[0].length); document.execCommand('delete'); t.setSelectionRange(Math.max(start, a - lead[0].length), Math.max(start, b - lead[0].length)); }
+    } else if (a === b) document.execCommand('insertText', false, '    ');
+    else {
+      const lines = v.slice(start, b).split('\n'); t.setSelectionRange(start, b);
+      document.execCommand('insertText', false, lines.map(l => '    ' + l).join('\n'));
+      t.setSelectionRange(a + 4, b + 4 * lines.length);
+    }
+  } else if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+    e.preventDefault();
+    const line = v.slice(v.lastIndexOf('\n', a - 1) + 1, a), indent = line.match(/^[ \t]*/)[0];
+    document.execCommand('insertText', false, '\n' + indent);
+  }
+});
 
 // Formatting toolbar: the same actions as the markdown shorthands and keyboard shortcuts.
 const H = n => ({ label: 'H' + n, title: `Heading ${n}  (${mod}Alt+${n}, or type ${'#'.repeat(n)} )`, run: e => e.toggleHeading({ level: n }), on: e => e.isActive('heading', { level: n }) });
@@ -402,7 +473,7 @@ for (const t of TOOLS) {
   b.onclick = () => { if (t.act) t.act(); else if (editor) t.run(editor.chain().focus()).run(); };
   $('#tools').append(b); toolButtons.push([b, t]);
 }
-function drawTools() { for (const [b, t] of toolButtons) b.classList.toggle('on', !!t.on(editor)); }
+function drawTools() { for (const [b, t] of toolButtons) b.classList.toggle('on', !!(t.act || editor) && !!t.on(editor)); }   // formatting state needs the editor; alignment does not
 
 // Markdown files open as rich text unless "Text" is chosen; every other file (scripts, hooks, config) is plain text, byte for byte.
 // A markdown file the rich editor would not hand back exactly as written is shown rich but read-only, with a way to edit it as text.
@@ -411,7 +482,7 @@ const splitFront = t => { const m = t.match(/^---\n[\s\S]*?\n---\n+/); return m 
 const getText = () => plain ? $('#plain').value : frontMatter + editor.storage.markdown.getMarkdown().replace(/\n*$/, '\n');
 function setText(t) {
   loading = true;
-  if (plain) $('#plain').value = t; else editor.commands.setContent(t, false);
+  if (plain) { $('#plain').value = t; drawCode(); } else editor.commands.setContent(t, false);
   loading = false;
 }
 function load(p, text) {
@@ -426,7 +497,8 @@ function load(p, text) {
     readonly = getText() !== text.replace(/\n*$/, '\n');
     editor.setEditable(!readonly, false);   // false: this is not an edit, so it must not trigger a save
   } else setText(text);
-  $('#editor').hidden = plain; $('#plain').hidden = !plain; $('#empty').hidden = true;
+  $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true;
+  if (plain) setCodeLang(p, text);
   $('#editor').classList.toggle('readonly', readonly);
   $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
   $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
@@ -455,7 +527,7 @@ let mtime = null;
 async function openFile(p) {
   await save(true);
   const res = await fetch('/api/file?path=' + q(p));
-  if (res.status === 415) { current = null; $('#editor').hidden = $('#plain').hidden = $('#tools').hidden = $('#banner').hidden = $('#views').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#banner').hidden = $('#views').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
@@ -572,7 +644,7 @@ $('#editor').addEventListener('click', e => {
   const path = decodeURIComponent(new URL(href, 'http://x/' + current.split('/').map(encodeURIComponent).join('/')).pathname.slice(1));
   openFile(path.split('#')[0]).catch(() => { $('#status').textContent = 'link target not found'; });
 });
-loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(() => {}); });
+loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(e => console.error('could not open', h, e)); });
 </script>
 </body>
 </html>
