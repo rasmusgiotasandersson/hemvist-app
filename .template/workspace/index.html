@@ -9,12 +9,12 @@
   /* Light is the base; dark applies when chosen (data-theme="dark") or, with no choice made, when the system is dark.
      --bg is the page (the text surface and the bars), --desk the shade behind it, --side the file list. */
   :root { color-scheme:light; --bg:#fbfaf7; --desk:#ebe9e4; --side:#f3f1ec; --line:#e0ddd5; --hover:#e9e6df; --fg:#2b2d35; --muted:#60656f;
-          --accent:#4a5fcf; --accent-soft:rgba(74,95,207,.10); --on-accent:#ffffff; --code:#f0ede6; --shadow:rgba(40,35,25,.22); --page-shadow:0 1px 2px rgba(40,35,25,.08), 0 10px 32px rgba(40,35,25,.08); }
+          --accent:#4a5fcf; --accent-soft:rgba(74,95,207,.10); --on-accent:#ffffff; --code:#f0ede6; --guide:#cdc8bb; --shadow:rgba(40,35,25,.22); --page-shadow:0 1px 2px rgba(40,35,25,.08), 0 10px 32px rgba(40,35,25,.08); }
   :root[data-theme="dark"] { color-scheme:dark; --bg:#131826; --desk:#0a0d14; --side:#0e121b; --line:#232a3b; --hover:#1b2234; --fg:#e9edf6; --muted:#a1abc0;
-          --accent:#8aa4ff; --accent-soft:rgba(138,164,255,.16); --on-accent:#0a0e1a; --code:#1a2030; --shadow:rgba(0,0,0,.6); --page-shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 36px rgba(0,0,0,.45); }
+          --accent:#8aa4ff; --accent-soft:rgba(138,164,255,.16); --on-accent:#0a0e1a; --code:#1a2030; --guide:#3a4361; --shadow:rgba(0,0,0,.6); --page-shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 36px rgba(0,0,0,.45); }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) { color-scheme:dark; --bg:#131826; --desk:#0a0d14; --side:#0e121b; --line:#232a3b; --hover:#1b2234; --fg:#e9edf6; --muted:#a1abc0;
-          --accent:#8aa4ff; --accent-soft:rgba(138,164,255,.16); --on-accent:#0a0e1a; --code:#1a2030; --shadow:rgba(0,0,0,.6); --page-shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 36px rgba(0,0,0,.45); }
+          --accent:#8aa4ff; --accent-soft:rgba(138,164,255,.16); --on-accent:#0a0e1a; --code:#1a2030; --guide:#3a4361; --shadow:rgba(0,0,0,.6); --page-shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 36px rgba(0,0,0,.45); }
   }
   /* Page width and text alignment are view settings: they never change the markdown. */
   :root { --scale:1; --page-width:720px; --page-max:calc(var(--page-width) + 120px); --align:left; }
@@ -28,12 +28,19 @@
   button.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; flex:1; }
   button.primary:hover { filter:brightness(1.08); border-color:var(--accent); }
   button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
-  #tree { overflow:auto; padding:6px 6px; flex:1; }
+  #tree { overflow:auto; padding:6px 0; flex:1; }
   .row { padding:3px 8px; border-radius:6px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row:hover { background:var(--hover); }
   .row.sel { background:var(--accent); color:var(--on-accent); }
-  .dir { font-weight:600; }
-  .row.dot { color:var(--muted); }
+  #tree .row { display:flex; align-items:center; height:26px; padding:0 10px 0 6px; border-radius:0; position:relative; }
+  #tree .row::before { content:''; position:absolute; inset:0; pointer-events:none; background-repeat:no-repeat; background-position:15px 0;
+                       background-size:calc(var(--depth, 0) * 20px) 100%; background-image:repeating-linear-gradient(90deg, var(--guide) 0 1px, transparent 1px 20px); }
+  #tree .row.sel::before { opacity:.35; }
+  .chev { flex:none; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted); margin-right:2px; }
+  .chev svg { width:14px; height:14px; transition:transform .12s ease; }
+  .chev.open svg { transform:rotate(90deg); } .row:hover .chev { color:var(--fg); } .row.sel .chev { color:var(--on-accent); }
+  .row .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dir .nm { font-weight:500; }
   .row.dot.sel { color:var(--on-accent); }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--desk); }
   #head, #tools, #conflict, #front { background:var(--bg); }
@@ -314,12 +321,16 @@ const lazyKids = {}; // contents of folders listed without their children, fetch
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
 const q = p => encodeURIComponent(p);
 
+const CHEVRON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
 function render(nodes, el, depth) {
   for (const n of nodes) {
     const d = document.createElement('div');
     d.className = 'row' + (n.dir ? ' dir' : '') + (n.name.startsWith('.') ? ' dot' : '') + (n.path === current ? ' sel' : '');
-    d.style.paddingLeft = (10 + depth * 14) + 'px';
-    d.textContent = (n.dir ? (isOpen(n) ? '▾ ' : '▸ ') : '') + n.name;
+    d.style.setProperty('--depth', depth); d.style.paddingLeft = (6 + depth * 20) + 'px';
+    const chev = document.createElement('span'); chev.className = 'chev' + (n.dir && isOpen(n) ? ' open' : '');
+    if (n.dir) chev.innerHTML = CHEVRON;          // files get an empty slot, so names line up
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.name;
+    d.append(chev, nm);
     d.onclick = () => n.dir ? toggle(n) : openFile(n.path);
     d.oncontextmenu = e => { e.preventDefault(); showCtx(e, n.path); };
     el.append(d);
@@ -741,7 +752,7 @@ async function startEdit(opts = {}) {
   if (!current || editing) return;
   if (opts.text) forceText = true;
   editing = true; baseline = diskText; conflicted = false;
-  load(current, getText());
+  load(current, diskText);       // the file's real text, not the editor's re-serialization of it, so a file the rich view cannot hold exactly is caught here
   if (plain) $('#plain').focus(); else editor.commands.focus('end');
   $('#status').textContent = '';
 }
