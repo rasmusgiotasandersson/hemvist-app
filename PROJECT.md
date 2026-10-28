@@ -45,7 +45,7 @@ Run from the repo root. Work in a throwaway temp dir, never an existing project.
 
 Divergence happens when a fix lands in a project's `.template/` and is not pushed here, and someone fixes the same thing here meanwhile.
 
-- A fix made in a project's `.template/` is pushed promptly, in its own commit, with `git subtree push --prefix=.template ~/project-template <branch>`. Then merge that branch into `master` here. The push keeps the original commit messages.
+- A fix made in a project's `.template/` is pushed promptly, in its own commit, with `.template/contribute.sh`, which runs `git subtree push --prefix=.template <template.url> contrib/<timestamp>`. Then merge that branch into `master` here. Projects made by `new-project.sh` record the template's location as `git config template.url`; older ones set it once by hand. The push keeps the original commit messages.
 - Before changing something here, check whether a consumer holds an unpushed fix for it. In each project, push its `.template/` to a scratch branch, then `git diff master <branch>` here shows what the project has that `master` lacks. Delete the branch afterwards.
 - When the same change exists on both sides, the next `git subtree pull` merges cleanly if the content is identical (verified). Different edits to the same lines conflict and are resolved in the project's tree.
 - A project sees only committed `master`. Work in progress here is invisible to consumers until it is committed.

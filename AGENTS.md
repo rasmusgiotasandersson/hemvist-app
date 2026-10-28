@@ -158,8 +158,8 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   Claude-specific.
 - `.template/` is a git subtree of the upstream template. Take upstream
   improvements with `.template/update.sh`. Improvements made to the
-  generic parts here go back as a pull request with
-  `.template/contribute.sh`. Only form travels — a process rule, a script
+  generic parts here go back with `.template/contribute.sh`, which pushes
+  them to the template as a branch for review. Only form travels — a process rule, a script
   fix, a command. Anything naming this project's domain, documents or
   people stays in the root. Keep `.template/` changes in commits separate
   from content changes.

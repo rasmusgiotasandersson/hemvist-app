@@ -19,23 +19,27 @@ numbers and cross-document claims honest. It carries no project content.
 
 ## Starting a project
 
-You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). Clone this repo once, anywhere you like, and run its script. It asks for a project name and where to create it (the folder you ran it from by default):
+You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). This repo lives on your machine; run its script from the folder where the project should go (or give it a path). It asks for a project name and where to create it:
 
 ```bash
-git clone https://github.com/OWNER/project-template
-./project-template/new-project.sh
+/path/to/project-template/new-project.sh
 ```
 
-It creates the project folder there, wires it to the template and opens
-its workspace in your browser. Start [Claude Code](https://claude.com/claude-code)
-in the new folder: `PROJECT.md` holds its first task, an interview that
-records what the project is.
+It creates the project folder, copies the template into it as `.template/`
+and opens its workspace in your browser. Start
+[Claude Code](https://claude.com/claude-code) in the new folder: `PROJECT.md`
+holds its first task, an interview that records what the project is.
+The project remembers where the template came from (`git config template.url`).
 
 ## Staying up to date
 
 ```bash
 .template/update.sh
 ```
+
+Pulls the template's latest `master` into the project. For a project made
+before `template.url` existed, set it once:
+`git config template.url /path/to/project-template`.
 
 ## Improving the template
 
@@ -45,8 +49,9 @@ Fix or improve anything inside a project's `.template/`, commit it, then:
 .template/contribute.sh
 ```
 
-It forks this repo under your GitHub account if needed and opens a pull
-request with your `.template/` commits. It needs the
-[GitHub CLI](https://cli.github.com), signed in once with `gh auth login`.
-Only generic improvements belong here; anything naming your project stays
-in the project.
+It pushes your `.template/` commits to this repo as a new branch
+(`contrib/<timestamp>`); review it here and merge it into `master`. Only
+generic improvements belong; anything naming your project stays in the
+project. The template is not hosted anywhere yet. If it moves to GitHub,
+`contribute.sh` is written to open a pull request instead, but that path
+has not been run.
