@@ -19,7 +19,9 @@
   .row { padding:3px 10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row:hover { background:var(--line); }
   .row.sel { background:var(--accent); color:#fff; }
-  .dir { color:var(--muted); font-weight:600; }
+  .dir { font-weight:600; }
+  .row.dot { color:var(--muted); }
+  .row.dot.sel { color:#fff; }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; }
   #head { padding:10px 16px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; justify-content:space-between; }
   #editor { flex:1; min-height:0; overflow:auto; }
@@ -100,7 +102,7 @@ const q = p => encodeURIComponent(p);
 function render(nodes, el, depth) {
   for (const n of nodes) {
     const d = document.createElement('div');
-    d.className = 'row' + (n.dir ? ' dir' : '') + (n.path === current ? ' sel' : '');
+    d.className = 'row' + (n.dir ? ' dir' : '') + (n.name.startsWith('.') ? ' dot' : '') + (n.path === current ? ' sel' : '');
     d.style.paddingLeft = (10 + depth * 14) + 'px';
     d.textContent = (n.dir ? (isOpen(n) ? '▾ ' : '▸ ') : '') + n.name;
     d.onclick = () => n.dir ? toggle(n) : openFile(n.path);
