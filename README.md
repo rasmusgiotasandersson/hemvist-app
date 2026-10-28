@@ -15,26 +15,23 @@ Working with an agent usually means re-explaining yourself every session, docume
 
 ## Start a project
 
-Once, get this repo onto your machine anywhere you like (here, `~/project-template`):
+Clone this repo under the name of your project, then run the script inside it. For a project called `my-project` in your home folder:
 
 ```bash
-git clone <address of this repo> ~/project-template
-```
-
-Then create a project by giving the script the path where the project should live. For a project called `my-project` in your home folder:
-
-```bash
-~/project-template/new-project.sh ~/my-project
-```
-
-That works from any folder. It creates `~/my-project`, copies the template into it as `.template/` and opens its workspace in your browser. Then start your AI agent in the project folder and answer its questions:
-
-```bash
+git clone <address of this repo> ~/my-project
 cd ~/my-project
+./new-project.sh
+```
+
+The script turns that clone into a project. It checks that [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code) are installed, offering to install what it can, then asks you to confirm. It opens the project's workspace in your browser. Then start your agent in the folder and answer its questions:
+
+```bash
 claude
 ```
 
-If you run the script with no path, it asks for a name and where to put it. It needs [git](https://git-scm.com/downloads), and checks for [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), offering to install what it can. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
+Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
+
+What the script does to the clone: the template moves into `.template/`, pinned at the version you cloned, and the folder gets a new git history of its own that starts with your project. The template's history is not copied into the project; it stays at the address you cloned from, which is where updates come from (`git config template.url`). It refuses to run in a clone with uncommitted changes, with unpushed commits, or in the template's own repository.
 
 To open the workspace again later, from the project folder:
 
@@ -42,15 +39,14 @@ To open the workspace again later, from the project folder:
 uv run .template/workspace/server.py --open
 ```
 
-The project is self-contained: cloning it later gives you everything. It remembers the address you cloned the template from (`git config template.url`), which is where later updates come from. That is the address, not your local clone, so the clone can be deleted afterwards. Set a different one with `git config template.url <address>`.
-
 ## Keep it current, and improve it
 
-Run these from the project folder:
+Each project stays on the template version it was created from until you choose to move it. Run these from the project folder:
 
 ```bash
-.template/update.sh        # take the template's latest version into your project
-.template/contribute.sh    # send an improvement you made to .template/ back
+.template/update.sh            # take the template's latest version
+.template/update.sh <version>  # or a specific tag, branch or commit
+.template/contribute.sh        # send an improvement you made to .template/ back
 ```
 
 Improve the template from inside a real project, when you notice something that should work better: change it in `.template/`, commit it, then run `contribute.sh`. It pushes your `.template/` commits to the template repo as a branch (`contrib/<timestamp>`) for someone to review and merge, so you need permission to push to that repo. Only generic improvements belong in the template; anything about your project stays in the project.
@@ -67,6 +63,6 @@ This repo holds only the reusable parts. Projects keep their own content.
 | `githooks/` | Pre-commit: stale tables and failing tests block a commit. |
 | `commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
 | `skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
-| `new-project.sh` | Checks the tools you need, creates a project and opens its workspace. |
+| `new-project.sh` | Turns a fresh clone into a project, after checking the tools you need. |
 | `update.sh`, `contribute.sh` | Pull template changes into a project; send improvements back. |
-| `bootstrap.sh` | Wires an existing repo to the template (run by `new-project.sh`). |
+| `bootstrap.sh` | Wires a repo to the template (run by `new-project.sh`). |
