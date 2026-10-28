@@ -178,6 +178,9 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   Restart it after any change to server code or when it stops
   responding, and say that you did. Check that it answers before
   reporting it as up.
+  When the person asks to open it, open it in their default browser
+  (`open URL` on macOS); never open a browser on your own, and run
+  tests without one.
 - Everything above — including this document — is open to revision at any
   time. Nothing here is fixed by precedent; if something stops fitting,
   say so and change it. Removing content that's gone stale (e.g. steps
