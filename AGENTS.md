@@ -119,6 +119,12 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   during a structured session on that topic; the agent captures them into
   wherever they actually belong, and flags it clearly when that's not yet
   obvious rather than inventing a place for them.
+- Rename or move documents with `uv run .template/workspace/links.py OLD NEW`
+  (never plain `mv` or `git mv`): it rewrites every markdown link to the
+  moved file, so none break. Link between documents with relative markdown
+  links, so the rewrite can find them. Notes the person captures land in
+  `notes/` as `untitled.md` and are named from their first line; rename one
+  when its content is better described by another name.
 - Splitting a file, or moving it into a folder, happens reactively, when it
   actually outgrows being one document — not because a "final" structure
   suggests it should live elsewhere. Don't needlessly multiply documents
