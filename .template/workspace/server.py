@@ -1,20 +1,33 @@
 #!/usr/bin/env python3
-"""Workspace server: serves a project's file tree and edits its files.
+"""Workspace server: serves a project's file tree, edits its files, and gives the page access to a coding agent.
 
-Usage: uv run .template/workspace/server.py [--root DIR] [--port N] [--open]
-Standard library only. Binds to localhost.
+Usage: uv run .template/workspace/server.py [--root DIR] [--port N] [--open] [--keep-alive]
+Standard library only. Binds to localhost, and only answers requests that carry this run's secret token (which the page
+it serves holds) from a localhost host name, so another web page open in your browser cannot drive it.
+It exits by itself a few seconds after the last browser window using it closes (never while an agent is working),
+unless --keep-alive is given. The easy way to start it is: uv run .template/workspace.py
 """
 import argparse
+import atexit
+import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
+import signal
 import subprocess
 import sys
+import tempfile
+import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
+import agents
 from gitnotes import commit_notes
 from links import mentions, referrers, rename, roles
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -68,7 +81,48 @@ def tree(d: Path, root: Path, shallow: bool = False):
     return out
 
 
-def make_handler(root: Path):
+def registry_file(root: Path) -> Path:
+    """Where a running server for this project says so, so the launcher can reuse it."""
+    return Path(tempfile.gettempdir()) / f"workspace-{hashlib.sha1(str(root).encode()).hexdigest()[:12]}.json"
+
+
+class Lifecycle:
+    """Browser windows say they are open by pinging; when none is left, the server ends (unless an agent is working)."""
+    GONE_AFTER = 120      # a window that stopped pinging (a closed laptop, a crash) counts as gone after this many seconds
+    LEFT_FOR = float(os.environ.get("WORKSPACE_LEFT_FOR", 8))   # no window for this long ends the server; a reload leaves and returns well within it (the variable is for tests)
+
+    def __init__(self, ctx, first_grace):
+        self.ctx, self.first_grace = ctx, first_grace
+        self.clients, self.ever, self.empty_since, self.started = {}, False, None, time.time()
+
+    def touch(self, cid):
+        self.clients[cid] = time.time(); self.ever = True; self.empty_since = None
+
+    def leave(self, cid):
+        self.clients.pop(cid, None)
+
+    def watch(self, srv):
+        def loop():
+            while True:
+                time.sleep(1)
+                now = time.time()
+                for cid, t in list(self.clients.items()):
+                    if now - t > self.GONE_AFTER:
+                        self.clients.pop(cid, None)
+                busy = any(r.alive for r in list(self.ctx.runs.values()))
+                if self.clients or busy:
+                    self.empty_since = None
+                    continue
+                self.empty_since = self.empty_since or now
+                waited = now - (self.empty_since if self.ever else self.started)
+                if waited > (self.LEFT_FOR if self.ever else self.first_grace):
+                    print("The browser window was closed, so the workspace is closing." if self.ever else "No browser window came, so the workspace is closing.", flush=True)
+                    srv.shutdown()
+                    return
+        threading.Thread(target=loop, daemon=True).start()
+
+
+def make_handler(root: Path, ctx):
     def safe(rel: str) -> Path:
         p = (root / rel).resolve()
         if p != root and root not in p.parents:
@@ -88,14 +142,57 @@ def make_handler(root: Path):
             self.end_headers()
             self.wfile.write(data)
 
+        def stream_agent(self, req):
+            """Run one agent turn and send its events as they happen, one JSON object per line."""
+            agent = agents.AGENTS.get(req.get("agent") or "claude")
+            if not agent or not (req.get("message") or "").strip():
+                return self.reply(400, {"error": "unknown agent or empty message"})
+            run = agents.Run(agent, root, req["message"], req.get("session") or None, bool(req.get("continue")), req.get("model") or None)
+            run_id = secrets.token_hex(6); ctx.runs[run_id] = run
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            try:
+                for ev in self._events(run, run_id):
+                    self.wfile.write(json.dumps(ev).encode() + b"\n"); self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                run.stop()                      # the page went away: do not leave the agent running unseen
+            finally:
+                ctx.runs.pop(run_id, None)
+
+        @staticmethod
+        def _events(run, run_id):
+            yield {"type": "run", "id": run_id}
+            yield from run.events()
+
         def route(self, method):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length).decode() if length else ""
+            if (self.headers.get("Host") or "").lower() not in ctx.hosts:          # stops DNS-rebinding from another web page
+                return self.reply(403, {"error": "unexpected host"})
+            if u.path.startswith("/api/") and u.path != "/api/alive" and not hmac.compare_digest(self.headers.get("X-Workspace-Token", ""), ctx.token):
+                return self.reply(403, {"error": "missing or wrong token"})            # stops other pages from using the API
             try:
                 if method == "GET" and u.path == "/":
-                    return self.reply(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+                    page = (HERE / "index.html").read_text(encoding="utf-8").replace("__WORKSPACE_TOKEN__", ctx.token)
+                    return self.reply(200, page, "text/html; charset=utf-8")
+                if method == "GET" and u.path == "/api/alive":                          # the launcher asks this before starting a second server
+                    return self.reply(200, {"root": str(root)})
+                if method == "POST" and u.path in ("/api/ping", "/api/bye"):
+                    (ctx.life.touch if u.path == "/api/ping" else ctx.life.leave)(body.strip())
+                    return self.reply(200, {"ok": True})
+                if method == "GET" and u.path == "/api/agents":
+                    return self.reply(200, {"agents": agents.listing()})
+                if method == "POST" and u.path == "/api/agent/send":
+                    return self.stream_agent(json.loads(body))
+                if method == "POST" and u.path == "/api/agent/stop":
+                    run = ctx.runs.get(json.loads(body).get("run"))
+                    if run:
+                        run.stop()
+                    return self.reply(200, {"stopped": bool(run)})
                 if method == "GET" and u.path == "/api/tree":
                     if "path" in q:
                         return self.reply(200, {"children": tree(safe(q["path"]), root, shallow=True)})
@@ -191,14 +288,39 @@ def main():
     ap.add_argument("--root", default=".")
     ap.add_argument("--port", type=int, default=0, help="0 picks a free port")
     ap.add_argument("--open", action="store_true", help="open the page in the browser")
+    ap.add_argument("--keep-alive", action="store_true", help="keep running after the last browser window closes")
     a = ap.parse_args()
     root = Path(a.root).resolve()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root))
-    url = f"http://localhost:{srv.server_address[1]}"
-    print(f"workspace for {root} at {url}", flush=True)
+    ctx = SimpleNamespace(token=os.environ.get("WORKSPACE_TOKEN") or secrets.token_urlsafe(24), hosts=set(), runs={})
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root, ctx))
+    port = srv.server_address[1]
+    ctx.hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    ctx.life = Lifecycle(ctx, first_grace=180 if (a.open and should_open()) else 900)
+    url = f"http://localhost:{port}"
+    reg = registry_file(root)
+    reg.write_text(json.dumps({"pid": os.getpid(), "port": port, "root": str(root)}))
+
+    def cleanup():
+        for run in list(ctx.runs.values()):
+            run.stop()
+        try:
+            if json.loads(reg.read_text()).get("pid") == os.getpid():
+                reg.unlink()
+        except (OSError, ValueError):
+            pass
+    atexit.register(cleanup)
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=srv.shutdown).start())
+    print(f"workspace for {root} at {url}" + ("" if a.keep_alive else "  (closes when the browser window does)"), flush=True)
     if a.open and should_open():
         webbrowser.open(url)
-    srv.serve_forever()
+    if not a.keep_alive:
+        ctx.life.watch(srv)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        cleanup()
 
 
 if __name__ == "__main__":
