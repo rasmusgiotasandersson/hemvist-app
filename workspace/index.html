@@ -91,9 +91,8 @@ const PlainBreak = HardBreak.extend({
 const $ = s => document.querySelector(s);
 let editor, current = null, timer = null, loading = false;
 const open = new Set(JSON.parse(localStorage.getItem('open') || '["notes"]'));
-// The system group (dotfiles, tool files) is shown by default; only a collapse by the person is remembered.
-const closed = new Set(JSON.parse(localStorage.getItem('closed') || '[]'));
-const isOpen = n => n.group ? !closed.has(n.name) : open.has(n.path);
+const gkey = n => n.group ? 'group:' + n.name : n.path;
+const isOpen = n => open.has(gkey(n));
 
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
 const q = p => encodeURIComponent(p);
@@ -117,9 +116,8 @@ async function loadTree(force) {
   const el = $('#tree'); el.innerHTML = ''; render(JSON.parse(raw).children, el, 0);
 }
 function toggle(n) {
-  const [set, key, store] = n.group ? [closed, n.name, 'closed'] : [open, n.path, 'open'];
-  set.has(key) ? set.delete(key) : set.add(key);
-  localStorage.setItem(store, JSON.stringify([...set])); loadTree(true);
+  const k = gkey(n); open.has(k) ? open.delete(k) : open.add(k);
+  localStorage.setItem('open', JSON.stringify([...open])); loadTree(true);
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
 let plain = false;

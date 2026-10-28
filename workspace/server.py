@@ -20,8 +20,10 @@ HERE = Path(__file__).parent
 SKIP = {".git", ".venv", "node_modules", "__pycache__", ".DS_Store"}
 NOTES = "notes"
 UNTITLED = "untitled"
-# Files that tools require at the root. They stay visible, grouped under "system".
-SYSTEM_FILES = {"AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "bootstrap.sh"}
+# Files that exist for tools, not for the person's own work. They stay visible, grouped under "system".
+# A name is not system just because it starts with a dot.
+SYSTEM_FILES = {".template", ".claude", ".cursor", ".github", ".gitignore", ".python-version",
+                "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "bootstrap.sh"}
 
 
 def should_open() -> bool:
@@ -30,7 +32,7 @@ def should_open() -> bool:
 
 
 def is_system(p: Path) -> bool:
-    return p.name.startswith(".") or p.name in SYSTEM_FILES
+    return p.name in SYSTEM_FILES
 
 
 def slug(line: str) -> str:
