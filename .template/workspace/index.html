@@ -45,8 +45,10 @@
   #main { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--desk); }
   #head, #tools, #conflict, #front { background:var(--bg); }
   #head { padding:8px 20px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; align-items:center; gap:12px; min-height:46px; }
-  #head .grow { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
-  #path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #head .grow { flex:1; min-width:0; display:flex; align-items:center; gap:8px; overflow:hidden; }
+  #head .grow button, #head > button, #head > .seg, #head > span:not(.grow) { flex:none; }
+  @media (max-width: 1100px) { #editing { display:none; } }   /* the accent outline around the page already says you are editing */
+  #path { min-width:30px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #status { font-size:12px; }
   #main { position:relative; }
   #viewbtn { padding:4px 9px; font-weight:650; letter-spacing:-.02em; }
@@ -74,12 +76,11 @@
   #tools button.on { background:var(--accent-soft); color:var(--accent); }
   #tools .sep { width:1px; height:18px; background:var(--line); margin:0 6px; }
   #conflict { display:flex; align-items:center; gap:10px; padding:8px 20px; background:var(--accent-soft); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #done { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
+  #head button:disabled { opacity:.45; cursor:default; }
   #edit { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
   #editing { font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); font-weight:700; }
   #main.editing .ProseMirror, #main.editing #codewrap { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), var(--page-shadow); }
-  #revmenu { position:absolute; z-index:26; right:20px; top:48px; min-width:310px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 14px 40px var(--shadow); }
-  #revmenu button { display:block; width:100%; text-align:left; border:none; background:transparent; padding:8px 10px; border-radius:8px; }
-  #revmenu button:hover:not(:disabled) { background:var(--hover); } #revmenu button:disabled { color:var(--muted); cursor:default; opacity:.7; }
   [hidden] { display:none !important; }
   #editor { flex:1; min-height:0; overflow:auto; background:var(--desk); }
   #codewrap { position:relative; flex:1; min-height:0; width:100%; max-width:var(--page-max); margin:28px auto; align-self:center; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); overflow:hidden; }
@@ -190,7 +191,7 @@
   <div id="head">
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
-    <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden title="Undo your changes to this file">Revert ▾</button><button id="done" hidden title="Stop editing (Esc)">Done</button>
+    <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden>Revert</button><button id="cancel" hidden title="Undo everything since you pressed Edit, and stop editing">Cancel</button><button id="done" hidden title="Stop editing and keep your changes (Esc)">Done</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
     <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
@@ -206,7 +207,6 @@
     <label class="chk"><input type="checkbox" id="wrap"> Wrap long lines</label>
     <div class="hint">These change how documents look in this browser, never the files. Drag a page edge to resize it; pinch or Ctrl-scroll over a document to zoom the text.</div>
   </div>
-  <div id="revmenu" hidden role="menu"><button id="rv-session" role="menuitem">Discard changes since I started editing</button><button id="rv-head" role="menuitem">Restore the last committed version</button></div>
   <div id="tools" hidden></div>
   <div id="conflict" hidden><span id="ctext">This file changed on disk while you were editing it.</span><button id="use-disk">Use the disk version</button><button id="keep-mine">Overwrite with mine</button></div>
   <div id="empty">Select a file, or start a note.</div>
@@ -356,7 +356,7 @@ async function toggle(n) {
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
 let plain = false, readonly = false;   // readonly: the rich view could not hold this file exactly, so it is edited as text
-let editing = false, forceText = false, diskText = '', baseline = '', conflicted = false, headText = '';
+let editing = false, forceText = false, diskText = '', baseline = '', conflicted = false, head = { ok: false, text: '' };   // head: the last committed version of the open file, if there is one
 const view = { get: () => localStorage.getItem('view') === 'plain' ? 'plain' : 'rich', set: v => localStorage.setItem('view', v) };
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -746,12 +746,12 @@ function applyEditable() {
   $('#main').classList.toggle('editing', editing);
   $('#tools').hidden = plain || !can;
   for (const v of rawViews) v.sync();
-  $('#edit').hidden = !current || editing; $('#editing').hidden = !editing; $('#revert').hidden = !editing; $('#done').hidden = !editing;
+  $('#edit').hidden = !current || editing; $('#editing').hidden = !editing; $('#revert').hidden = $('#cancel').hidden = !editing; $('#done').hidden = !editing; drawRevert();
 }
 async function startEdit(opts = {}) {
   if (!current || editing) return;
   if (opts.text) forceText = true;
-  editing = true; baseline = diskText; conflicted = false;
+  editing = true; baseline = diskText; conflicted = false; loadHead();
   load(current, diskText);       // the file's real text, not the editor's re-serialization of it, so a file the rich view cannot hold exactly is caught here
   if (plain) $('#plain').focus(); else editor.commands.focus('end');
   $('#status').textContent = '';
@@ -760,32 +760,42 @@ async function stopEdit() {
   if (!editing) return;
   await save(true);
   if (conflicted) return;                      // an unresolved conflict keeps you here
-  editing = false; forceText = false; closeRevMenu();
+  editing = false; forceText = false;
   load(current, getText()); $('#status').textContent = '';
 }
 $('#edit').onclick = () => startEdit();
 $('#done').onclick = stopEdit;
 for (const sel of ['#editor', '#codewrap']) $(sel).addEventListener('dblclick', e => { if (!editing && current && !e.target.closest('a, .raw')) startEdit(); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && editing && $('#pick').hidden && $('#view').hidden && $('#revmenu').hidden && document.activeElement.closest('#editor, #codewrap')) stopEdit();
+  if (e.key === 'Escape' && editing && $('#pick').hidden && $('#view').hidden && document.activeElement.closest('#editor, #codewrap')) stopEdit();
 });
-// Revert: back to how the file was when this editing session began, or to the last committed version.
-const closeRevMenu = () => { $('#revmenu').hidden = true; };
-$('#revert').onclick = async e => {
-  e.stopPropagation(); if (!$('#revmenu').hidden) return closeRevMenu();
-  $('#rv-session').disabled = getText() === baseline;
-  $('#rv-head').disabled = true; $('#rv-head').textContent = 'Restore the last committed version';
-  $('#revmenu').hidden = false;
+// Cancel: undo everything since Edit was pressed, and stop editing. Revert: replace the text with the latest commit.
+async function loadHead() {
   const r = await fetch('/api/head?path=' + q(current));
-  if (r.ok) { headText = await r.text(); $('#rv-head').disabled = headText === getText(); } else $('#rv-head').textContent = 'No committed version of this file';
-};
-async function restore(text, what) {
-  closeRevMenu(); if (!confirm('Replace the current text with ' + what + '?')) return;
-  clearTimeout(timer); load(current, text); dirty = true; await save();
+  head = r.ok ? { ok: true, text: await r.text() } : { ok: false, text: '' }; drawRevert();
 }
-$('#rv-session').onclick = () => restore(baseline, 'the version from when you started editing');
-$('#rv-head').onclick = () => restore(headText, 'the last committed version');
-document.addEventListener('click', e => { if (!$('#revmenu').hidden && !e.target.closest('#revmenu, #revert')) closeRevMenu(); });
+function drawRevert() {
+  const b = $('#revert'); if (!editing) return;
+  b.disabled = !head.ok || head.text === diskText;
+  b.title = !head.ok ? 'This file has no committed version' : head.text === diskText ? 'The text already matches the latest commit' : 'Replace the text with the latest commit';
+}
+async function cancelEdit() {
+  if (!editing) return;
+  clearTimeout(timer); timer = null;
+  if (conflicted) await $('#use-disk').onclick();                    // the file changed on disk: its disk version is the one to go back to
+  else if (getText() !== baseline) {
+    if (!confirm('Undo your changes since you pressed Edit?')) return;
+    load(current, baseline); dirty = true; await save();
+    if (conflicted) return;
+  }
+  editing = false; forceText = false; dirty = false; load(current, getText()); $('#status').textContent = '';
+}
+async function restore(text, what) {
+  if (!confirm('Replace the current text with ' + what + '?')) return;
+  clearTimeout(timer); load(current, text); dirty = true; await save(); drawRevert();
+}
+$('#cancel').onclick = cancelEdit;
+$('#revert').onclick = () => head.ok && restore(head.text, 'the latest commit');
 // Someone else (an agent, git) changed the file while you were editing: choose which version wins.
 $('#use-disk').onclick = async () => {
   if ((await fetch('/api/stat?path=' + q(current))).status === 404) return afterDelete(current);   // it was deleted: close it
@@ -841,7 +851,7 @@ async function openFile(p) {
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
-  editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; closeRevMenu(); diskText = text;
+  editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; diskText = text;
   load(p, text);
   current = p; history.replaceState(null, '', '#' + p); applyEditable();
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false; $('#delete').hidden = false;
@@ -868,7 +878,7 @@ async function save(final) {
   }
   if (!r.ok) throw new Error(r.status);
   const j = await r.json();
-  mtime = j.mtime; diskText = body;
+  mtime = j.mtime; diskText = body; drawRevert();
   if (j.path !== current) moved(j.path);
   $('#status').textContent = 'saved';
 }
