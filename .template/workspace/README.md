@@ -40,4 +40,3 @@ The "mother" interface: one local web page through which a person works in a pro
 ## Open questions
 
 - **Dashboards.** Whether a dashboard is a page the project builds itself, which the shell only embeds or links, or something the shell renders from data such as formula-backed tables. Embedding is the cheaper start.
-- **Agent chat inside the page.** Out of the first version; revisit once the shell exists.
