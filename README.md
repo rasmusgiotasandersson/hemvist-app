@@ -15,17 +15,26 @@ Working with an agent usually means re-explaining yourself every session, docume
 
 ## Start a project
 
-You need [git](https://git-scm.com/downloads). Clone this repo once, anywhere you like (here, `~/project-template`), then run its script by its path from the folder where the project should go. It asks for a project name and where to create it:
+Once, get this repo onto your machine anywhere you like (here, `~/project-template`):
 
 ```bash
 git clone <address of this repo> ~/project-template
-cd <folder where your projects live>
-~/project-template/new-project.sh
 ```
 
-The script checks for everything else, [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), and offers to install what it can if they're missing.
+Then create a project by giving the script the path where the project should live. For a project called `my-project` in your home folder:
 
-It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start your agent in the new folder and answer its questions. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
+```bash
+~/project-template/new-project.sh ~/my-project
+```
+
+That works from any folder. It creates `~/my-project`, copies the template into it as `.template/` and opens its workspace in your browser. Then start your AI agent in the project folder and answer its questions:
+
+```bash
+cd ~/my-project
+claude
+```
+
+If you run the script with no path, it asks for a name and where to put it. It needs [git](https://git-scm.com/downloads), and checks for [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), offering to install what it can. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
 To open the workspace again later, from the project folder:
 
