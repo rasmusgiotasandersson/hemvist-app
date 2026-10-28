@@ -205,6 +205,8 @@
     <div class="row2"><span id="pw"></span><button id="pw-reset">Reset</button></div>
     <div class="lab">Code</div>
     <label class="chk"><input type="checkbox" id="wrap"> Wrap long lines</label>
+    <div class="lab">Notes</div>
+    <label class="chk"><input type="checkbox" id="autocommit"> Commit notes to git as I edit them</label>
     <div class="hint">These change how documents look in this browser, never the files. Drag a page edge to resize it; pinch or Ctrl-scroll over a document to zoom the text.</div>
   </div>
   <div id="tools" hidden></div>
@@ -701,7 +703,7 @@ function drawView() {
   if (!$('#sz')) return;
   $('#sz').value = Math.round(scaleNow() * 100); $('#sz-val').textContent = Math.round(scaleNow() * 100) + '%';
   for (const b of $('#al').children) b.classList.toggle('on', document.documentElement.dataset.align === b.dataset.v);
-  $('#pw').textContent = Math.round(columnWidth()) + ' px'; $('#wrap').checked = document.documentElement.dataset.wrap !== 'off';
+  $('#pw').textContent = Math.round(columnWidth()) + ' px'; $('#wrap').checked = document.documentElement.dataset.wrap !== 'off'; $('#autocommit').checked = autocommit();
 }
 for (const v of ['left', 'center', 'right', 'justify']) {
   const b = document.createElement('button'); b.dataset.v = v; b.innerHTML = alignIcon(v); b.title = 'Align ' + v + ' (rich text)'; b.onclick = () => setAlign(v); $('#al').append(b);
@@ -709,6 +711,7 @@ for (const v of ['left', 'center', 'right', 'justify']) {
 $('#sz').oninput = e => setScale(e.target.value / 100);
 $('#sz-minus').onclick = () => setScale(scaleNow() - 0.05); $('#sz-plus').onclick = () => setScale(scaleNow() + 0.05); $('#sz-val').onclick = () => setScale(1);
 $('#pw-reset').onclick = () => setWidth(DEFAULT_W, true);
+$('#autocommit').onchange = e => { try { e.target.checked ? localStorage.removeItem('autocommit') : localStorage.setItem('autocommit', 'off'); } catch (err) {} };
 $('#wrap').onchange = e => { const v = e.target.checked ? 'on' : 'off'; document.documentElement.dataset.wrap = v; try { v === 'on' ? localStorage.removeItem('wrap') : localStorage.setItem('wrap', v); } catch (err) {} requestAnimationFrame(() => { fixGutter(); syncCode(); }); };
 const closeView = () => { $('#view').hidden = true; $('#viewbtn').setAttribute('aria-expanded', false); };
 $('#viewbtn').onclick = e => { e.stopPropagation(); const open = $('#view').hidden; $('#view').hidden = !open; $('#viewbtn').setAttribute('aria-expanded', open); drawView(); };
@@ -758,7 +761,7 @@ async function startEdit(opts = {}) {
 }
 async function stopEdit() {
   if (!editing) return;
-  await save(true);
+  await save(true); await flushCommits();
   if (conflicted) return;                      // an unresolved conflict keeps you here
   editing = false; forceText = false;
   load(current, getText()); $('#status').textContent = '';
@@ -785,7 +788,7 @@ async function cancelEdit() {
   if (conflicted) await $('#use-disk').onclick();                    // the file changed on disk: its disk version is the one to go back to
   else if (getText() !== baseline) {
     if (!confirm('Undo your changes since you pressed Edit?')) return;
-    load(current, baseline); dirty = true; await save();
+    load(current, baseline); dirty = true; await save(); await flushCommits();
     if (conflicted) return;
   }
   editing = false; forceText = false; dirty = false; load(current, getText()); $('#status').textContent = '';
@@ -845,7 +848,7 @@ window.workspaceRoundTrip = text => {
 };
 let mtime = null;
 async function openFile(p) {
-  await save(true);
+  await save(true); await flushCommits();
   const res = await fetch('/api/file?path=' + q(p));
   if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
@@ -859,6 +862,27 @@ async function openFile(p) {
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
   current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
+}
+// Notes (files under notes/) are committed to git as they are edited, but not on every autosave: when you finish with one
+// (Done, Cancel, opening another file, deleting it, closing the page) and after a quiet moment while you keep writing.
+const autocommit = () => localStorage.getItem('autocommit') !== 'off';
+const isNote = p => p && p.startsWith('notes/');
+const pendingCommits = new Set(); let commitTimer = null;
+function commitSoon(path) {
+  if (!isNote(path) || untitled(path) || !autocommit()) return;   // an untitled note waits until it has its real name
+  pendingCommits.add(path); clearTimeout(commitTimer); commitTimer = setTimeout(() => flushCommits(), window.__commitIdleMs || 15000);
+}
+async function flushCommits(beacon) {
+  clearTimeout(commitTimer);
+  const paths = [...pendingCommits]; pendingCommits.clear();
+  if (!paths.length || !autocommit()) return;
+  const body = JSON.stringify({ paths });
+  if (beacon) { navigator.sendBeacon('/api/commit', body); return; }
+  try {
+    const r = await (await fetch('/api/commit', { method: 'POST', body })).json();
+    if (r.committed && paths.includes(current) && $('#status').textContent === 'saved') $('#status').textContent = 'saved · committed';
+    else if (r.error) $('#status').textContent = 'saved · not committed: ' + r.error;
+  } catch (e) { /* the server is restarting; the note stays saved and uncommitted */ }
 }
 let dirty = false;
 const untitled = p => /^notes\/untitled(-\d+)?\.md$/.test(p);
@@ -880,7 +904,7 @@ async function save(final) {
   const j = await r.json();
   mtime = j.mtime; diskText = body; drawRevert();
   if (j.path !== current) moved(j.path);
-  $('#status').textContent = 'saved';
+  $('#status').textContent = 'saved'; commitSoon(current);
 }
 // Hot reload: pick up changes made on disk (by the agent, git, another tool) unless there are unsaved edits.
 async function poll() {
@@ -911,7 +935,7 @@ async function create(body) {
 $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
 $('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
-window.addEventListener('beforeunload', () => { if (current) save(true); });
+window.addEventListener('beforeunload', () => { if (current) save(true); flushCommits(true); });
 
 // Deleting asks first, and says what would be lost: whether git can bring the file back, uncommitted changes, and links that would break.
 async function askDelete(path) {
@@ -933,7 +957,7 @@ async function askDelete(path) {
   $('#d-cancel').onclick = close;
   $('#d-delete').onclick = async () => {
     const r = await fetch('/api/delete', { method: 'POST', body: JSON.stringify({ path }) });
-    if (r.ok) { close(); afterDelete(path); } else $('#derr').textContent = r.status === 409 ? 'That folder is not empty, so it was not deleted.' : 'The file could not be deleted.';
+    if (r.ok) { close(); afterDelete(path); if (isNote(path) && autocommit()) { pendingCommits.add(path); flushCommits(); } } else $('#derr').textContent = r.status === 409 ? 'That folder is not empty, so it was not deleted.' : 'The file could not be deleted.';
   };
   $('#ddialog').onkeydown = e => { if (e.key === 'Escape') close(); };
   $('#ddialog').onmousedown = e => { if (e.target.id === 'ddialog') close(); };

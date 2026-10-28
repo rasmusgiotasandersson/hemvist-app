@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from gitnotes import commit_notes
 from links import mentions, referrers, rename, roles
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import eval_tables
@@ -121,6 +122,9 @@ def make_handler(root: Path):
                     except OSError:
                         return self.reply(409, {"error": "folder is not empty"})
                     return self.reply(200, {"path": rel})
+                if method == "POST" and u.path == "/api/commit":   # commit notes (only paths under notes/ are ever committed)
+                    rels = [safe(p).relative_to(root).as_posix() for p in json.loads(body)["paths"]]
+                    return self.reply(200, commit_notes(root, rels))
                 if method == "GET" and u.path == "/api/head":   # the last committed version of a file
                     rel = safe(q["path"]).relative_to(root).as_posix()
                     r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{rel}"], capture_output=True)
