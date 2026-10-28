@@ -173,10 +173,14 @@ async function openFile(p) {
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
   current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
 }
-function scheduleSave() { $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
+let dirty = false;
+const untitled = p => /^notes\/untitled(-\d+)?\.md$/.test(p);
+function scheduleSave() { dirty = true; $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
 async function save(final) {
   clearTimeout(timer); timer = null;
-  if (!current) return;
+  // Only write what the person changed; an untitled note is also written when left, so it can be named.
+  if (!current || !(dirty || (final === true && untitled(current)))) return;
+  dirty = false;
   const r = await api('/api/file?path=' + q(current) + (final === true ? '&final=1' : ''), { method: 'PUT', body: getText() });
   const j = await r.json();
   mtime = j.mtime;
