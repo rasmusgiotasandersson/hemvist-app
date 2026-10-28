@@ -12,7 +12,7 @@ Everything under `.template/` must stay generic: anything naming a project's dom
 ## How a project relates to the template
 
 - A project is its own git repo with its own history. `.template/` in it is a copy of the template's `.template/`, pinned to one template commit recorded in `.template-source` (address and commit, git-config format).
-- The template's history is fetched into the project as a remote named `template`: fetch-only, branches as `template/*`, tags as `template/<tag>`. It never appears in the project's log and is never pushed to the project's `origin`.
+- The template's history is fetched into the project as a remote named `template`: fetch-only, branches as `template/*`, tags under `refs/template-tags/` (outside `refs/tags/`, so `git push --tags` never sends them). It never appears in the project's log and is never pushed to the project's `origin`.
 - `.template/update.sh [version]` applies the changes between the pinned commit and the new one to `.template/` as a three-way patch, then commits. Local edits survive; conflicts are left for the person to resolve.
 - `.template/contribute.sh` applies the project's `.template/`-only commits, with their messages, to a branch cut from the template's latest master and pushes it (a fork and pull request when the template is on GitHub, which is untested).
 
