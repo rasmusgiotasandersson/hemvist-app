@@ -13,21 +13,32 @@ Working with an agent usually means re-explaining yourself every session, docume
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
 
+## Before you start
+
+You need three things on your computer. The template installs none of them for you; each has its own guide for every operating system, and these are the usual commands from them:
+
+- **git**, to keep the history.
+- **[uv](https://docs.astral.sh/uv/)**, which runs the template's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
+- **An AI coding agent** that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code).
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| git ([guide](https://git-scm.com/downloads)) | the [Git for Windows](https://git-scm.com/download/win) installer | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
+| uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | `winget install --id=astral-sh.uv -e` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+
+Check with `git --version` and `uv --version` in a new terminal window (PowerShell on Windows).
+
 ## Start a project
 
-Clone this repo under your project's name, then run the script inside it. For a project called `my-project` in your home folder:
+Clone this repo under your project's name, then run the script inside it. The commands are the same on every OS. For a project called `my-project`:
 
 ```bash
-git clone <address of this repo> ~/my-project
-cd ~/my-project
-./new-project.sh
+git clone <address of this repo> my-project
+cd my-project
+uv run new_project.py
 ```
 
-The script checks that [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code) are installed, offering to install uv and Claude Code if they're missing. It then asks you to confirm and turns the clone into a project. It opens the project's workspace in your browser. Then start your agent in the folder and answer its questions:
-
-```bash
-claude
-```
+The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. It opens the project's workspace in your browser. Then start your agent in the folder and answer its questions.
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
@@ -39,21 +50,23 @@ To open the workspace again later, from the project folder:
 uv run .template/workspace/server.py --open
 ```
 
-If you clone an existing project on another machine, run `.template/bootstrap.sh` once in it to enable its pre-commit hook.
+If you clone an existing project on another machine, run `uv run .template/bootstrap.py` once in it to enable its pre-commit hook.
+
+The template was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
 
 ## Keep it current, and improve it
 
 Each project stays on the template version it was created from until you choose to move it. Run these from the project folder:
 
 ```bash
-.template/update.sh            # take the template's latest version
-.template/update.sh <version>  # or a specific tag, branch or commit of the template
-.template/contribute.sh        # send an improvement you made to .template/ back
+uv run .template/update.py            # take the template's latest version
+uv run .template/update.py <version>  # or a specific tag, branch or commit of the template
+uv run .template/contribute.py        # send an improvement you made to .template/ back
 ```
 
-`update.sh` applies the changes between your version and the new one to `.template/` and commits them as one commit in your log. Edits you made in `.template/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The address and version are recorded in `.template-source`.
+`update.py` applies the changes between your version and the new one to `.template/` and commits them as one commit in your log. Edits you made in `.template/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The address and version are recorded in `.template-source`.
 
-Improve the template from inside a real project, when you notice something that should work better: change it in `.template/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.template/` with project files), then run `contribute.sh`. It applies your `.template/` commits, with their messages, to a branch cut from the template's latest version and pushes it for someone to review and merge, so you need permission to push to the template's repo. For a template on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the template; anything about your project stays in the project.
+Improve the template from inside a real project, when you notice something that should work better: change it in `.template/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.template/` with project files), then run `contribute.py`. It applies your `.template/` commits, with their messages, to a branch cut from the template's latest version and pushes it for someone to review and merge, so you need permission to push to the template's repo. For a template on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the template; anything about your project stays in the project.
 
 ## What's in this repo
 
@@ -67,6 +80,6 @@ This repo is laid out as a project itself. Everything reusable lives in `.templa
 | `.template/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.template/` with project files. |
 | `.template/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
 | `.template/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
-| `.template/update.sh`, `contribute.sh` | Take template changes into a project; send improvements back. |
-| `.template/bootstrap.sh` | Wires a repo to the template (run by `new-project.sh`). |
-| `new-project.sh` | Turns a fresh clone into a project, after checking the tools you need. |
+| `.template/update.py`, `contribute.py` | Take template changes into a project; send improvements back. |
+| `.template/bootstrap.py`, `lib.py` | Wire a repo to the template (run by `new_project.py`), and the helpers the scripts share. |
+| `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |

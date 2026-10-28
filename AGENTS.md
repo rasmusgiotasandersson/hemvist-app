@@ -6,4 +6,4 @@ Process rules — how to work here — live in the template folder: [.template/A
 
 Rules that apply to this project only and add to the template's. Keep process in `.template/`; keep substance in `PROJECT.md` and its documents.
 
-- This repo is the upstream template and is itself laid out as a project: everything reusable lives in `.template/`, and the root holds this repo's own content (`README.md`, `new-project.sh`, `PROJECT.md`). `.template/` must stay generic; verify changes as described in [PROJECT.md](PROJECT.md) before committing.
+- This repo is the upstream template and is itself laid out as a project: everything reusable lives in `.template/`, and the root holds this repo's own content (`README.md`, `new_project.py`, `PROJECT.md`). `.template/` must stay generic; verify changes as described in [PROJECT.md](PROJECT.md) before committing.
