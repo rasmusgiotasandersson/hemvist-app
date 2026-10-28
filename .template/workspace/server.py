@@ -16,6 +16,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from links import rename
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import eval_tables
 
 HERE = Path(__file__).parent
 # Listed like everything else, but their contents load only when expanded: they hold thousands of files.
@@ -101,6 +103,9 @@ def make_handler(root: Path):
                     return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
                 if method == "GET" and u.path == "/api/stat":
                     return self.reply(200, {"mtime": safe(q["path"]).stat().st_mtime_ns})
+                if method == "POST" and u.path == "/api/eval":   # recompute and align the formula tables in a snippet
+                    text, errors = eval_tables.process_text(body)
+                    return self.reply(200, {"text": text, "errors": errors})
                 if method == "GET" and u.path == "/api/head":   # the last committed version of a file
                     rel = safe(q["path"]).relative_to(root).as_posix()
                     r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{rel}"], capture_output=True)

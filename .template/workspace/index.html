@@ -145,6 +145,20 @@
 
   #pick { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
   #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 18px 50px var(--shadow); }
+  #fdialog { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:16vh; z-index:40; }
+  #fbox { width:480px; max-width:92vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
+  #ftitle { font-weight:700; font-size:15px; margin-bottom:6px; } #fbody { margin:0 0 14px; line-height:1.5; color:var(--muted); }
+  #fchoose, #fchoose2 { display:flex; gap:8px; flex-wrap:wrap; } #fform { display:flex; flex-direction:column; gap:10px; }
+  #finput { font:13px ui-monospace, Menlo, monospace; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--code); color:var(--fg); outline:none; }
+  #finput:focus { border-color:var(--accent); } #ferr { color:#d1435b; font-size:12.5px; min-height:1em; }
+  .raw { position:relative; } .rawbtn { position:absolute; top:-10px; right:0; padding:1px 7px; font:11px ui-monospace, Menlo, monospace; opacity:0; z-index:2; }
+  #main.editing .raw:hover .rawbtn { opacity:1; }
+  .raw td[contenteditable="true"]:hover { background:var(--accent-soft); cursor:text; }
+  .raw td.editing-cell { outline:2px solid var(--accent); outline-offset:-2px; background:var(--bg); white-space:pre-wrap; }
+  .raw td.calc { color:var(--muted); font-style:italic; } .raw td.calc::after { content:'ƒ'; float:right; font-style:normal; opacity:.55; margin-left:8px; }
+  #main.editing .raw td.calc { cursor:pointer; }
+  .raw-error { color:#d1435b; font-size:12.5px; padding:6px 2px 0; }
+  .rawta { width:100%; font:12.5px/1.55 ui-monospace, Menlo, monospace; padding:10px 12px; border:2px solid var(--accent); border-radius:8px; background:var(--code); color:var(--fg); outline:none; resize:vertical; }
   #pickq { width:100%; padding:13px 16px; font:inherit; font-size:15px; border:none; border-bottom:1px solid var(--line); outline:none; background:var(--bg); color:var(--fg); }
   * { scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
   #pickl { max-height:300px; overflow:auto; padding:6px; }
@@ -189,6 +203,11 @@
   <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
   <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
+<div id="fdialog" hidden><div id="fbox" role="dialog" aria-modal="true" aria-labelledby="ftitle">
+  <div id="ftitle"></div><p id="fbody"></p>
+  <div id="fchoose"><button id="f-edit">Edit the formula</button><button id="f-off">Turn off the formula</button><button id="f-cancel">Cancel</button></div>
+  <div id="fform" hidden><input id="finput" autocomplete="off" spellcheck="false" aria-label="Formula"><div id="ferr"></div><div id="fchoose2"><button id="f-save">Save formula</button><button id="f-cancel2">Cancel</button></div></div>
+</div></div>
 <div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>
 <script type="importmap">
 { "imports": {
@@ -347,7 +366,8 @@ function rawBlocksRule(state) {
     if (t.level === 0 && t.type === 'table_open') {
       let j = i; while (T[j].type !== 'table_close') j++;
       let end = t.map[1];
-      if (T[j + 1] && T[j + 1].type === 'html_block' && T[j + 1].map[0] === end) { end = T[j + 1].map[1]; j++; }   // a comment right under the table belongs to it
+      const nx = T[j + 1];   // a comment right under the table, or the formula block below it, belongs to the table
+      if (nx && nx.type === 'html_block' && (nx.map[0] === end || /^\s*<!--\s*FORMULAS:/.test(nx.content))) { end = nx.map[1]; j++; }
       out.push(raw('table', t.map[0], end)); i = j;
     } else if (t.level === 0 && t.type === 'html_block' && t.map) out.push(raw('html', t.map[0], t.map[1]));
     else out.push(t);
@@ -374,27 +394,144 @@ function inlineMd(text) {
   }
   return frag;
 }
-function drawRaw(dom, raw, kind) {
+// ---- Tables: cells are editable. A column computed by a FORMULAS block is protected: editing one asks first.
+// Calculation and alignment always go through the project's eval_tables.py (via /api/eval), never the page.
+const rawViews = new Set();
+const splitCells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/);
+const cellText = c => c.trim().replace(/\\\|/g, '|');
+function parseTable(raw) {
+  const lines = raw.split('\n'); let i = 0; const tbl = [];
+  while (i < lines.length && lines[i].includes('|')) tbl.push(lines[i++]);
+  const rest = lines.slice(i).join('\n'), m = rest.match(/<!--\s*FORMULAS:\s*\n([\s\S]*?)\n\s*-->/), formulas = {};
+  if (m) for (const l of m[1].split('\n')) { const t = l.trim(), k = t.indexOf('='); if (t && t[0] !== '#' && k >= 0) formulas[t.slice(0, k).trim().replace(/^`|`$/g, '')] = t.slice(k + 1).trim(); }
+  return { lines, tbl, rest, formulas, hasBlock: !!m, header: tbl.length ? splitCells(tbl[0]).map(cellText) : [] };
+}
+// Replace one cell inside its row, keeping the rest of the line (and the column's padding) as it was.
+function replaceCell(line, c, text) {
+  const pipes = [], re = /(?<!\\)\|/g; let m; while ((m = re.exec(line))) pipes.push(m.index);
+  if (pipes.length < c + 2) pipes.push(line.length);
+  const a = pipes[c] + 1, b = pipes[c + 1], old = line.slice(a, b), lead = old.match(/^\s*/)[0] || ' ', esc1 = text.replace(/\|/g, '\\|');
+  return line.slice(0, a) + lead + esc1 + ' '.repeat(Math.max(1, old.length - lead.length - esc1.length)) + line.slice(b);
+}
+// Set (expr) or remove (null) one column's formula; with no formula left the whole block goes.
+function setFormula(raw, col, expr) {
+  return raw.replace(/\s*(<!--\s*FORMULAS:\s*\n)([\s\S]*?)(\n\s*-->)/, (all, open, body, close) => {
+    const isF = l => { const t = l.trim(); return t && t[0] !== '#' && t.includes('='); };
+    const out = body.split('\n').flatMap(l => {
+      const t = l.trim(), k = t.indexOf('=');
+      return isF(l) && t.slice(0, k).trim().replace(/^`|`$/g, '') === col ? (expr == null ? [] : [t.slice(0, k + 1) + ' ' + expr]) : [l];
+    });
+    return out.some(isF) ? '\n\n' + open + out.join('\n') + close : '';
+  });
+}
+async function evalRaw(raw) { const r = await fetch('/api/eval', { method: 'POST', body: raw }); return r.json(); }
+
+// The dialog shown before a computed cell can be changed: edit the formula, turn it off, or abort.
+function askFormula({ col, expr, onFormula, onOff }) {
+  const show = id => { for (const x of ['#fchoose', '#fform']) $(x).hidden = x !== id; };
+  $('#fdialog').hidden = false; $('#ftitle').textContent = '“' + col + '” is computed';
+  $('#fbody').textContent = 'This column is calculated by a formula (' + col + ' = ' + expr + '), so a typed value would be overwritten the next time the table is calculated.';
+  $('#finput').value = expr; $('#ferr').textContent = ''; show('#fchoose'); $('#f-edit').focus();
+  const close = () => { $('#fdialog').hidden = true; };
+  $('#f-edit').onclick = () => { show('#fform'); $('#finput').focus(); $('#finput').select(); };
+  $('#f-off').onclick = () => { close(); onOff(); };
+  for (const id of ['#f-cancel', '#f-cancel2']) $(id).onclick = close;
+  const save = async () => { const err = await onFormula($('#finput').value.trim()); if (err) { $('#ferr').textContent = err; $('#finput').focus(); $('#finput').select(); } else close(); };
+  $('#f-save').onclick = save;
+  $('#fdialog').onkeydown = e => { if (e.key === 'Escape') close(); else if (e.key === 'Enter' && e.target.id === 'finput') save(); };
+  $('#fdialog').onmousedown = e => { if (e.target.id === 'fdialog') close(); };
+}
+
+function makeRawView(initial, getPos, editor) {
+  let node = initial, error = '', pendingFocus = null;
+  const dom = document.createElement('div');
+  const view = { dom, stopEvent: () => true, ignoreMutation: () => true, update(n) { if (n.type !== node.type) return false; node = n; draw(); return true; }, destroy() { rawViews.delete(view); }, sync: () => draw() };
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  const lines = raw.split('\n');
-  if (kind === 'table') {
-    const rows = []; let i = 0;
-    while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++].trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|')));
-    const table = el('table'); rows.forEach((cells, r) => { if (r === 1) return; const tr = el('tr'); cells.forEach(c => { const cell = el(r === 0 ? 'th' : 'td'); cell.append(inlineMd(c)); tr.append(cell); }); table.append(tr); });
-    dom.append(table); if (i < lines.length) dom.append(el('div', lines.slice(i).join('\n'), 'raw-note'));
-  } else dom.append(el('div', raw.length > 160 ? raw.slice(0, 160) + '…' : raw, 'raw-note'));
+  const commit = raw => editor.view.dispatch(editor.view.state.tr.setNodeMarkup(getPos(), undefined, { ...node.attrs, raw }));
+  const focusCell = (r, c) => { const td = dom.querySelector(`[data-r="${r}"][data-c="${c}"][contenteditable="true"]`); if (td) td.focus(); };
+
+  async function applyCell(r, c, val) {
+    const P = parseTable(node.attrs.raw), lines = P.lines.slice(); lines[r] = replaceCell(lines[r], c, val);
+    let next = lines.join('\n'); error = '';
+    if (P.hasBlock) { const j = await evalRaw(next); if (j.errors.length) error = j.errors[0]; else next = j.text; }
+    commit(next);
+  }
+  async function useFormula(col, expr) {   // returns an error message, or null when applied
+    const j = await evalRaw(setFormula(node.attrs.raw, col, expr));
+    if (j.errors.length) return j.errors[0];
+    error = ''; commit(j.text); return null;
+  }
+  function ask(r, c) {
+    const P = parseTable(node.attrs.raw), col = P.header[c];
+    askFormula({ col, expr: P.formulas[col], onFormula: expr => expr ? useFormula(col, expr) : 'The formula cannot be empty.',
+      onOff: () => { pendingFocus = { r, c }; error = ''; commit(setFormula(node.attrs.raw, col, null)); } });
+  }
+  function rawEditor() {
+    const ta = el('textarea', null, 'rawta'); ta.value = node.attrs.raw; ta.rows = Math.min(24, node.attrs.raw.split('\n').length + 1); ta.spellcheck = false;
+    let done = false;
+    const finish = async save => {
+      if (done) return; done = true;
+      if (!save || ta.value === node.attrs.raw) return draw();
+      let next = ta.value; error = '';
+      if (node.attrs.kind === 'table') { const j = await evalRaw(next); if (j.errors.length) error = j.errors[0]; else next = j.text; }
+      commit(next);
+    };
+    ta.onkeydown = e => { if (e.key === 'Escape') finish(false); else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') finish(true); };
+    ta.onblur = () => finish(true);
+    dom.replaceChildren(ta, el('div', 'Edit the markdown; Cmd/Ctrl+Enter or clicking away applies it, Esc cancels.', 'raw-note')); ta.focus();
+  }
+  function draw() {
+    dom.className = 'raw raw-' + node.attrs.kind; dom.replaceChildren();
+    const raw = node.attrs.raw;
+    if (editing) { const b = el('button', '</>', 'rawbtn'); b.title = 'Edit this block as markdown'; b.onmousedown = e => e.preventDefault(); b.onclick = rawEditor; dom.append(b); }
+    if (node.attrs.kind === 'table') {
+      const P = parseTable(raw), table = el('table');
+      P.tbl.forEach((line, r) => {
+        if (r === 1) return;
+        const tr = el('tr');
+        splitCells(line).forEach((cell, c) => {
+          const src = cellText(cell), td = el(r === 0 ? 'th' : 'td'); td.dataset.r = r; td.dataset.c = c; td.append(inlineMd(src));
+          if (r > 1) {
+            if (P.formulas[P.header[c]]) {                       // computed: never typed into directly
+              td.classList.add('calc'); td.title = 'Computed by a formula: ' + P.header[c] + ' = ' + P.formulas[P.header[c]];
+              if (editing) { td.tabIndex = 0; td.onmousedown = e => { e.preventDefault(); ask(r, c); }; td.onkeydown = e => { if (e.key.length === 1 || e.key === 'Enter') { e.preventDefault(); ask(r, c); } }; }
+            } else if (editing) {
+              td.contentEditable = 'true'; td.spellcheck = false;
+              td.onfocus = () => { td.textContent = src; td.classList.add('editing-cell'); const s = getSelection(), rg = document.createRange(); rg.selectNodeContents(td); s.removeAllRanges(); s.addRange(rg); };   // select it all, so typing replaces the value
+              td.onblur = () => {
+                td.classList.remove('editing-cell'); const val = td.textContent.replace(/\s*\n\s*/g, ' ').trim();
+                if (val !== src) applyCell(r, c, val);
+                else { td.textContent = ''; td.append(inlineMd(src)); if (pendingFocus) { const p = pendingFocus; pendingFocus = null; focusCell(p.r, p.c); } }
+              };
+              td.onkeydown = e => {
+                if (e.key === 'Enter') { e.preventDefault(); pendingFocus = { r: r + 1, c }; td.blur(); }
+                else if (e.key === 'Escape') { e.preventDefault(); td.textContent = src; td.blur(); }
+              };
+              td.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\n/g, ' ')); };
+            }
+          }
+          tr.append(td);
+        });
+        table.append(tr);
+      });
+      dom.append(table);
+      if (error) dom.append(el('div', 'Could not calculate: ' + error, 'raw-error'));
+      const rest = P.rest.trim(); if (rest) dom.append(el('div', rest, 'raw-note'));
+    } else {
+      dom.append(el('div', raw.length > 160 ? raw.slice(0, 160) + '…' : raw, 'raw-note'));
+      if (editing) dom.ondblclick = rawEditor;
+    }
+    if (pendingFocus && editing) { const p = pendingFocus; pendingFocus = null; queueMicrotask(() => focusCell(p.r, p.c)); }
+  }
+  dom.ondblclick = () => { if (!editing) startEdit(); };
+  rawViews.add(view); draw(); return view;
 }
 const RawBlock = Node.create({
   name: 'rawBlock', group: 'block', atom: true, selectable: true,
   addAttributes() { return { raw: { default: '' }, kind: { default: 'html' } }; },
   parseHTML() { return [{ tag: 'div[data-raw]', getAttrs: e => ({ raw: e.getAttribute('data-raw'), kind: e.getAttribute('data-kind') }) }]; },
   renderHTML({ node }) { return ['div', { 'data-raw': node.attrs.raw, 'data-kind': node.attrs.kind }]; },
-  addNodeView() {
-    return ({ node }) => {
-      const dom = document.createElement('div'); dom.className = 'raw raw-' + node.attrs.kind; dom.title = 'Double-click to edit as text';
-      drawRaw(dom, node.attrs.raw, node.attrs.kind); dom.ondblclick = () => { if (editing) setView('plain'); else startEdit({ text: true }); }; return { dom };
-    };
-  },
+  addNodeView() { return ({ node, getPos, editor }) => makeRawView(node, getPos, editor); },
   addStorage() {
     return { markdown: {
       serialize(state, node) { state.write(node.attrs.raw.replace(/\n+$/, '')); state.closeBlock(node); },
@@ -415,6 +552,8 @@ const keepDelimiter = (Base, tokenOpen, fallback) => Base.extend({
 });
 // Inline code keeps the spaces inside and around it (`## ` followed by a space) instead of moving them.
 const CodeKeepSpaces = Code.extend({
+  excludes: '',   // inline code may sit inside bold or italic text
+  priority: 10,   // defined last, so code is the innermost mark and bold or italic wrap the backticks
   addStorage() {
     const fence = (parent, i) => (parent.child(i).text || '').includes('`') ? '`` ' : '`';
     return { markdown: { serialize: { open: (st, m, parent, i) => fence(parent, i), close: (st, m, parent, i) => fence(parent, i - 1).split('').reverse().join(''), escape: false }, parse: {} } };
@@ -584,6 +723,7 @@ function applyEditable() {
   $('#editor').classList.toggle('readonly', !editing);
   $('#main').classList.toggle('editing', editing);
   $('#tools').hidden = plain || !can;
+  for (const v of rawViews) v.sync();
   $('#edit').hidden = !current || editing; $('#editing').hidden = !editing; $('#revert').hidden = !editing; $('#done').hidden = !editing;
 }
 async function startEdit(opts = {}) {
