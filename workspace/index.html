@@ -91,8 +91,8 @@ const PlainBreak = HardBreak.extend({
 const $ = s => document.querySelector(s);
 let editor, current = null, timer = null, loading = false;
 const open = new Set(JSON.parse(localStorage.getItem('open') || '["notes"]'));
-const gkey = n => n.group ? 'group:' + n.name : n.path;
-const isOpen = n => open.has(gkey(n));
+const isOpen = n => open.has(n.path);
+const lazyKids = {}; // contents of folders listed without their children, fetched when first opened
 
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
 const q = p => encodeURIComponent(p);
@@ -105,7 +105,11 @@ function render(nodes, el, depth) {
     d.textContent = (n.dir ? (isOpen(n) ? '▾ ' : '▸ ') : '') + n.name;
     d.onclick = () => n.dir ? toggle(n) : openFile(n.path);
     el.append(d);
-    if (n.dir && isOpen(n)) render(n.children, el, depth + 1);
+    if (n.lazy && isOpen(n) && !lazyKids[n.path]) { // open from an earlier visit: fetch its contents once
+      lazyKids[n.path] = [];
+      api('/api/tree?path=' + q(n.path)).then(r => r.json()).then(j => { lazyKids[n.path] = j.children; loadTree(true); });
+    }
+    if (n.dir && isOpen(n)) render(n.lazy ? lazyKids[n.path] || [] : n.children, el, depth + 1);
   }
 }
 let treeJson = '';
@@ -115,9 +119,11 @@ async function loadTree(force) {
   treeJson = raw;
   const el = $('#tree'); el.innerHTML = ''; render(JSON.parse(raw).children, el, 0);
 }
-function toggle(n) {
-  const k = gkey(n); open.has(k) ? open.delete(k) : open.add(k);
-  localStorage.setItem('open', JSON.stringify([...open])); loadTree(true);
+async function toggle(n) {
+  open.has(n.path) ? open.delete(n.path) : open.add(n.path);
+  localStorage.setItem('open', JSON.stringify([...open]));
+  if (n.lazy && open.has(n.path)) lazyKids[n.path] = (await (await api('/api/tree?path=' + q(n.path))).json()).children;
+  loadTree(true);
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
 let plain = false;

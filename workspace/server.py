@@ -17,22 +17,13 @@ from urllib.parse import parse_qs, urlparse
 from links import rename
 
 HERE = Path(__file__).parent
-SKIP = {".git", ".venv", "node_modules", "__pycache__", ".DS_Store"}
+# Listed like everything else, but their contents load only when expanded: they hold thousands of files.
+HEAVY = {".git", ".venv", "node_modules", "__pycache__"}
 NOTES = "notes"
 UNTITLED = "untitled"
-# Files that exist for tools, not for the person's own work. They stay visible, grouped under "system".
-# A name is not system just because it starts with a dot.
-SYSTEM_FILES = {".template", ".claude", ".cursor", ".github", ".gitignore", ".python-version",
-                "AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "bootstrap.sh"}
-
-
 def should_open() -> bool:
     """Open the browser only when a person started the server from a terminal, never from an agent, script or test."""
     return sys.stdout.isatty() and not os.environ.get("NO_OPEN")
-
-
-def is_system(p: Path) -> bool:
-    return p.name in SYSTEM_FILES
 
 
 def slug(line: str) -> str:
@@ -58,17 +49,18 @@ def autoname(root: Path, rel: str, text: str, final: bool) -> str | None:
     return new
 
 
-def tree(d: Path, root: Path):
-    out, system = [], []
+def tree(d: Path, root: Path, shallow: bool = False):
+    """The directory as it is on disk. Heavy folders, and everything below a shallow listing, are
+    marked lazy and listed empty; the page asks for their contents when they are opened."""
+    out = []
     for p in sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
-        if p.name in SKIP:
-            continue
         rel = p.relative_to(root).as_posix()
-        node = ({"name": p.name, "path": rel, "dir": True, "children": tree(p, root)} if p.is_dir()
-                else {"name": p.name, "path": rel, "dir": False})
-        (system if d == root and is_system(p) else out).append(node)
-    if system:
-        out.append({"name": "system", "path": "", "dir": True, "group": True, "children": system})
+        if not p.is_dir():
+            out.append({"name": p.name, "path": rel, "dir": False})
+        elif shallow or p.name in HEAVY:
+            out.append({"name": p.name, "path": rel, "dir": True, "lazy": True, "children": []})
+        else:
+            out.append({"name": p.name, "path": rel, "dir": True, "children": tree(p, root)})
     return out
 
 
@@ -101,6 +93,8 @@ def make_handler(root: Path):
                 if method == "GET" and u.path == "/":
                     return self.reply(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
                 if method == "GET" and u.path == "/api/tree":
+                    if "path" in q:
+                        return self.reply(200, {"children": tree(safe(q["path"]), root, shallow=True)})
                     return self.reply(200, {"name": root.name, "children": tree(root, root)})
                 if method == "GET" and u.path == "/api/file":
                     return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
