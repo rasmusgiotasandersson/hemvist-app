@@ -21,6 +21,7 @@ Everything under `.template/` must stay generic: anything naming a project's dom
 Run from the repo root, in a throwaway temp dir, never an existing project.
 
 1. Tests: `uv run .template/scripts/test_eval_tables.py` and `uv run .template/workspace/test_links.py` (expect `OK`). The pre-commit hook runs both.
+
 2. The whole flow, against a bare copy of this repo standing in for the upstream:
 
    ```bash
@@ -29,6 +30,7 @@ Run from the repo root, in a throwaway temp dir, never an existing project.
    ```
 
    Expect `.template/`, `.template-source`, the skeleton files and a one-commit log. Then change something under `.template/` in another clone of the hub and push it: `.template/update.sh` takes it in. Commit a change under `.template/` in the project: `.template/contribute.sh` pushes a `contrib/<timestamp>` branch to the hub.
+
 3. Hook: staging a change to `.template/` together with a root file is refused.
 
 New-project runs must never open a browser tab in tests: use `NO_OPEN=1` or a non-terminal.
