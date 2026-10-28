@@ -135,8 +135,8 @@ function ensureEditor() {
 }
 $('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
 // Markdown files get the WYSIWYG editor; everything else (scripts, hooks, config) is edited as plain text, byte for byte.
-function showMode(p) {
-  plain = !isMd(p); if (!plain) ensureEditor();
+function showMode(p, force) {
+  plain = force || !isMd(p); if (!plain) ensureEditor();
   $('#editor').hidden = plain; $('#plain').hidden = !plain; $('#empty').hidden = true;
 }
 const getText = () => plain ? $('#plain').value : editor.storage.markdown.getMarkdown().replace(/\n*$/, '\n');
@@ -144,6 +144,14 @@ function setText(t) {
   loading = true;
   if (plain) $('#plain').value = t; else editor.commands.setContent(t, false);
   loading = false;
+}
+// The editor must hand a file back exactly as written. If it would not (tables, odd spacing), the file is edited as plain text instead.
+function load(p, text) {
+  showMode(p); setText(text);
+  if (!plain && getText() !== text.replace(/\n*$/, '\n')) {
+    showMode(p, true); setText(text);
+    $('#status').textContent = 'plain text: the editor would alter this file';
+  }
 }
 let mtime = null;
 async function openFile(p) {
@@ -153,10 +161,10 @@ async function openFile(p) {
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
-  showMode(p); setText(text);
+  load(p, text);
   if (plain) $('#plain').focus(); else editor.commands.focus('end');
   current = p; history.replaceState(null, '', '#' + p);
-  $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
+  $('#path').textContent = p; if (!$('#status').textContent.startsWith('plain text')) $('#status').textContent = ''; $('#rename').hidden = false;
   loadTree(true);
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
@@ -183,15 +191,11 @@ async function poll() {
     if (m === mtime) return;
     const text = await (await api('/api/file?path=' + q(current))).text();
     if (timer) return;
-    if (plain) {
-      const t = $('#plain'), a = t.selectionStart, b = t.selectionEnd;
-      setText(text); t.setSelectionRange(Math.min(a, text.length), Math.min(b, text.length));
-    } else {
-      const { from, to } = editor.state.selection;
-      setText(text);
-      const max = editor.state.doc.content.size;
-      editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
-    }
+    const sel = plain ? [$('#plain').selectionStart, $('#plain').selectionEnd]
+      : [editor.state.selection.from, editor.state.selection.to];
+    load(current, text);
+    if (plain) { const len = $('#plain').value.length; $('#plain').setSelectionRange(Math.min(sel[0], len), Math.min(sel[1], len)); }
+    else { const max = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(sel[0], max), to: Math.min(sel[1], max) }); }
     mtime = m; $('#status').textContent = 'updated from disk';
   } catch (e) { /* server restarting; try again next tick */ }
 }

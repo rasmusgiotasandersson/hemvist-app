@@ -30,7 +30,7 @@ def should_open() -> bool:
 
 
 def is_system(p: Path) -> bool:
-    return p.name.startswith(".") or p.name in SYSTEM_FILES
+    return p.name != ".template" and (p.name.startswith(".") or p.name in SYSTEM_FILES)
 
 
 def slug(line: str) -> str:
