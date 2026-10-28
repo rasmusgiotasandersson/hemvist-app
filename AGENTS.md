@@ -156,14 +156,13 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   rejections especially, since those leave no commit behind. Both command
   files are tool- and project-agnostic; only the slash-command wrapper is
   Claude-specific.
-- `.template/` is a git subtree of the upstream template
-  (`~/project-template`). Take upstream improvements with
-  `git subtree pull --prefix=.template ~/project-template master --squash`.
-  Improvements made to the generic parts here go back with
-  `git subtree push --prefix=.template ~/project-template <branch>`.
-  Only form travels — a process rule, a script fix, a command. Anything
-  naming this project's domain, documents or people stays in the root.
-  Keep `.template/` changes in commits separate from content changes.
+- `.template/` is a git subtree of the upstream template. Take upstream
+  improvements with `.template/update.sh`. Improvements made to the
+  generic parts here go back as a pull request with
+  `.template/contribute.sh`. Only form travels — a process rule, a script
+  fix, a command. Anything naming this project's domain, documents or
+  people stays in the root. Keep `.template/` changes in commits separate
+  from content changes.
 - Commit granularly: each logical change or agreed decision gets its own
   commit, rather than batching unrelated changes together. A process edit
   to this file, for instance, commits separately from new content.
