@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Run with: uv run .template/workspace/test_server.py
-Starts the real server on a throwaway folder and checks its protection, its auto-close, and an agent turn (with a stand-in agent)."""
+Starts the real server on a throwaway folder and checks its protection and its auto-close."""
 import json
 import os
-import stat
 import subprocess
 import sys
 import tempfile
@@ -15,7 +14,6 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-import test_agents
 
 TOKEN = "testtoken"
 
@@ -23,10 +21,8 @@ TOKEN = "testtoken"
 class TestServer(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        stub = Path(self.tmp.name) / "claude-stub"
-        stub.write_text(test_agents.STUB.format(python=sys.executable)); stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
         self.root = Path(self.tmp.name) / "proj"; self.root.mkdir()
-        env = {**os.environ, "WORKSPACE_TOKEN": TOKEN, "WORKSPACE_LEFT_FOR": "1", "WORKSPACE_CLAUDE": str(stub), "NO_OPEN": "1"}
+        env = {**os.environ, "WORKSPACE_TOKEN": TOKEN, "WORKSPACE_LEFT_FOR": "1", "NO_OPEN": "1"}
         self.proc = subprocess.Popen([sys.executable, str(HERE / "server.py"), "--root", str(self.root), "--port", "0"],
                                      stdout=subprocess.PIPE, text=True, env=env)
         line = self.proc.stdout.readline()
@@ -82,25 +78,6 @@ class TestServer(unittest.TestCase):
         self.call("/api/ping", "old"); self.call("/api/bye", "old"); self.call("/api/ping", "new")   # the new page is up before the grace ends
         time.sleep(3)
         self.assertIsNone(self.proc.poll())
-
-    def test_an_agent_turn_streams_events_and_keeps_the_server_open(self):
-        self.call("/api/ping", "w")
-        status, body = self.call("/api/agent/send", json.dumps({"agent": "claude", "message": "hi"}))
-        kinds = [json.loads(l)["type"] for l in body.splitlines()]
-        self.assertEqual(kinds, ["run", "session", "text", "tool", "tool_result", "done"])
-        self.assertEqual(self.call("/api/agent/send", json.dumps({"agent": "nope", "message": "hi"}))[0], 400)
-
-    def test_a_working_agent_delays_closing_until_it_is_stopped(self):
-        import threading
-        self.call("/api/ping", "w")
-        events = []
-        t = threading.Thread(target=lambda: events.extend(self.call("/api/agent/send", json.dumps({"agent": "claude", "message": "slow"}))[1].splitlines()))
-        t.start()
-        time.sleep(1.5)
-        self.call("/api/bye", "w")
-        time.sleep(3)
-        self.assertIsNone(self.proc.poll(), "an agent is mid-task, so the server must stay")
-        self.proc.terminate(); t.join(5)       # the server's shutdown stops the agent too
 
     def test_it_removes_its_registry_file_when_it_ends(self):
         reg = next(Path(tempfile.gettempdir()).glob("workspace-*.json"), None)

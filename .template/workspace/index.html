@@ -153,25 +153,6 @@
 
   #pick { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
   #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 18px 50px var(--shadow); }
-  #agent { width:400px; flex:none; background:var(--side); border-left:1px solid var(--line); display:flex; flex-direction:column; min-width:0; }
-  #ahead { display:flex; align-items:center; gap:8px; padding:9px 12px; border-bottom:1px solid var(--line); } #ahead .grow { flex:1; }
-  #asel { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); }
-  #ause { padding:5px 12px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); }
-  #aauth { padding:6px 12px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); line-height:1.45; } #aauth.warn { color:#d1a043; }
-  #alog { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
-  .am { max-width:100%; line-height:1.5; font-size:13.5px; } .am p { margin:0 0 .5em; } .am p:last-child { margin:0; }
-  .am.user { align-self:flex-end; background:var(--accent-soft); border-radius:12px 12px 2px 12px; padding:8px 11px; max-width:88%; white-space:pre-wrap; }
-  .am.user .ctx { display:block; font-size:11.5px; color:var(--muted); margin-bottom:3px; }
-  .am.bot { background:var(--bg); border:1px solid var(--line); border-radius:12px 12px 12px 2px; padding:8px 11px; }
-  .am.bot code { background:var(--code); border:1px solid var(--line); border-radius:5px; padding:0 4px; font:12.5px ui-monospace, Menlo, monospace; }
-  .am.tool { font:12px ui-monospace, Menlo, monospace; color:var(--muted); border-left:2px solid var(--line); padding:2px 0 2px 8px; word-break:break-all; }
-  .am.tool b { color:var(--fg); font-weight:600; } .am.tool.bad { border-left-color:#d1435b; color:#d1435b; } .am.tool.ok { border-left-color:var(--accent); }
-  .am.note { font-size:12px; color:var(--muted); } .am.err { color:#d1435b; font-size:13px; }
-  #aform { border-top:1px solid var(--line); padding:10px 12px 8px; background:var(--bg); }
-  #ain { width:100%; resize:vertical; min-height:56px; max-height:240px; font:13.5px/1.45 inherit; font-family:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:var(--bg); color:var(--fg); outline:none; }
-  #ain:focus { border-color:var(--accent); } #arow { display:flex; align-items:center; gap:8px; margin-top:8px; } #arow .grow { flex:1; }
-  #ahint { font-size:11.5px; color:var(--muted); margin-top:6px; }
-  #agentbtn.on { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
   #fdialog, #ddialog { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:16vh; z-index:40; }
   #fbox, #dbox { width:480px; max-width:92vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
   #dtitle { font-weight:700; font-size:15px; margin-bottom:8px; word-break:break-all; } #dbody { color:var(--muted); line-height:1.55; display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
@@ -211,7 +192,6 @@
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
     <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden>Revert</button><button id="cancel" hidden title="Undo everything since you pressed Edit, and stop editing">Cancel</button><button id="done" hidden title="Stop editing and keep your changes (Esc)">Done</button>
-    <button id="agentbtn" title="Talk to a coding agent working in this project">Agent</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
     <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
@@ -237,17 +217,6 @@
   <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
   <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
-<aside id="agent" hidden>
-  <div id="ahead"><strong>Agent</strong><select id="asel" aria-label="Which agent"></select><select id="amodel" aria-label="Which model" title="A cheaper model uses less of your allowance"></select><span class="grow"></span><button id="anew" title="Start a new conversation">New chat</button><button id="aclose" aria-label="Close the agent panel">✕</button></div>
-  <div id="aauth"></div>
-  <div id="ause" hidden></div>
-  <div id="alog" aria-live="polite"></div>
-  <div id="aform">
-    <textarea id="ain" rows="3" placeholder="Ask the agent to work in this project…" aria-label="Message to the agent"></textarea>
-    <div id="arow"><label class="chk"><input type="checkbox" id="actx" checked> Tell it which file is open</label><span class="grow"></span><button id="astop" hidden>Stop</button><button id="asend" class="primary">Send</button></div>
-    <div id="ahint">Enter sends, Shift+Enter adds a line. It edits files here directly; changes appear as it works.</div>
-  </div>
-</aside>
 <div id="fdialog" hidden><div id="fbox" role="dialog" aria-modal="true" aria-labelledby="ftitle">
   <div id="ftitle"></div><p id="fbody"></p>
   <div id="fchoose"><button id="f-edit">Edit the formula</button><button id="f-off">Turn off the formula</button><button id="f-cancel">Cancel</button></div>
@@ -975,89 +944,6 @@ $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
 $('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
 window.addEventListener('beforeunload', () => { if (current) save(true); flushCommits(true); });
-
-// ---- The agent panel: talk to a coding agent that works in this project folder (Claude Code first).
-// The server runs the agent and sends back its steps as they happen; the files it changes show up through the usual hot reload.
-let chatCost = 0, chatTurns = 0;
-let agentList = [], agentId = localStorage.getItem('agent') || 'claude', agentSession = null, agentRun = null, agentAbort = null, agentContinue = false;
-const agentInfo = () => agentList.find(a => a.id === agentId) || agentList[0];
-async function loadAgents() {
-  agentList = (await (await api('/api/agents')).json()).agents;
-  $('#asel').replaceChildren(...agentList.map(a => Object.assign(document.createElement('option'), { value: a.id, textContent: a.name })));
-  $('#asel').value = agentInfo().id; agentId = agentInfo().id; $('#asel').hidden = agentList.length < 2;
-  const models = agentInfo().models || []; $('#amodel').replaceChildren(...models.map(m => Object.assign(document.createElement('option'), { value: m.id, textContent: m.label })));
-  $('#amodel').hidden = models.length < 2; $('#amodel').value = models.some(m => m.id === localStorage.getItem('agentModel')) ? localStorage.getItem('agentModel') : '';
-  const a = agentInfo(), box = $('#aauth');
-  box.className = ''; box.textContent = '';
-  if (!a.available) { box.className = 'warn'; box.textContent = a.name + ' is not installed. ' + a.hint; }
-  else if (a.auth.signedIn === false) { box.className = 'warn'; box.textContent = a.auth.label; }
-  else { box.textContent = 'Using ' + a.auth.label + '.'; if (a.auth.billed) { box.className = 'warn'; box.textContent += ' This will be billed.'; } if (!agentSession && !$('#alog').children.length) offerContinue(); }
-  $('#asend').disabled = !a.available;
-}
-function offerContinue() {
-  const n = document.createElement('div'); n.className = 'am note';
-  n.append('Starts a new conversation. ');
-  const b = document.createElement('button'); b.textContent = 'Continue the last one in this folder instead';
-  b.onclick = () => { agentContinue = true; n.textContent = 'Your next message continues the most recent conversation in this folder.'; };
-  n.append(b); $('#alog').append(n);
-}
-function say(kind, text) {
-  const d = document.createElement('div'); d.className = 'am ' + kind;
-  if (kind === 'bot') for (const para of text.split(/\n{2,}/)) { const p = document.createElement('p'); para.split('\n').forEach((l, i) => { if (i) p.append(document.createElement('br')); p.append(inlineMd(l)); }); d.append(p); }
-  else d.textContent = text;
-  $('#alog').append(d); $('#alog').scrollTop = $('#alog').scrollHeight; return d;
-}
-async function sendAgent() {
-  const text = $('#ain').value.trim();
-  if (!text || agentRun) return;
-  const ctxPath = $('#actx').checked && current ? current : null;
-  const u = say('user', text); if (ctxPath) { const c = document.createElement('span'); c.className = 'ctx'; c.textContent = 're: ' + ctxPath; u.prepend(c); }
-  $('#ain').value = ''; $('#asend').hidden = true; $('#astop').hidden = false; agentRun = 'starting';
-  agentAbort = new AbortController(); const tools = {};
-  try {
-    const res = await fetch('/api/agent/send', { method: 'POST', signal: agentAbort.signal, body: JSON.stringify({
-      agent: agentId, model: $('#amodel').value || null, session: agentSession, continue: agentContinue && !agentSession,
-      message: (ctxPath ? '(The person has ' + ctxPath + ' open in the workspace.)\n\n' : '') + text }) });
-    agentContinue = false;
-    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let nl; while ((nl = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (line.trim()) agentEvent(JSON.parse(line), tools); }
-    }
-  } catch (e) { if (e.name !== 'AbortError') say('err', 'Lost the connection to the workspace.'); }
-  agentRun = null; agentAbort = null; $('#asend').hidden = false; $('#astop').hidden = true;
-}
-function agentEvent(ev, tools) {
-  if (ev.type === 'run') agentRun = ev.id;
-  else if (ev.type === 'session') agentSession = ev.id || agentSession;
-  else if (ev.type === 'text') say('bot', ev.text);
-  else if (ev.type === 'tool') { const d = say('tool', ''); const b = document.createElement('b'); b.textContent = ev.name; d.append(b, ' ' + (ev.summary || '')); tools[ev.id] = d; }
-  else if (ev.type === 'tool_result') { const d = tools[ev.id]; if (d) d.classList.add(ev.error ? 'bad' : 'ok'); if (ev.error && d) d.append(' — ' + ev.text); }
-  else if (ev.type === 'error') say('err', ev.message);
-  else if (ev.type === 'done') {
-    agentSession = ev.session || agentSession;
-    if (ev.denied && ev.denied.length) say('note', 'It was not allowed to use: ' + ev.denied.join(', ') + '. Only edits, the template\'s scripts and everyday git (not push) are allowed here.');
-    if (!ev.ok && ev.text && ev.text !== 'Stopped.') say('err', ev.text);
-    if (ev.text === 'Stopped.') say('note', 'Stopped.');
-    if (ev.cost != null) { chatCost += ev.cost; chatTurns++; drawUsage(); }
-  }
-}
-// How fast the allowance is going: the agent's own price estimate for this chat. On a subscription nothing is charged for it.
-function drawUsage() {
-  const box = $('#ause'); box.hidden = !chatTurns; if (!chatTurns) return;
-  const billed = agentInfo().auth.billed;
-  box.textContent = (billed ? 'Cost of this chat: $' : 'This chat so far: about $') + chatCost.toFixed(2) + (billed ? '.' : ' at API prices (an estimate for gauging usage; not charged on a subscription).');
-}
-async function stopAgent() { if (agentRun && agentRun !== 'starting') await fetch('/api/agent/stop', { method: 'POST', body: JSON.stringify({ run: agentRun }) }); }
-function toggleAgent(show) { $('#agent').hidden = !show; $('#agentbtn').classList.toggle('on', show); if (show) { loadAgents(); $('#ain').focus(); } placeHandles(); }
-$('#agentbtn').onclick = () => toggleAgent($('#agent').hidden);
-$('#aclose').onclick = () => toggleAgent(false);
-$('#asend').onclick = sendAgent; $('#astop').onclick = stopAgent;
-$('#ain').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAgent(); } });
-$('#amodel').onchange = e => localStorage.setItem('agentModel', e.target.value);
-$('#asel').onchange = e => { agentId = e.target.value; localStorage.setItem('agent', agentId); agentSession = null; loadAgents(); };
-$('#anew').onclick = async () => { await stopAgent(); agentSession = null; agentContinue = false; chatCost = 0; chatTurns = 0; drawUsage(); $('#alog').replaceChildren(); loadAgents(); };
 
 // Deleting asks first, and says what would be lost: whether git can bring the file back, uncommitted changes, and links that would break.
 async function askDelete(path) {

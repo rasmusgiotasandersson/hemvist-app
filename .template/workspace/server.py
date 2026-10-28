@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Workspace server: serves a project's file tree, edits its files, and gives the page access to a coding agent.
+"""Workspace server: serves a project's file tree and edits its files.
 
 Usage: uv run .template/workspace/server.py [--root DIR] [--port N] [--open] [--keep-alive]
 Standard library only. Binds to localhost, and only answers requests that carry this run's secret token (which the page
 it serves holds) from a localhost host name, so another web page open in your browser cannot drive it.
-It exits by itself a few seconds after the last browser window using it closes (never while an agent is working),
-unless --keep-alive is given. The easy way to start it is: uv run .template/workspace.py
+It exits by itself a few seconds after the last browser window using it closes, unless --keep-alive is given. The easy way to start it is: uv run .template/workspace.py
 """
 import argparse
 import atexit
@@ -27,7 +26,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
-import agents
 from gitnotes import commit_notes
 from links import mentions, referrers, rename, roles
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -87,7 +85,7 @@ def registry_file(root: Path) -> Path:
 
 
 class Lifecycle:
-    """Browser windows say they are open by pinging; when none is left, the server ends (unless an agent is working)."""
+    """Browser windows say they are open by pinging; when none is left, the server ends."""
     GONE_AFTER = 120      # a window that stopped pinging (a closed laptop, a crash) counts as gone after this many seconds
     LEFT_FOR = float(os.environ.get("WORKSPACE_LEFT_FOR", 8))   # no window for this long ends the server; a reload leaves and returns well within it (the variable is for tests)
 
@@ -109,8 +107,7 @@ class Lifecycle:
                 for cid, t in list(self.clients.items()):
                     if now - t > self.GONE_AFTER:
                         self.clients.pop(cid, None)
-                busy = any(r.alive for r in list(self.ctx.runs.values()))
-                if self.clients or busy:
+                if self.clients:
                     self.empty_since = None
                     continue
                 self.empty_since = self.empty_since or now
@@ -142,30 +139,6 @@ def make_handler(root: Path, ctx):
             self.end_headers()
             self.wfile.write(data)
 
-        def stream_agent(self, req):
-            """Run one agent turn and send its events as they happen, one JSON object per line."""
-            agent = agents.AGENTS.get(req.get("agent") or "claude")
-            if not agent or not (req.get("message") or "").strip():
-                return self.reply(400, {"error": "unknown agent or empty message"})
-            run = agents.Run(agent, root, req["message"], req.get("session") or None, bool(req.get("continue")), req.get("model") or None)
-            run_id = secrets.token_hex(6); ctx.runs[run_id] = run
-            self.send_response(200)
-            self.send_header("Content-Type", "application/x-ndjson")
-            self.send_header("Cache-Control", "no-cache")
-            self.end_headers()
-            try:
-                for ev in self._events(run, run_id):
-                    self.wfile.write(json.dumps(ev).encode() + b"\n"); self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                run.stop()                      # the page went away: do not leave the agent running unseen
-            finally:
-                ctx.runs.pop(run_id, None)
-
-        @staticmethod
-        def _events(run, run_id):
-            yield {"type": "run", "id": run_id}
-            yield from run.events()
-
         def route(self, method):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -184,15 +157,6 @@ def make_handler(root: Path, ctx):
                 if method == "POST" and u.path in ("/api/ping", "/api/bye"):
                     (ctx.life.touch if u.path == "/api/ping" else ctx.life.leave)(body.strip())
                     return self.reply(200, {"ok": True})
-                if method == "GET" and u.path == "/api/agents":
-                    return self.reply(200, {"agents": agents.listing()})
-                if method == "POST" and u.path == "/api/agent/send":
-                    return self.stream_agent(json.loads(body))
-                if method == "POST" and u.path == "/api/agent/stop":
-                    run = ctx.runs.get(json.loads(body).get("run"))
-                    if run:
-                        run.stop()
-                    return self.reply(200, {"stopped": bool(run)})
                 if method == "GET" and u.path == "/api/tree":
                     if "path" in q:
                         return self.reply(200, {"children": tree(safe(q["path"]), root, shallow=True)})
@@ -291,7 +255,7 @@ def main():
     ap.add_argument("--keep-alive", action="store_true", help="keep running after the last browser window closes")
     a = ap.parse_args()
     root = Path(a.root).resolve()
-    ctx = SimpleNamespace(token=os.environ.get("WORKSPACE_TOKEN") or secrets.token_urlsafe(24), hosts=set(), runs={})
+    ctx = SimpleNamespace(token=os.environ.get("WORKSPACE_TOKEN") or secrets.token_urlsafe(24), hosts=set())
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root, ctx))
     port = srv.server_address[1]
     ctx.hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
@@ -301,8 +265,6 @@ def main():
     reg.write_text(json.dumps({"pid": os.getpid(), "port": port, "root": str(root)}))
 
     def cleanup():
-        for run in list(ctx.runs.values()):
-            run.stop()
         try:
             if json.loads(reg.read_text()).get("pid") == os.getpid():
                 reg.unlink()
