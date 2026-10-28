@@ -38,7 +38,7 @@ cd my-project
 uv run new_project.py
 ```
 
-The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. It opens the project's workspace in your browser. Open the `Agent` panel there, or start your agent in the folder yourself, and answer its questions.
+The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. It opens the project's workspace in your browser. Then start your agent in the folder and answer its questions.
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
@@ -50,7 +50,7 @@ To open the workspace again later, run this in the project folder (there is no p
 uv run .template/workspace.py
 ```
 
-It opens a browser window on the project's files, and its `Agent` button opens a chat with Claude working in that folder, through your own `claude` login. The workspace closes itself a few seconds after you close the window.
+It opens a browser window on the project's files, and the workspace closes itself a few seconds after you close the window.
 
 If you clone an existing project on another machine, run `uv run .template/bootstrap.py` once in it to enable its pre-commit hook.
 
