@@ -7,7 +7,7 @@ Working with an agent usually means re-explaining yourself every session, docume
 ## What you get
 
 - **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is an interview: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
-- **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. It works with Claude Code, and the same rules are provided for Cursor and GitHub Copilot.
+- **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. The rules are plain `AGENTS.md`, the convention most coding agents read (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot, Antigravity and others), so you aren't tied to one tool.
 - **A local workspace in your browser.** A file tree, a markdown editor where `## ` becomes a heading as you type, one-click notes that name themselves from what you write, and links between documents that survive renames. Tooling and system files are tucked into a collapsed "System" group, out of your way.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
@@ -15,13 +15,13 @@ Working with an agent usually means re-explaining yourself every session, docume
 
 ## Start a project
 
-You need [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and [Claude Code](https://claude.com/claude-code). Run the script from the folder where the project should go; it asks for a name and where to create it:
+You need [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code). Run the script from the folder where the project should go; it asks for a name and where to create it:
 
 ```bash
 /path/to/project-template/new-project.sh
 ```
 
-It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start Claude Code in the new folder and answer its questions.
+It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start your agent in the new folder and answer its questions. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
 The project is self-contained: cloning it later gives you everything, with no link back to this repo needed to work. It remembers where the template came from (`git config template.url`) so it can take later improvements.
 
