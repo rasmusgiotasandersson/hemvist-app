@@ -1,57 +1,51 @@
 # project-template
 
-The function half of a repo built by a person and an agent together: a
-written process an agent follows, plus a little tooling that keeps
-numbers and cross-document claims honest. It carries no project content.
+**A starting point for any long-running piece of work you do together with an AI agent, where the repo itself is the shared memory.**
 
-## Layout
+Working with an agent usually means re-explaining yourself every session, documents drifting out of step with each other, and numbers an AI worked out in its head. This template sets up a repo that avoids all three, whether the work is a company you're starting, research, a plan, or something with no end date.
 
-| Path | Role |
-|---|---|
-| `AGENTS.md` | The process rules, tool-agnostic. |
-| `scripts/` | `eval_tables.py` (deterministic table formulas) and its tests. |
-| `githooks/` | Pre-commit: stale tables and failing tests block a commit. |
-| `commands/` | `/consistency`, `/fix-consistency` for Claude Code. |
-| `skeleton/` | Files each project owns, copied once by `bootstrap.sh`. |
-| `workspace/` | Local web interface: file tree, WYSIWYG markdown editor, notes, links. |
-| `new-project.sh` | Creates a project and opens its workspace, in one step. |
-| `bootstrap.sh` | Wires an existing repo to this template (run by `new-project.sh`). |
+## What you get
 
-## Starting a project
+- **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is an interview: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
+- **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. It works with Claude Code, and the same rules are provided for Cursor and GitHub Copilot.
+- **A local workspace in your browser.** A file tree, a markdown editor where `## ` becomes a heading as you type, one-click notes that name themselves from what you write, and links between documents that survive renames. Tooling and system files are tucked into a collapsed "System" group, out of your way.
+- **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
+- **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
+- **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
 
-You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). This repo lives on your machine; run its script from the folder where the project should go (or give it a path). It asks for a project name and where to create it:
+## Start a project
+
+You need [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and [Claude Code](https://claude.com/claude-code). Run the script from the folder where the project should go; it asks for a name and where to create it:
 
 ```bash
 /path/to/project-template/new-project.sh
 ```
 
-It creates the project folder, copies the template into it as `.template/`
-and opens its workspace in your browser. Start
-[Claude Code](https://claude.com/claude-code) in the new folder: `PROJECT.md`
-holds its first task, an interview that records what the project is.
-The project remembers where the template came from (`git config template.url`).
+It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start Claude Code in the new folder and answer its questions.
 
-## Staying up to date
+The project is self-contained: cloning it later gives you everything, with no link back to this repo needed to work. It remembers where the template came from (`git config template.url`) so it can take later improvements.
+
+## Keep it current, and improve it
 
 ```bash
-.template/update.sh
+.template/update.sh        # take the template's latest version into your project
+.template/contribute.sh    # send an improvement you made to .template/ back
 ```
 
-Pulls the template's latest `master` into the project. For a project made
-before `template.url` existed, set it once:
-`git config template.url /path/to/project-template`.
+Improve the template from inside a real project, when you notice something that should work better. `contribute.sh` pushes your `.template/` commits to the template repo as a branch (`contrib/<timestamp>`) to review and merge. Only generic improvements belong in the template; anything about your project stays in the project.
 
-## Improving the template
+## What's in this repo
 
-Fix or improve anything inside a project's `.template/`, commit it, then:
+This repo holds only the reusable parts. Projects keep their own content.
 
-```bash
-.template/contribute.sh
-```
-
-It pushes your `.template/` commits to this repo as a new branch
-(`contrib/<timestamp>`); review it here and merge it into `master`. Only
-generic improvements belong; anything naming your project stays in the
-project. The template is not hosted anywhere yet. If it moves to GitHub,
-`contribute.sh` is written to open a pull request instead, but that path
-has not been run.
+| Path | Role |
+|---|---|
+| `AGENTS.md` | The process rules the agent follows, tool-agnostic. |
+| `workspace/` | The local web workspace: file tree, markdown editor, notes, links, rename-safe link rewriting. |
+| `scripts/` | `eval_tables.py` (deterministic table formulas) and its tests. |
+| `githooks/` | Pre-commit: stale tables and failing tests block a commit. |
+| `commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
+| `skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
+| `new-project.sh` | Creates a project and opens its workspace. |
+| `update.sh`, `contribute.sh` | Pull template changes into a project; send improvements back. |
+| `bootstrap.sh` | Wires an existing repo to the template (run by `new-project.sh`). |
