@@ -8,22 +8,25 @@ Working with an agent usually means re-explaining yourself every session, docume
 
 - **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is an interview: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
 - **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. The rules are plain `AGENTS.md`, the convention most coding agents read (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot, Antigravity and others), so you aren't tied to one tool.
-- **A local workspace in your browser.** A file tree, a markdown editor where `## ` becomes a heading as you type, one-click notes that name themselves from what you write, and links between documents that survive renames. Tooling and system files are tucked into a collapsed "System" group, out of your way.
+- **A local workspace in your browser.** A file tree, a markdown editor where `## ` becomes a heading as you type, one-click notes that name themselves from what you write, and links between documents that survive renames. Tooling and system files are tucked into a collapsed "system" group, one click away; nothing is hidden because its name starts with a dot.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
 
 ## Start a project
 
-You need [git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code). Run the script from the folder where the project should go; it asks for a name and where to create it:
+Clone this repo to your machine, anywhere you like, and run its script from the folder where the project should go. It asks for a project name and where to create it:
 
 ```bash
-/path/to/project-template/new-project.sh
+git clone <address of this repo>
+./project-template/new-project.sh
 ```
+
+You need [git](https://git-scm.com/downloads). The script checks for everything else, [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), and offers to install what it can if they're missing.
 
 It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start your agent in the new folder and answer its questions. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-The project is self-contained: cloning it later gives you everything, with no link back to this repo needed to work. It remembers where the template came from (`git config template.url`) so it can take later improvements.
+The project is self-contained: cloning it later gives you everything. It remembers the address you cloned the template from (`git config template.url`), which is where later updates come from, so keep that address reachable.
 
 ## Keep it current, and improve it
 
@@ -46,6 +49,6 @@ This repo holds only the reusable parts. Projects keep their own content.
 | `githooks/` | Pre-commit: stale tables and failing tests block a commit. |
 | `commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
 | `skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
-| `new-project.sh` | Creates a project and opens its workspace. |
+| `new-project.sh` | Checks the tools you need, creates a project and opens its workspace. |
 | `update.sh`, `contribute.sh` | Pull template changes into a project; send improvements back. |
 | `bootstrap.sh` | Wires an existing repo to the template (run by `new-project.sh`). |
