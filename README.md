@@ -19,13 +19,14 @@ numbers and cross-document claims honest. It carries no project content.
 
 ## Starting a project
 
-You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). Then:
+You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). Clone this repo once, anywhere, then run its script and answer the one question it asks:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OWNER/project-template/master/new-project.sh | bash -s -- my-project
+git clone https://github.com/OWNER/project-template ~/project-template
+~/project-template/new-project.sh
 ```
 
-That creates `my-project/`, wires it to the template and opens its
+It creates the project folder, wires it to the template and opens its
 workspace in your browser. Start [Claude Code](https://claude.com/claude-code)
 in the folder: `PROJECT.md` holds its first task, an interview that
 records what the project is.
