@@ -5,47 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace</title>
 <style>
-  :root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --side:#f5f5f7; --accent:#0a66c2; }
+  :root { --bg:#fff; --fg:#1f2328; --muted:#6b7280; --line:#e6e8eb; --side:#f6f7f8; --accent:#2563eb; --accent-soft:rgba(37,99,235,.12); --code:#f3f4f6; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#1c1c1e; --fg:#f2f2f7; --muted:#98989f; --line:#38383a; --side:#242426; --accent:#4da3ff; }
+    :root { --bg:#16181a; --fg:#e8eaed; --muted:#9aa0a6; --line:#2d3033; --side:#1d2023; --accent:#6ea8fe; --accent-soft:rgba(110,168,254,.18); --code:#23272b; }
   }
   * { box-sizing: border-box; }
-  body { margin:0; height:100vh; display:flex; font:14px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  #side { width:280px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  body { margin:0; height:100vh; display:flex; font:13.5px/1.4 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
+  #side { width:272px; background:var(--side); border-right:1px solid var(--line); display:flex; flex-direction:column; }
   #bar { padding:10px; display:flex; gap:6px; border-bottom:1px solid var(--line); }
-  button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  button { font:inherit; padding:5px 10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); cursor:pointer; }
+  button:hover { border-color:var(--muted); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; flex:1; }
-  #tree { overflow:auto; padding:6px 0; flex:1; }
-  .row { padding:3px 10px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tree { overflow:auto; padding:6px 6px; flex:1; }
+  .row { padding:3px 8px; border-radius:6px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row:hover { background:var(--line); }
   .row.sel { background:var(--accent); color:#fff; }
   .dir { font-weight:600; }
   .row.dot { color:var(--muted); }
   .row.dot.sel { color:#fff; }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  #head { padding:10px 16px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; justify-content:space-between; }
+  #head { padding:8px 20px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; align-items:center; gap:12px; min-height:46px; }
+  #head .grow { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
+  #path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #status { font-size:12px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { border:none; border-radius:0; padding:4px 11px; background:transparent; color:var(--muted); }
+  .seg button.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  #tools { display:flex; align-items:center; gap:2px; padding:6px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #tools button { border:none; background:transparent; min-width:30px; padding:4px 7px; color:var(--fg); border-radius:6px; }
+  #tools button:hover { background:var(--line); }
+  #tools button.on { background:var(--accent-soft); color:var(--accent); }
+  #tools .sep { width:1px; height:18px; background:var(--line); margin:0 6px; }
+  #banner { display:flex; align-items:center; gap:12px; padding:8px 20px; background:var(--accent-soft); color:var(--fg); border-bottom:1px solid var(--line); }
+  [hidden] { display:none !important; }
   #editor { flex:1; min-height:0; overflow:auto; }
-  #plain { flex:1; border:none; outline:none; resize:none; padding:20px 24px; background:var(--bg); color:var(--fg); font:13px/1.5 ui-monospace, Menlo, monospace; tab-size:4; }
+  #plain { flex:1; border:none; outline:none; resize:none; padding:28px 32px; background:var(--bg); color:var(--fg); font:13px/1.65 ui-monospace, "SF Mono", Menlo, monospace; tab-size:4; }
   #empty { margin:auto; color:var(--muted); }
-  .ProseMirror { max-width:860px; margin:0; padding:28px 32px 120px; outline:none; font-size:16px; line-height:1.6; min-height:100%; }
-  .ProseMirror h1, .ProseMirror h2, .ProseMirror h3 { line-height:1.25; margin:1.4em 0 .5em; }
-  .ProseMirror h1 { font-size:1.9em; } .ProseMirror h2 { font-size:1.5em; } .ProseMirror h3 { font-size:1.2em; }
-  .ProseMirror p { margin:.6em 0; }
-  .ProseMirror code { background:var(--side); padding:1px 5px; border-radius:4px; font-size:.9em; }
-  .ProseMirror pre { background:var(--side); padding:12px 14px; border-radius:8px; overflow:auto; }
-  .ProseMirror pre code { background:none; padding:0; }
-  .ProseMirror blockquote { border-left:3px solid var(--line); margin:.8em 0; padding-left:14px; color:var(--muted); }
-  .ProseMirror hr { border:none; border-top:1px solid var(--line); margin:1.5em 0; }
-  .ProseMirror table { border-collapse:collapse; } .ProseMirror td, .ProseMirror th { border:1px solid var(--line); padding:4px 10px; }
-  .ProseMirror ul[data-type="taskList"] { list-style:none; padding-left:.4em; }
-  .ProseMirror a { color:var(--accent); cursor:pointer; }
+
+  .ProseMirror { max-width:728px; margin:0 auto; padding:56px 32px 180px; outline:none; font-size:17px; line-height:1.72; min-height:100%; caret-color:var(--accent); }
+  .ProseMirror ::selection { background:var(--accent-soft); }
+  .ProseMirror > :first-child { margin-top:0; }
+  .ProseMirror p { margin:.8em 0; }
+  .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { line-height:1.25; font-weight:680; letter-spacing:-.015em; margin:1.7em 0 .5em; }
+  .ProseMirror h1 { font-size:2.05em; letter-spacing:-.025em; margin-top:.4em; }
+  .ProseMirror h2 { font-size:1.5em; padding-bottom:.25em; border-bottom:1px solid var(--line); }
+  .ProseMirror h3 { font-size:1.2em; }
+  .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { font-size:1em; }
+  .ProseMirror h6 { color:var(--muted); }
+  .ProseMirror strong { font-weight:680; }
+  .ProseMirror a { color:var(--accent); text-decoration:underline; text-decoration-color:var(--accent-soft); text-decoration-thickness:2px; text-underline-offset:2px; cursor:pointer; }
+  .ProseMirror a:hover { text-decoration-color:var(--accent); }
+  .ProseMirror ul, .ProseMirror ol { padding-left:1.5em; margin:.7em 0; }
+  .ProseMirror li { margin:.2em 0; } .ProseMirror li p { margin:.2em 0; }
+  .ProseMirror li::marker { color:var(--muted); }
+  .ProseMirror ul[data-type="taskList"] { list-style:none; padding-left:.2em; }
+  .ProseMirror ul[data-type="taskList"] li { display:flex; gap:10px; align-items:flex-start; }
+  .ProseMirror ul[data-type="taskList"] li > label { margin-top:.28em; user-select:none; }
+  .ProseMirror ul[data-type="taskList"] li > div { flex:1; }
+  .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div { color:var(--muted); text-decoration:line-through; }
+  .ProseMirror input[type=checkbox] { accent-color:var(--accent); width:1.05em; height:1.05em; }
+  .ProseMirror blockquote { border-left:3px solid var(--accent); margin:1.1em 0; padding:.1em 0 .1em 1.1em; color:var(--muted); }
+  .ProseMirror code { background:var(--code); padding:.12em .38em; border-radius:5px; font:.86em ui-monospace, "SF Mono", Menlo, monospace; }
+  .ProseMirror pre { background:var(--code); padding:14px 16px; border-radius:10px; overflow:auto; margin:1.1em 0; line-height:1.55; }
+  .ProseMirror pre code { background:none; padding:0; font-size:.86em; }
+  .ProseMirror hr { border:none; border-top:1px solid var(--line); margin:2.2em 0; }
+  .ProseMirror table { border-collapse:collapse; margin:1.2em 0; width:100%; font-size:.94em; }
+  .ProseMirror th, .ProseMirror td { border:1px solid var(--line); padding:7px 12px; text-align:left; vertical-align:top; }
+  .ProseMirror th { background:var(--side); font-weight:650; }
+  .ProseMirror p.is-editor-empty:first-child::before { content:attr(data-placeholder); color:var(--muted); opacity:.7; float:left; height:0; pointer-events:none; }
+  #front { margin:0; padding:10px 20px; border-bottom:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+  #front pre { margin:8px 0 0; font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; }
+  .raw { margin:1.1em 0; }
+  .raw-table table { margin:0; }
+  .raw-note { color:var(--muted); font:12px/1.5 ui-monospace, Menlo, monospace; white-space:pre-wrap; padding:2px 0; }
+  .raw-html { padding:2px 10px; border-left:2px solid var(--line); }
+  .raw { cursor:default; border-radius:8px; } .raw.ProseMirror-selectednode { outline:2px solid var(--accent-soft); }
+  #editor.readonly .ProseMirror { caret-color:transparent; }
+
   #pick { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
-  #pick[hidden] { display:none; }
-  #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 12px 40px rgba(0,0,0,.3); }
-  #pickq { width:100%; padding:12px 14px; font:inherit; border:none; border-bottom:1px solid var(--line); outline:none; background:var(--bg); color:var(--fg); }
-  #pickl { max-height:300px; overflow:auto; }
+  #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 18px 50px rgba(0,0,0,.3); }
+  #pickq { width:100%; padding:13px 16px; font:inherit; font-size:15px; border:none; border-bottom:1px solid var(--line); outline:none; background:var(--bg); color:var(--fg); }
+  #pickl { max-height:300px; overflow:auto; padding:6px; }
   #pickl .row.sel { background:var(--accent); color:#fff; }
-  .ProseMirror ul[data-type="taskList"] li { display:flex; gap:8px; }
 </style>
 </head>
 <body>
@@ -58,8 +99,15 @@
   <div id="tree"></div>
 </div>
 <div id="main">
-  <div id="head"><span><span id="path"></span> <button id="rename" hidden>Rename</button></span><span id="status"></span></div>
+  <div id="head">
+    <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button></div>
+    <span id="status"></span>
+    <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
+  </div>
+  <div id="tools" hidden></div>
+  <div id="banner" hidden><span>Shown read-only: editing it as rich text would reformat this file (for example, table spacing).</span><button id="edittext">Edit as text</button></div>
   <div id="empty">Select a file, or start a note.</div>
+  <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
   <textarea id="plain" hidden spellcheck="false"></textarea>
 </div>
@@ -71,15 +119,27 @@
   "@tiptap/starter-kit": "https://esm.sh/@tiptap/starter-kit@2.27.3?external=@tiptap/core,@tiptap/pm",
   "@tiptap/extension-hard-break": "https://esm.sh/@tiptap/extension-hard-break@2.27.3?external=@tiptap/core,@tiptap/pm",
   "@tiptap/extension-link": "https://esm.sh/@tiptap/extension-link@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-placeholder": "https://esm.sh/@tiptap/extension-placeholder@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-task-list": "https://esm.sh/@tiptap/extension-task-list@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-task-item": "https://esm.sh/@tiptap/extension-task-item@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-bold": "https://esm.sh/@tiptap/extension-bold@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-italic": "https://esm.sh/@tiptap/extension-italic@2.27.3?external=@tiptap/core,@tiptap/pm",
+  "@tiptap/extension-code": "https://esm.sh/@tiptap/extension-code@2.27.3?external=@tiptap/core,@tiptap/pm",
   "tiptap-markdown": "https://esm.sh/tiptap-markdown@0.8.10?external=@tiptap/core,@tiptap/pm"
 } }
 </script>
 <script type="module">
-import { Editor } from "@tiptap/core";
+import { Editor, Extension, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "tiptap-markdown";
 import HardBreak from "@tiptap/extension-hard-break";
 import Link from "@tiptap/extension-link";
+import Placeholder from "@tiptap/extension-placeholder";
+import Bold from "@tiptap/extension-bold";
+import Italic from "@tiptap/extension-italic";
+import Code from "@tiptap/extension-code";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
 
 // A line break is saved as a plain newline, the way it was written, not as "\\" or two trailing spaces.
 const PlainBreak = HardBreak.extend({
@@ -128,13 +188,105 @@ async function toggle(n) {
   loadTree(true);
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
-let plain = false;
+let plain = false, readonly = false;
+const view = { get: () => localStorage.getItem('view') === 'plain' ? 'plain' : 'rich', set: v => localStorage.setItem('view', v) };
+const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+
+// Typing markdown shorthands (# , ## , **bold**, - , 1. , > , [ ] , ```) turns into the matching rich text;
+// these add the way back: Backspace at the start of a heading makes it a paragraph again.
+const Ergonomics = Extension.create({
+  name: 'ergonomics',
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const { $from, empty } = editor.state.selection;
+        return empty && $from.parentOffset === 0 && $from.parent.type.name === 'heading' ? editor.commands.setParagraph() : false;
+      },
+      'Mod-Alt-0': ({ editor }) => editor.commands.setParagraph(),
+    };
+  },
+});
+// Tables and HTML comments (such as a table's formula block) are kept as raw markdown and shown rendered but not
+// editable, so the file comes back exactly as written; double-click one to edit the file as text.
+const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function rawBlocksRule(state) {
+  const lines = state.src.split('\n'), T = state.tokens, out = [];
+  const raw = (kind, a, b) => {
+    const t = new state.Token('html_block', '', 0);
+    t.content = `<div data-raw="${esc(lines.slice(a, b).join('\n'))}" data-kind="${kind}"></div>\n`; t.block = true; return t;
+  };
+  for (let i = 0; i < T.length; i++) {
+    const t = T[i];
+    if (t.level === 0 && t.type === 'table_open') {
+      let j = i; while (T[j].type !== 'table_close') j++;
+      let end = t.map[1];
+      if (T[j + 1] && T[j + 1].type === 'html_block' && T[j + 1].map[0] === end) { end = T[j + 1].map[1]; j++; }   // a comment right under the table belongs to it
+      out.push(raw('table', t.map[0], end)); i = j;
+    } else if (t.level === 0 && t.type === 'html_block' && t.map) out.push(raw('html', t.map[0], t.map[1]));
+    else out.push(t);
+  }
+  state.tokens = out;
+}
+function drawRaw(dom, raw, kind) {
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+  const lines = raw.split('\n');
+  if (kind === 'table') {
+    const rows = []; let i = 0;
+    while (i < lines.length && lines[i].includes('|')) rows.push(lines[i++].trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+    const table = el('table'); rows.forEach((cells, r) => { if (r === 1) return; const tr = el('tr'); cells.forEach(c => tr.append(el(r === 0 ? 'th' : 'td', c))); table.append(tr); });
+    dom.append(table); if (i < lines.length) dom.append(el('div', lines.slice(i).join('\n'), 'raw-note'));
+  } else dom.append(el('div', raw.length > 160 ? raw.slice(0, 160) + '…' : raw, 'raw-note'));
+}
+const RawBlock = Node.create({
+  name: 'rawBlock', group: 'block', atom: true, selectable: true,
+  addAttributes() { return { raw: { default: '' }, kind: { default: 'html' } }; },
+  parseHTML() { return [{ tag: 'div[data-raw]', getAttrs: e => ({ raw: e.getAttribute('data-raw'), kind: e.getAttribute('data-kind') }) }]; },
+  renderHTML({ node }) { return ['div', { 'data-raw': node.attrs.raw, 'data-kind': node.attrs.kind }]; },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('div'); dom.className = 'raw raw-' + node.attrs.kind; dom.title = 'Double-click to edit as text';
+      drawRaw(dom, node.attrs.raw, node.attrs.kind); dom.ondblclick = () => setView('plain'); return { dom };
+    };
+  },
+  addStorage() {
+    return { markdown: {
+      serialize(state, node) { state.write(node.attrs.raw.replace(/\n+$/, '')); state.closeBlock(node); },
+      parse: { setup(md) { if (md.__rawBlocks) return; md.__rawBlocks = true; md.core.ruler.push('raw_blocks', rawBlocksRule); } },
+    } };
+  },
+});
+// Emphasis keeps the delimiter the file used (*x* or _x_, **x** or __x__).
+const keepDelimiter = (Base, tokenOpen, fallback) => Base.extend({
+  addAttributes() { return { ...this.parent?.(), md: { default: null, parseHTML: e => e.getAttribute('data-md'), renderHTML: () => ({}) } }; },
+  addStorage() {
+    const d = (state, mark) => mark.attrs.md || fallback;
+    return { markdown: {
+      serialize: { open: d, close: d, mixable: true, expelEnclosingWhitespace: true },
+      parse: { setup(md) { const r = md.renderer.rules[tokenOpen] || ((t, i, o, e, self) => self.renderToken(t, i, o)); md.renderer.rules[tokenOpen] = (t, i, o, e, self) => r(t, i, o, e, self).replace(/^<(\w+)/, `<$1 data-md="${t[i].markup}"`); } },
+    } };
+  },
+});
+// Inline code keeps the spaces inside and around it (`## ` followed by a space) instead of moving them.
+const CodeKeepSpaces = Code.extend({
+  addStorage() {
+    const fence = (parent, i) => (parent.child(i).text || '').includes('`') ? '`` ' : '`';
+    return { markdown: { serialize: { open: (st, m, parent, i) => fence(parent, i), close: (st, m, parent, i) => fence(parent, i - 1).split('').reverse().join(''), escape: false }, parse: {} } };
+  },
+});
+const extensions = () => [
+  StarterKit.configure({ hardBreak: false, bold: false, italic: false, code: false }), CodeKeepSpaces, keepDelimiter(Bold, 'strong_open', '**'), keepDelimiter(Italic, 'em_open', '*'), PlainBreak, Ergonomics, RawBlock,
+  Link.configure({ openOnClick: false, autolink: false }),
+  Placeholder.configure({ placeholder: 'Start writing…' }),
+  TaskList, TaskItem.configure({ nested: true }),
+  Markdown.configure({ html: true, tightLists: true, breaks: true, transformPastedText: true, transformCopiedText: true }),
+];
 function ensureEditor() {
   if (editor) return;
   editor = new Editor({
     element: $('#editor'),
-    extensions: [StarterKit.configure({ hardBreak: false }), PlainBreak, Link.configure({ openOnClick: false, autolink: false }), Markdown.configure({ html: false, tightLists: true, breaks: true })],
+    extensions: extensions(),
     onUpdate: () => { if (!loading) scheduleSave(); },
+    onTransaction: () => drawTools(),
     editorProps: { handleTextInput(view, from, to, text) {
       // Typing "[[" opens the document picker, as Cmd+K does.
       if (text !== '[' || view.state.doc.textBetween(Math.max(0, from - 1), from) !== '[') return false;
@@ -143,37 +295,93 @@ function ensureEditor() {
   });
 }
 $('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
-// Markdown files get the WYSIWYG editor; everything else (scripts, hooks, config) is edited as plain text, byte for byte.
-function showMode(p, force) {
-  plain = force || !isMd(p); if (!plain) ensureEditor();
-  $('#editor').hidden = plain; $('#plain').hidden = !plain; $('#empty').hidden = true;
+
+// Formatting toolbar: the same actions as the markdown shorthands and keyboard shortcuts.
+const H = n => ({ label: 'H' + n, title: `Heading ${n}  (${mod}Alt+${n}, or type ${'#'.repeat(n)} )`, run: e => e.toggleHeading({ level: n }), on: e => e.isActive('heading', { level: n }) });
+const TOOLS = [
+  { label: '<b>B</b>', title: `Bold  (${mod}B, or **text**)`, run: e => e.toggleBold(), on: e => e.isActive('bold') },
+  { label: '<i>I</i>', title: `Italic  (${mod}I, or *text*)`, run: e => e.toggleItalic(), on: e => e.isActive('italic') },
+  { label: '<s>S</s>', title: `Strikethrough  (${mod}Shift+S, or ~~text~~)`, run: e => e.toggleStrike(), on: e => e.isActive('strike') },
+  { label: '&lt;/&gt;', title: `Inline code  (${mod}E, or \`text\`)`, run: e => e.toggleCode(), on: e => e.isActive('code') },
+  'sep', H(1), H(2), H(3), 'sep',
+  { label: '•', title: `Bullet list  (${mod}Shift+8, or type - )`, run: e => e.toggleBulletList(), on: e => e.isActive('bulletList') },
+  { label: '1.', title: `Numbered list  (${mod}Shift+7, or type 1. )`, run: e => e.toggleOrderedList(), on: e => e.isActive('orderedList') },
+  { label: '☑', title: 'Checklist  (type [ ] )', run: e => e.toggleTaskList(), on: e => e.isActive('taskList') },
+  'sep',
+  { label: '❝', title: `Quote  (${mod}Shift+B, or type > )`, run: e => e.toggleBlockquote(), on: e => e.isActive('blockquote') },
+  { label: '{ }', title: `Code block  (${mod}Alt+C, or type three backticks)`, run: e => e.toggleCodeBlock(), on: e => e.isActive('codeBlock') },
+  { label: 'Link', title: `Link to a document  (${mod}K, or type [[ )`, run: () => openPicker(), on: e => e.isActive('link') },
+];
+const toolButtons = [];
+for (const t of TOOLS) {
+  if (t === 'sep') { const d = document.createElement('span'); d.className = 'sep'; $('#tools').append(d); continue; }
+  const b = document.createElement('button');
+  b.innerHTML = t.label; b.title = t.title;
+  b.onmousedown = e => e.preventDefault();      // keep the selection in the editor
+  b.onclick = () => { if (editor) t.run(editor.chain().focus()).run(); };
+  $('#tools').append(b); toolButtons.push([b, t]);
 }
-const getText = () => plain ? $('#plain').value : editor.storage.markdown.getMarkdown().replace(/\n*$/, '\n');
+function drawTools() { if (editor) for (const [b, t] of toolButtons) b.classList.toggle('on', t.on(editor)); }
+
+// Markdown files open as rich text unless "Text" is chosen; every other file (scripts, hooks, config) is plain text, byte for byte.
+// A markdown file the rich editor would not hand back exactly as written is shown rich but read-only, with a way to edit it as text.
+let frontMatter = '';   // a leading --- block is kept as it is and shown above the document, outside the editor
+const splitFront = t => { const m = t.match(/^---\n[\s\S]*?\n---\n+/); return m ? [m[0], t.slice(m[0].length)] : ['', t]; };
+const getText = () => plain ? $('#plain').value : frontMatter + editor.storage.markdown.getMarkdown().replace(/\n*$/, '\n');
 function setText(t) {
   loading = true;
   if (plain) $('#plain').value = t; else editor.commands.setContent(t, false);
   loading = false;
 }
-// The editor must hand a file back exactly as written. If it would not (tables, odd spacing), the file is edited as plain text instead.
 function load(p, text) {
-  showMode(p); setText(text);
-  if (!plain && getText() !== text.replace(/\n*$/, '\n')) {
-    showMode(p, true); setText(text);
-    $('#status').textContent = 'plain text: the editor would alter this file';
-  }
+  const md = isMd(p);
+  plain = !md || view.get() === 'plain';
+  readonly = false;
+  frontMatter = '';
+  if (!plain) {
+    let body; [frontMatter, body] = splitFront(text);
+    ensureEditor(); editor.storage.markdown.options.bulletListMarker = (body.match(/^\s*([-*+])\s/m) || [0, '-'])[1];
+    setText(body);
+    readonly = getText() !== text.replace(/\n*$/, '\n');
+    editor.setEditable(!readonly, false);   // false: this is not an edit, so it must not trigger a save
+  } else setText(text);
+  $('#editor').hidden = plain; $('#plain').hidden = !plain; $('#empty').hidden = true;
+  $('#editor').classList.toggle('readonly', readonly);
+  $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
+  $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
+  $('#tools').hidden = plain || readonly; $('#banner').hidden = !readonly;
+  drawTools();
 }
+async function setView(v) {
+  if (view.get() === v || !current) return;
+  await save(); const t = getText(); view.set(v); load(current, t);
+  if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus();
+}
+$('#v-rich').onclick = () => setView('rich');
+$('#v-plain').onclick = () => setView('plain');
+$('#edittext').onclick = () => setView('plain');
+window.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm' && current && isMd(current)) { e.preventDefault(); setView(plain ? 'rich' : 'plain'); } });
+// For tests: would the rich editor hand this markdown back exactly as written?
+window.workspaceRoundTrip = text => {
+  const ed = new Editor({ element: document.createElement('div'), extensions: extensions() });
+  const [front, body] = splitFront(text);
+  ed.storage.markdown.options.bulletListMarker = (body.match(/^\s*([-*+])\s/m) || [0, '-'])[1];
+  ed.commands.setContent(body, false);
+  const out = front + ed.storage.markdown.getMarkdown().replace(/\n*$/, '\n'); ed.destroy();
+  return out === text.replace(/\n*$/, '\n') ? null : out;
+};
 let mtime = null;
 async function openFile(p) {
   await save(true);
   const res = await fetch('/api/file?path=' + q(p));
-  if (res.status === 415) { current = null; $('#editor').hidden = $('#plain').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#plain').hidden = $('#tools').hidden = $('#banner').hidden = $('#views').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
   load(p, text);
-  if (plain) $('#plain').focus(); else editor.commands.focus('end');
+  if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus('end');
   current = p; history.replaceState(null, '', '#' + p);
-  $('#path').textContent = p; if (!$('#status').textContent.startsWith('plain text')) $('#status').textContent = ''; $('#rename').hidden = false;
+  $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
   loadTree(true);
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
@@ -181,11 +389,11 @@ function moved(p) { // the server renamed the open file (an untitled note got it
 }
 let dirty = false;
 const untitled = p => /^notes\/untitled(-\d+)?\.md$/.test(p);
-function scheduleSave() { dirty = true; $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
+function scheduleSave() { if (readonly) return; dirty = true; $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
 async function save(final) {
   clearTimeout(timer); timer = null;
   // Only write what the person changed; an untitled note is also written when left, so it can be named.
-  if (!current || !(dirty || (final === true && untitled(current)))) return;
+  if (!current || readonly || !(dirty || (final === true && untitled(current)))) return;
   dirty = false;
   const r = await api('/api/file?path=' + q(current) + (final === true ? '&final=1' : ''), { method: 'PUT', body: getText() });
   const j = await r.json();
@@ -233,7 +441,7 @@ $('#rename').onclick = async () => {
   if (!r.ok) { alert(r.status === 409 ? 'That name is taken.' : 'Rename failed.'); return; }
   moved(to);
   const text = await (await api('/api/file?path=' + q(to))).text();
-  mtime = (await (await api('/api/stat?path=' + q(to))).json()).mtime; setText(text);
+  mtime = (await (await api('/api/stat?path=' + q(to))).json()).mtime; load(to, text);
 };
 
 // Links: stored as plain relative markdown links, so they work in git, other editors and agents alike.
@@ -245,7 +453,7 @@ const relPath = (from, to) => {
 const mdFiles = ns => ns.flatMap(n => n.dir ? mdFiles(n.children) : isMd(n.path) ? [n.path] : []);
 let pickItems = [], pickSel = 0;
 async function openPicker() {
-  if (plain || !current) return;
+  if (plain || readonly || !current) return;
   pickItems = mdFiles((await (await api('/api/tree')).json()).children).filter(p => p !== current);
   $('#pick').hidden = false; $('#pickq').value = ''; drawPick(); $('#pickq').focus();
 }
