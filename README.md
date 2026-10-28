@@ -15,27 +15,36 @@ Working with an agent usually means re-explaining yourself every session, docume
 
 ## Start a project
 
-Clone this repo to your machine, anywhere you like, and run its script from the folder where the project should go. It asks for a project name and where to create it:
+You need [git](https://git-scm.com/downloads). Clone this repo once, anywhere you like (here, `~/project-template`), then run its script by its path from the folder where the project should go. It asks for a project name and where to create it:
 
 ```bash
-git clone <address of this repo>
-./project-template/new-project.sh
+git clone <address of this repo> ~/project-template
+cd <folder where your projects live>
+~/project-template/new-project.sh
 ```
 
-You need [git](https://git-scm.com/downloads). The script checks for everything else, [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), and offers to install what it can if they're missing.
+The script checks for everything else, [uv](https://docs.astral.sh/uv/) and an AI coding agent such as [Claude Code](https://claude.com/claude-code), and offers to install what it can if they're missing.
 
 It creates the project, copies the template into it as `.template/` and opens its workspace in your browser. Then start your agent in the new folder and answer its questions. Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-The project is self-contained: cloning it later gives you everything. It remembers the address you cloned the template from (`git config template.url`), which is where later updates come from, so keep that address reachable.
+To open the workspace again later, from the project folder:
+
+```bash
+uv run .template/workspace/server.py --open
+```
+
+The project is self-contained: cloning it later gives you everything. It remembers the address you cloned the template from (`git config template.url`), which is where later updates come from. That is the address, not your local clone, so the clone can be deleted afterwards. Set a different one with `git config template.url <address>`.
 
 ## Keep it current, and improve it
+
+Run these from the project folder:
 
 ```bash
 .template/update.sh        # take the template's latest version into your project
 .template/contribute.sh    # send an improvement you made to .template/ back
 ```
 
-Improve the template from inside a real project, when you notice something that should work better. `contribute.sh` pushes your `.template/` commits to the template repo as a branch (`contrib/<timestamp>`) to review and merge. Only generic improvements belong in the template; anything about your project stays in the project.
+Improve the template from inside a real project, when you notice something that should work better: change it in `.template/`, commit it, then run `contribute.sh`. It pushes your `.template/` commits to the template repo as a branch (`contrib/<timestamp>`) for someone to review and merge, so you need permission to push to that repo. Only generic improvements belong in the template; anything about your project stays in the project.
 
 ## What's in this repo
 
