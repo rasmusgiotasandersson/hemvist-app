@@ -91,6 +91,9 @@ const PlainBreak = HardBreak.extend({
 const $ = s => document.querySelector(s);
 let editor, current = null, timer = null, loading = false;
 const open = new Set(JSON.parse(localStorage.getItem('open') || '["notes"]'));
+// The system group (dotfiles, tool files) is shown by default; only a collapse by the person is remembered.
+const closed = new Set(JSON.parse(localStorage.getItem('closed') || '[]'));
+const isOpen = n => n.group ? !closed.has(n.name) : open.has(n.path);
 
 async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) throw new Error(r.status); return r; }
 const q = p => encodeURIComponent(p);
@@ -100,11 +103,10 @@ function render(nodes, el, depth) {
     const d = document.createElement('div');
     d.className = 'row' + (n.dir ? ' dir' : '') + (n.path === current ? ' sel' : '');
     d.style.paddingLeft = (10 + depth * 14) + 'px';
-    const key = n.path || n.name;
-    d.textContent = (n.dir ? (open.has(key) ? '▾ ' : '▸ ') : '') + n.name;
-    d.onclick = () => n.dir ? toggle(key) : openFile(n.path);
+    d.textContent = (n.dir ? (isOpen(n) ? '▾ ' : '▸ ') : '') + n.name;
+    d.onclick = () => n.dir ? toggle(n) : openFile(n.path);
     el.append(d);
-    if (n.dir && open.has(key)) render(n.children, el, depth + 1);
+    if (n.dir && isOpen(n)) render(n.children, el, depth + 1);
   }
 }
 let treeJson = '';
@@ -114,9 +116,10 @@ async function loadTree(force) {
   treeJson = raw;
   const el = $('#tree'); el.innerHTML = ''; render(JSON.parse(raw).children, el, 0);
 }
-function toggle(p) {
-  open.has(p) ? open.delete(p) : open.add(p);
-  localStorage.setItem('open', JSON.stringify([...open])); loadTree(true);
+function toggle(n) {
+  const [set, key, store] = n.group ? [closed, n.name, 'closed'] : [open, n.path, 'open'];
+  set.has(key) ? set.delete(key) : set.add(key);
+  localStorage.setItem(store, JSON.stringify([...set])); loadTree(true);
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
 let plain = false;

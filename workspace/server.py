@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 SKIP = {".git", ".venv", "node_modules", "__pycache__", ".DS_Store"}
 NOTES = "notes"
 UNTITLED = "untitled"
-# Files that tools require at the root. They stay visible, grouped under "System".
+# Files that tools require at the root. They stay visible, grouped under "system".
 SYSTEM_FILES = {"AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "bootstrap.sh"}
 
 
@@ -30,7 +30,7 @@ def should_open() -> bool:
 
 
 def is_system(p: Path) -> bool:
-    return p.name != ".template" and (p.name.startswith(".") or p.name in SYSTEM_FILES)
+    return p.name.startswith(".") or p.name in SYSTEM_FILES
 
 
 def slug(line: str) -> str:
@@ -66,7 +66,7 @@ def tree(d: Path, root: Path):
                 else {"name": p.name, "path": rel, "dir": False})
         (system if d == root and is_system(p) else out).append(node)
     if system:
-        out.append({"name": "System", "path": "", "dir": True, "group": True, "children": system})
+        out.append({"name": "system", "path": "", "dir": True, "group": True, "children": system})
     return out
 
 
