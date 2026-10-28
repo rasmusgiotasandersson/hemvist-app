@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from links import referrers, rename
+from links import mentions, referrers, rename, roles
 
 
 class TestRename(unittest.TestCase):
@@ -69,6 +69,23 @@ class TestRename(unittest.TestCase):
         self.write("other.md", "[x](notes/x.md)\n")
         self.assertEqual(referrers(self.root, "notes/b.md"), ["a.md", "deep/c.md"])
         self.assertEqual(referrers(self.root, "notes"), ["a.md", "deep/c.md", "other.md"])
+
+    def test_roles_name_what_the_system_uses_a_file_for(self):
+        self.assertTrue(roles("CLAUDE.md"))
+        self.assertTrue(roles(".template/scripts/eval_tables.py"))
+        self.assertTrue(roles(".claude/commands/consistency.md"))
+        self.assertEqual(roles("notes/idea.md"), [])
+
+    def test_mentions_finds_instruction_files_that_name_a_file(self):
+        self.write("AGENTS.md", "Read @PROJECT.md and notes/plan.md first.\n")
+        self.write("PROJECT.md", "")
+        self.write(".github/copilot-instructions.md", "See [rules](../AGENTS.md).\n")
+        self.write("notes/plan.md", "")
+        self.write("notes/other.md", "mentions notes/plan.md but is not an instruction file\n")
+        self.assertEqual(mentions(self.root, "notes/plan.md"), ["AGENTS.md"])
+        self.assertEqual(mentions(self.root, "AGENTS.md"), [".github/copilot-instructions.md"])
+        self.assertEqual(mentions(self.root, "PROJECT.md"), ["AGENTS.md"])
+        self.assertEqual(mentions(self.root, ".template/x.py"), [])
 
     def test_refuses_to_overwrite_or_escape(self):
         self.write("a.md", "")

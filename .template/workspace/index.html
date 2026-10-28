@@ -155,7 +155,7 @@
   #fdialog, #ddialog { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:16vh; z-index:40; }
   #fbox, #dbox { width:480px; max-width:92vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
   #dtitle { font-weight:700; font-size:15px; margin-bottom:8px; word-break:break-all; } #dbody { color:var(--muted); line-height:1.55; display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
-  #dbody .warn { color:var(--fg); } #derr { color:#d1435b; font-size:12.5px; min-height:1em; margin-bottom:6px; } #dbtns { display:flex; gap:8px; justify-content:flex-end; }
+  #dbody .warn { color:var(--fg); } #dbody .sys { border-left:3px solid #d1a043; background:rgba(209,160,67,.12); padding:7px 10px; border-radius:0 8px 8px 0; } #derr { color:#d1435b; font-size:12.5px; min-height:1em; margin-bottom:6px; } #dbtns { display:flex; gap:8px; justify-content:flex-end; }
   button.danger { background:#d1435b; border-color:#d1435b; color:#fff; font-weight:600; } button.danger:hover { filter:brightness(1.08); border-color:#d1435b; }
   #ctxmenu { position:fixed; z-index:45; min-width:150px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:5px; box-shadow:0 12px 32px var(--shadow); }
   #ctxmenu button { display:block; width:100%; text-align:left; border:none; background:transparent; padding:7px 10px; border-radius:7px; } #ctxmenu button:hover { background:var(--hover); }
@@ -912,6 +912,10 @@ async function askDelete(path) {
   else if (!info.tracked) add('This file is not in git. Once deleted, it cannot be recovered.', 'warn');
   else if (info.modified) add('This file has changes that are not committed. They will be lost; the last committed version stays in git.', 'warn');
   else add('This file is committed in git, so it can be restored from git afterwards.');
+  const sys = info.roles.length || info.mentions.length;
+  for (const why of info.roles) add('Used by the system: ' + why + '.', 'warn sys');
+  if (info.mentions.length) add('Agents are told about it, so they may expect it to exist: it is named in ' + info.mentions.slice(0, 5).join(', ') + (info.mentions.length > 5 ? ' and ' + (info.mentions.length - 5) + ' more' : '') + '.', 'warn sys');
+  $('#d-delete').textContent = sys ? 'Delete anyway' : 'Delete';
   if (info.linkers.length) add(info.linkers.length + (info.linkers.length === 1 ? ' document links' : ' documents link') + ' to it, and those links will break: ' + info.linkers.slice(0, 5).join(', ') + (info.linkers.length > 5 ? ' and ' + (info.linkers.length - 5) + ' more' : '') + '.', 'warn');
   $('#dtitle').textContent = 'Delete ' + path + '?'; $('#derr').textContent = '';
   $('#ddialog').hidden = false; $('#d-cancel').focus();

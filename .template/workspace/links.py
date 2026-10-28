@@ -99,6 +99,58 @@ def referrers(root: Path, rel: str) -> list[str]:
     return sorted(found)
 
 
+# Files the system or agents rely on, by what they are for. Deleting one is allowed, but the person is told first.
+ROLES = {
+    "AGENTS.md": "agents read it at the start of every session; it points them to the process rules",
+    "CLAUDE.md": "Claude Code loads it at launch; it imports the process rules and PROJECT.md",
+    "PROJECT.md": "every session loads it (CLAUDE.md imports it); it records what the project is",
+    ".template-source": "records which template version this project uses; update.py and contribute.py need it",
+    "pyproject.toml": "uv uses it to run the project's Python scripts",
+    "uv.lock": "uv uses it to run the project's Python scripts",
+    ".python-version": "uv uses it to choose the Python version for the project's scripts",
+    ".gitignore": "tells git which files to leave out",
+    "scratch/consistency-open.md": "the /consistency and /fix-consistency commands read and write it",
+    "scratch/consistency-resolved.md": "the /consistency and /fix-consistency commands read and write it",
+    "new_project.py": "turns a fresh clone of the template into a project",
+}
+PREFIX_ROLES = [
+    (".template/", "part of the template this project runs on (rules, scripts, the pre-commit hook, the workspace); a template update restores it"),
+    (".claude/", "Claude Code's configuration, including the /consistency slash commands"),
+    (".cursor/", "Cursor's pointer to the process rules"),
+    (".github/copilot-instructions.md", "GitHub Copilot's pointer to the process rules"),
+]
+
+
+def roles(rel: str) -> list[str]:
+    found = [ROLES[rel]] if rel in ROLES else []
+    for prefix, why in PREFIX_ROLES:
+        if rel == prefix.rstrip("/") or rel.startswith(prefix):
+            found.append(why)
+    return found
+
+
+def mentions(root: Path, rel: str) -> list[str]:
+    """Instruction files that name rel (as a root-relative or relative path), so an agent may expect it."""
+    root = root.resolve(); target = (root / rel).resolve()
+    if rel.startswith(".template/") or rel == ".template":
+        return []                                        # its role already says so
+    # The live instruction files: what agents read, not scripts, tests or the skeleton's copies for new projects.
+    sources = [root / n for n in ("AGENTS.md", "CLAUDE.md", "PROJECT.md", ".template/AGENTS.md") if (root / n).is_file()]
+    for d in (".claude", ".cursor", ".github", ".template/commands", ".template/modules"):
+        for dp, dns, fns in os.walk(root / d):
+            dns[:] = [x for x in dns if x not in SKIP]
+            sources += [Path(dp, f) for f in fns if f.lower().endswith((".md", ".mdc", ".json", ".yml", ".yaml"))]
+    found = []
+    for src in sources:
+        if src.resolve() == target:
+            continue
+        needles = {rel, os.path.relpath(target, src.parent).replace(os.sep, "/")}
+        text = src.read_text(errors="ignore")
+        if any(re.search(r"(?<![\w./-])" + re.escape(n) + r"(?![\w-])", text) for n in needles):
+            found.append(src.relative_to(root).as_posix())
+    return sorted(found)
+
+
 def rename(root: Path, old_rel: str, new_rel: str) -> list[str]:
     """Move old_rel to new_rel under root and fix links. Returns the markdown files rewritten."""
     root = root.resolve()

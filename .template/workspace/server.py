@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from links import referrers, rename
+from links import mentions, referrers, rename, roles
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import eval_tables
 
@@ -110,7 +110,8 @@ def make_handler(root: Path):
                     p = safe(q["path"]); rel = p.relative_to(root).as_posix()
                     git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
                     return self.reply(200, {"dir": p.is_dir(), "tracked": git("ls-files", "--error-unmatch", "--", rel).returncode == 0,
-                                            "modified": bool(git("status", "--porcelain", "--", rel).stdout.strip()), "linkers": referrers(root, rel)})
+                                            "modified": bool(git("status", "--porcelain", "--", rel).stdout.strip()), "linkers": referrers(root, rel),
+                                            "roles": roles(rel), "mentions": mentions(root, rel)})
                 if method == "POST" and u.path == "/api/delete":
                     p = safe(json.loads(body)["path"]); rel = p.relative_to(root).as_posix()
                     if p == root or rel == ".git" or rel.startswith(".git/"):
