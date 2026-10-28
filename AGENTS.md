@@ -166,7 +166,9 @@ rules live in the root `AGENTS.md`; what the project is about lives in
   them to the template as a branch for review. Only form travels — a process rule, a script
   fix, a command. Anything naming this project's domain, documents or
   people stays in the root. Keep `.template/` changes in commits separate
-  from content changes.
+  from content changes: the pre-commit hook refuses a commit that touches
+  both, because `.template/` commits go upstream as pull requests and their
+  messages must describe only the template.
 - Commit granularly: each logical change or agreed decision gets its own
   commit, rather than batching unrelated changes together. A process edit
   to this file, for instance, commits separately from new content.
