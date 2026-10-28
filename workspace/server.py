@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Workspace server: serves a project's file tree and edits its files.
 
-Usage: uv run .template/workspace/server.py [--root DIR] [--port N]
+Usage: uv run .template/workspace/server.py [--root DIR] [--port N] [--open]
 Standard library only. Binds to localhost.
 """
 import argparse
 import json
 import re
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -151,11 +152,15 @@ def make_handler(root: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".")
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=0, help="0 picks a free port")
+    ap.add_argument("--open", action="store_true", help="open the page in the browser")
     a = ap.parse_args()
     root = Path(a.root).resolve()
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root))
-    print(f"workspace for {root} at http://localhost:{a.port}", flush=True)
+    url = f"http://localhost:{srv.server_address[1]}"
+    print(f"workspace for {root} at {url}", flush=True)
+    if a.open:
+        webbrowser.open(url)
     srv.serve_forever()
 
 
