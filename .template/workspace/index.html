@@ -863,17 +863,15 @@ async function openFile(p) {
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
   current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
 }
-// Notes (files under notes/) are committed to git as they are edited, but not on every autosave: when you finish with one
-// (Done, Cancel, opening another file, deleting it, closing the page) and after a quiet moment while you keep writing.
+// Notes (files under notes/) are committed to git when you finish editing them (Done, opening another file, closing the page)
+// and when you delete one. Autosaving while you write goes to disk only, never to git.
 const autocommit = () => localStorage.getItem('autocommit') !== 'off';
 const isNote = p => p && p.startsWith('notes/');
-const pendingCommits = new Set(); let commitTimer = null;
-function commitSoon(path) {
-  if (!isNote(path) || untitled(path) || !autocommit()) return;   // an untitled note waits until it has its real name
-  pendingCommits.add(path); clearTimeout(commitTimer); commitTimer = setTimeout(() => flushCommits(), window.__commitIdleMs || 15000);
+const pendingCommits = new Set();
+function commitSoon(path) {   // remember that this note has been saved since the last commit; it is committed when editing ends
+  if (isNote(path) && !untitled(path) && autocommit()) pendingCommits.add(path);
 }
 async function flushCommits(beacon) {
-  clearTimeout(commitTimer);
   const paths = [...pendingCommits]; pendingCommits.clear();
   if (!paths.length || !autocommit()) return;
   const body = JSON.stringify({ paths });
