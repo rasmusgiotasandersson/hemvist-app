@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from links import rename
+from links import referrers, rename
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import eval_tables
 
@@ -106,6 +106,20 @@ def make_handler(root: Path):
                 if method == "POST" and u.path == "/api/eval":   # recompute and align the formula tables in a snippet
                     text, errors = eval_tables.process_text(body)
                     return self.reply(200, {"text": text, "errors": errors})
+                if method == "GET" and u.path == "/api/info":   # what deleting this path would cost
+                    p = safe(q["path"]); rel = p.relative_to(root).as_posix()
+                    git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True)
+                    return self.reply(200, {"dir": p.is_dir(), "tracked": git("ls-files", "--error-unmatch", "--", rel).returncode == 0,
+                                            "modified": bool(git("status", "--porcelain", "--", rel).stdout.strip()), "linkers": referrers(root, rel)})
+                if method == "POST" and u.path == "/api/delete":
+                    p = safe(json.loads(body)["path"]); rel = p.relative_to(root).as_posix()
+                    if p == root or rel == ".git" or rel.startswith(".git/"):
+                        return self.reply(403, {"error": "not allowed"})
+                    try:
+                        p.rmdir() if p.is_dir() else p.unlink()   # a folder only when it is empty
+                    except OSError:
+                        return self.reply(409, {"error": "folder is not empty"})
+                    return self.reply(200, {"path": rel})
                 if method == "GET" and u.path == "/api/head":   # the last committed version of a file
                     rel = safe(q["path"]).relative_to(root).as_posix()
                     r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{rel}"], capture_output=True)
@@ -113,7 +127,9 @@ def make_handler(root: Path):
                 if method == "PUT" and u.path == "/api/file":
                     p = safe(q["path"])
                     # base = the mtime the page last saw (a JavaScript number, so compared as a float); if the file changed since, refuse rather than overwrite it
-                    if "base" in q and p.exists() and float(p.stat().st_mtime_ns) != float(q["base"]):
+                    if "base" in q and not p.exists():   # deleted since the page read it: do not quietly bring it back
+                        return self.reply(409, {"error": "gone"})
+                    if "base" in q and float(p.stat().st_mtime_ns) != float(q["base"]):
                         return self.reply(409, {"error": "changed", "mtime": p.stat().st_mtime_ns})
                     p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_text(body)

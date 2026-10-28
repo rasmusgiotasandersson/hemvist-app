@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from links import rename
+from links import referrers, rename
 
 
 class TestRename(unittest.TestCase):
@@ -59,6 +59,16 @@ class TestRename(unittest.TestCase):
         self.write("b c.md", "")
         rename(self.root, "b c.md", "d e.md")
         self.assertEqual(self.read("a.md"), "[b](d%20e.md)\n")
+
+    def test_referrers_lists_documents_that_link_to_a_file_or_into_a_folder(self):
+        self.write("notes/b.md", "")
+        self.write("a.md", "See [b](notes/b.md#top).\n")
+        self.write("deep/c.md", "[b](../notes/b.md)\n")
+        self.write("fenced.md", "```\n[b](notes/b.md)\n```\n")
+        self.write("web.md", "[b](https://x.org/notes/b.md)\n")
+        self.write("other.md", "[x](notes/x.md)\n")
+        self.assertEqual(referrers(self.root, "notes/b.md"), ["a.md", "deep/c.md"])
+        self.assertEqual(referrers(self.root, "notes"), ["a.md", "deep/c.md", "other.md"])
 
     def test_refuses_to_overwrite_or_escape(self):
         self.write("a.md", "")

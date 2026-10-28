@@ -145,8 +145,13 @@
 
   #pick { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
   #pickbox { width:460px; max-width:90vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 18px 50px var(--shadow); }
-  #fdialog { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:16vh; z-index:40; }
-  #fbox { width:480px; max-width:92vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
+  #fdialog, #ddialog { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; justify-content:center; align-items:flex-start; padding-top:16vh; z-index:40; }
+  #fbox, #dbox { width:480px; max-width:92vw; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
+  #dtitle { font-weight:700; font-size:15px; margin-bottom:8px; word-break:break-all; } #dbody { color:var(--muted); line-height:1.55; display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+  #dbody .warn { color:var(--fg); } #derr { color:#d1435b; font-size:12.5px; min-height:1em; margin-bottom:6px; } #dbtns { display:flex; gap:8px; justify-content:flex-end; }
+  button.danger { background:#d1435b; border-color:#d1435b; color:#fff; font-weight:600; } button.danger:hover { filter:brightness(1.08); border-color:#d1435b; }
+  #ctxmenu { position:fixed; z-index:45; min-width:150px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:5px; box-shadow:0 12px 32px var(--shadow); }
+  #ctxmenu button { display:block; width:100%; text-align:left; border:none; background:transparent; padding:7px 10px; border-radius:7px; } #ctxmenu button:hover { background:var(--hover); }
   #ftitle { font-weight:700; font-size:15px; margin-bottom:6px; } #fbody { margin:0 0 14px; line-height:1.5; color:var(--muted); }
   #fchoose, #fchoose2 { display:flex; gap:8px; flex-wrap:wrap; } #fform { display:flex; flex-direction:column; gap:10px; }
   #finput { font:13px ui-monospace, Menlo, monospace; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--code); color:var(--fg); outline:none; }
@@ -176,7 +181,7 @@
 </div>
 <div id="main">
   <div id="head">
-    <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button></div>
+    <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
     <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden title="Undo your changes to this file">Revert ▾</button><button id="done" hidden title="Stop editing (Esc)">Done</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
@@ -196,7 +201,7 @@
   </div>
   <div id="revmenu" hidden role="menu"><button id="rv-session" role="menuitem">Discard changes since I started editing</button><button id="rv-head" role="menuitem">Restore the last committed version</button></div>
   <div id="tools" hidden></div>
-  <div id="conflict" hidden><span>This file changed on disk while you were editing it.</span><button id="use-disk">Use the disk version</button><button id="keep-mine">Overwrite with mine</button></div>
+  <div id="conflict" hidden><span id="ctext">This file changed on disk while you were editing it.</span><button id="use-disk">Use the disk version</button><button id="keep-mine">Overwrite with mine</button></div>
   <div id="empty">Select a file, or start a note.</div>
   <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
@@ -208,6 +213,11 @@
   <div id="fchoose"><button id="f-edit">Edit the formula</button><button id="f-off">Turn off the formula</button><button id="f-cancel">Cancel</button></div>
   <div id="fform" hidden><input id="finput" autocomplete="off" spellcheck="false" aria-label="Formula"><div id="ferr"></div><div id="fchoose2"><button id="f-save">Save formula</button><button id="f-cancel2">Cancel</button></div></div>
 </div></div>
+<div id="ddialog" hidden><div id="dbox" role="alertdialog" aria-modal="true" aria-labelledby="dtitle">
+  <div id="dtitle"></div><div id="dbody"></div><div id="derr"></div>
+  <div id="dbtns"><button id="d-cancel">Cancel</button><button id="d-delete" class="danger">Delete</button></div>
+</div></div>
+<div id="ctxmenu" hidden role="menu"><button id="ctx-delete" role="menuitem">Delete…</button></div>
 <div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>
 <script type="importmap">
 { "imports": {
@@ -311,6 +321,7 @@ function render(nodes, el, depth) {
     d.style.paddingLeft = (10 + depth * 14) + 'px';
     d.textContent = (n.dir ? (isOpen(n) ? '▾ ' : '▸ ') : '') + n.name;
     d.onclick = () => n.dir ? toggle(n) : openFile(n.path);
+    d.oncontextmenu = e => { e.preventDefault(); showCtx(e, n.path); };
     el.append(d);
     if (n.lazy && isOpen(n) && !lazyKids[n.path]) { // open from an earlier visit: fetch its contents once
       lazyKids[n.path] = [];
@@ -766,12 +777,14 @@ $('#rv-head').onclick = () => restore(headText, 'the last committed version');
 document.addEventListener('click', e => { if (!$('#revmenu').hidden && !e.target.closest('#revmenu, #revert')) closeRevMenu(); });
 // Someone else (an agent, git) changed the file while you were editing: choose which version wins.
 $('#use-disk').onclick = async () => {
+  if ((await fetch('/api/stat?path=' + q(current))).status === 404) return afterDelete(current);   // it was deleted: close it
   const text = await (await api('/api/file?path=' + q(current))).text();
   mtime = (await (await api('/api/stat?path=' + q(current))).json()).mtime;
   diskText = baseline = text; dirty = false; conflicted = false; $('#conflict').hidden = true; load(current, text); $('#status').textContent = 'loaded from disk';
 };
 $('#keep-mine').onclick = async () => {
-  mtime = (await (await api('/api/stat?path=' + q(current))).json()).mtime;
+  const st = await fetch('/api/stat?path=' + q(current));
+  mtime = st.ok ? (await st.json()).mtime : null;          // a deleted file is recreated, so there is no timestamp to compare
   conflicted = false; $('#conflict').hidden = true; dirty = true; await save();
 };
 function load(p, text) {
@@ -820,7 +833,7 @@ async function openFile(p) {
   editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; closeRevMenu(); diskText = text;
   load(p, text);
   current = p; history.replaceState(null, '', '#' + p); applyEditable();
-  $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
+  $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false; $('#delete').hidden = false;
   loadTree(true); placeHandles();
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
@@ -836,7 +849,12 @@ async function save(final) {
   dirty = false;
   const body = getText();
   const r = await fetch('/api/file?path=' + q(current) + (final === true ? '&final=1' : '') + (mtime != null ? '&base=' + mtime : ''), { method: 'PUT', body });
-  if (r.status === 409) { dirty = true; conflicted = true; $('#conflict').hidden = false; $('#status').textContent = 'changed on disk'; return; }
+  if (r.status === 409) {
+    const gone = ((await r.json().catch(() => ({}))).error === 'gone');
+    $('#ctext').textContent = gone ? 'This file was deleted from disk while you were editing it.' : 'This file changed on disk while you were editing it.';
+    $('#use-disk').textContent = gone ? 'Close it' : 'Use the disk version'; $('#keep-mine').textContent = gone ? 'Recreate it with my version' : 'Overwrite with mine';
+    dirty = true; conflicted = true; $('#conflict').hidden = false; $('#status').textContent = gone ? 'deleted on disk' : 'changed on disk'; return;
+  }
   if (!r.ok) throw new Error(r.status);
   const j = await r.json();
   mtime = j.mtime; diskText = body;
@@ -873,6 +891,46 @@ $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
 $('#newdir').onclick = () => { const p = prompt('Path for new folder'); if (p) create({ path: p, dir: true }); };
 window.addEventListener('beforeunload', () => { if (current) save(true); });
+
+// Deleting asks first, and says what would be lost: whether git can bring the file back, uncommitted changes, and links that would break.
+async function askDelete(path) {
+  const info = await (await api('/api/info?path=' + q(path))).json();
+  const body = $('#dbody'); body.replaceChildren();
+  const add = (text, cls) => { const p = document.createElement('div'); p.textContent = text; if (cls) p.className = cls; body.append(p); };
+  if (info.dir) add('This empty folder will be removed.');
+  else if (!info.tracked) add('This file is not in git. Once deleted, it cannot be recovered.', 'warn');
+  else if (info.modified) add('This file has changes that are not committed. They will be lost; the last committed version stays in git.', 'warn');
+  else add('This file is committed in git, so it can be restored from git afterwards.');
+  if (info.linkers.length) add(info.linkers.length + (info.linkers.length === 1 ? ' document links' : ' documents link') + ' to it, and those links will break: ' + info.linkers.slice(0, 5).join(', ') + (info.linkers.length > 5 ? ' and ' + (info.linkers.length - 5) + ' more' : '') + '.', 'warn');
+  $('#dtitle').textContent = 'Delete ' + path + '?'; $('#derr').textContent = '';
+  $('#ddialog').hidden = false; $('#d-cancel').focus();
+  const close = () => { $('#ddialog').hidden = true; };
+  $('#d-cancel').onclick = close;
+  $('#d-delete').onclick = async () => {
+    const r = await fetch('/api/delete', { method: 'POST', body: JSON.stringify({ path }) });
+    if (r.ok) { close(); afterDelete(path); } else $('#derr').textContent = r.status === 409 ? 'That folder is not empty, so it was not deleted.' : 'The file could not be deleted.';
+  };
+  $('#ddialog').onkeydown = e => { if (e.key === 'Escape') close(); };
+  $('#ddialog').onmousedown = e => { if (e.target.id === 'ddialog') close(); };
+}
+function afterDelete(path) {
+  if (current === path) {      // close the document without letting a pending autosave bring the file back
+    clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null;
+    $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = $('#conflict').hidden = $('#front').hidden = true;
+    $('#empty').hidden = false; $('#empty').textContent = 'Deleted ' + path + '.';
+    $('#path').textContent = ''; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
+    history.replaceState(null, '', location.pathname); applyEditable(); placeHandles();
+  }
+  loadTree(true);
+}
+$('#delete').onclick = () => current && askDelete(current);
+function showCtx(e, path) {
+  const m = $('#ctxmenu'); m.hidden = false;
+  Object.assign(m.style, { left: Math.min(e.clientX, innerWidth - 170) + 'px', top: Math.min(e.clientY, innerHeight - 60) + 'px' });
+  $('#ctx-delete').onclick = () => { m.hidden = true; askDelete(path); };
+}
+document.addEventListener('click', () => { $('#ctxmenu').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#ctxmenu').hidden = true; });
 
 // Renaming moves the file and rewrites every link to it, so none break.
 $('#rename').onclick = async () => {

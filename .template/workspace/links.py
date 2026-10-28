@@ -73,6 +73,32 @@ def rewrite_text(text: str, src_old: Path, src_new: Path, f) -> str:
     return "".join(out)
 
 
+def referrers(root: Path, rel: str) -> list[str]:
+    """Markdown files (other than the target itself) that link to rel, or into it when it is a folder."""
+    root = root.resolve(); target = (root / rel).resolve(); found = []
+    for src in markdown_files(root):
+        if src == target:
+            continue
+        fenced, hit = False, False
+        for line in src.read_text(errors="ignore").splitlines():
+            if FENCE.match(line):
+                fenced = not fenced
+                continue
+            if fenced:
+                continue
+            for m in list(INLINE.finditer(line)) + list(REFDEF.finditer(line)):
+                raw = m.group(2); t = raw[1:-1] if raw.startswith("<") else raw
+                if EXTERNAL.match(t):
+                    continue
+                path = t.partition("#")[0]
+                if path:
+                    dest = Path(os.path.normpath(src.parent / unquote(path)))
+                    hit = hit or dest == target or target in dest.parents
+        if hit:
+            found.append(src.relative_to(root).as_posix())
+    return sorted(found)
+
+
 def rename(root: Path, old_rel: str, new_rel: str) -> list[str]:
     """Move old_rel to new_rel under root and fix links. Returns the markdown files rewritten."""
     root = root.resolve()
