@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace</title>
-<script>try { const d = document.documentElement.dataset, t = localStorage.getItem('theme'); if (t) d.theme = t; d.align = localStorage.getItem('align') || 'left'; const w = parseInt(localStorage.getItem('pageWidth')); if (w >= 360) d.style.setProperty('--page-width', w + 'px'); const sc = parseFloat(localStorage.getItem('textScale')); if (sc >= .7 && sc <= 2) d.style.setProperty('--scale', sc); } catch (e) {}</script>
+<script>try { const d = document.documentElement.dataset, t = localStorage.getItem('theme'); if (t) d.theme = t; d.align = localStorage.getItem('align') || 'left'; d.wrap = localStorage.getItem('wrap') || 'on'; const w = parseInt(localStorage.getItem('pageWidth')); if (w >= 360) d.style.setProperty('--page-width', w + 'px'); const sc = parseFloat(localStorage.getItem('textScale')); if (sc >= .7 && sc <= 2) d.style.setProperty('--scale', sc); } catch (e) {}</script>
 <style>
   /* Light is the base; dark applies when chosen (data-theme="dark") or, with no choice made, when the system is dark.
      --bg is the page (the text surface and the bars), --desk the shade behind it, --side the file list. */
@@ -50,6 +50,7 @@
   #view .row2 input[type=range] { flex:1; min-width:0; accent-color:var(--accent); }
   #view .row2 button { padding:3px 8px; } #sz-val { min-width:54px; font-variant-numeric:tabular-nums; }
   #view .hint { font-size:11.5px; color:var(--muted); line-height:1.45; margin-top:4px; }
+  #view .chk { display:flex; align-items:center; gap:8px; cursor:pointer; }
   #pw { flex:1; font-variant-numeric:tabular-nums; }
   #al button { padding:5px 12px; } #al svg { display:block; }
   .handle { position:absolute; width:14px; z-index:15; cursor:ew-resize; touch-action:none; }
@@ -75,7 +76,9 @@
   [hidden] { display:none !important; }
   #editor { flex:1; min-height:0; overflow:auto; background:var(--desk); }
   #codewrap { position:relative; flex:1; min-height:0; width:100%; max-width:var(--page-max); margin:28px auto; align-self:center; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); overflow:hidden; }
-  #codehl, #plain { position:absolute; inset:0; margin:0; padding:40px 48px; border:0; outline:none; resize:none; font:calc(13px * var(--scale))/1.65 ui-monospace, "SF Mono", Menlo, monospace; tab-size:4; white-space:pre; overflow:auto; letter-spacing:0; }
+  #codehl, #plain { position:absolute; inset:0; margin:0; padding:40px 48px; border:0; outline:none; resize:none; font:calc(13px * var(--scale))/1.65 ui-monospace, "SF Mono", Menlo, monospace; tab-size:4; white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; overflow:auto; letter-spacing:0; }
+  :root[data-wrap="off"] #codehl, :root[data-wrap="off"] #plain { white-space:pre; overflow-wrap:normal; }
+  #codehl { padding-right:calc(48px + var(--sb, 0px)); }   /* the layer under the textarea gets the textarea's scrollbar width, so both wrap identically */
   #codehl { color:var(--fg); pointer-events:none; overflow:hidden; }
   #codehl code { font:inherit; display:block; }
   #plain { background:transparent; color:transparent; caret-color:var(--fg); }
@@ -99,7 +102,7 @@
   .ProseMirror { max-width:var(--page-max); margin:28px auto; padding:56px 60px 120px; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); outline:none; font-size:calc(17px * var(--scale)); line-height:1.72; min-height:calc(100% - 56px); caret-color:var(--accent); }
   .ProseMirror p, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { text-align:var(--align); hyphens:auto; }
   :root[data-align="center"] .ProseMirror li p, :root[data-align="right"] .ProseMirror li p { text-align:left; }   /* a list stays beside its bullets */
-  @media (max-width: 900px) { .ProseMirror { margin:12px; padding:32px 24px 80px; } #codewrap { margin:12px; width:auto; } #codehl, #plain { padding:24px; } }
+  @media (max-width: 900px) { .ProseMirror { margin:12px; padding:32px 24px 80px; } #codewrap { margin:12px; width:auto; } #codehl, #plain { padding:24px; } #codehl { padding-right:calc(24px + var(--sb, 0px)); } }
   .ProseMirror ::selection { background:var(--accent-soft); }
   .ProseMirror > :first-child { margin-top:0; }
   .ProseMirror p { margin:.8em 0; }
@@ -173,6 +176,8 @@
     <div class="seg" id="al"></div>
     <div class="lab">Page width</div>
     <div class="row2"><span id="pw"></span><button id="pw-reset">Reset</button></div>
+    <div class="lab">Code</div>
+    <label class="chk"><input type="checkbox" id="wrap"> Wrap long lines</label>
     <div class="hint">These change how documents look in this browser, never the files. Drag a page edge to resize it; pinch or Ctrl-scroll over a document to zoom the text.</div>
   </div>
   <div id="revmenu" hidden role="menu"><button id="rv-session" role="menuitem">Discard changes since I started editing</button><button id="rv-head" role="menuitem">Restore the last committed version</button></div>
@@ -253,7 +258,7 @@ for (const [el, side] of [[$('#hl'), -1], [$('#hr'), 1]]) {
   el.ondblclick = () => setWidth(DEFAULT_W, true);
   el.onpointerdown = e => {
     e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
-    const x0 = e.clientX, w0 = columnWidth(), max = Math.max(MIN_W, hostEl().clientWidth - 176);
+    const x0 = e.clientX, w0 = columnWidth(), max = Math.max(MIN_W, $('#main').clientWidth - 176);   // measured from the window, not from the page itself
     const move = ev => {
       const w = Math.round(Math.min(max, Math.max(MIN_W, w0 + 2 * side * (ev.clientX - x0))));
       setWidth(w, false);
@@ -267,7 +272,8 @@ for (const [el, side] of [[$('#hl'), -1], [$('#hr'), 1]]) {
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   };
 }
-addEventListener('resize', placeHandles);
+addEventListener('resize', () => { placeHandles(); if (plain) fixGutter(); });
+new ResizeObserver(() => { if (plain) { fixGutter(); drawSoon(); } }).observe($('#codewrap'));
 new ResizeObserver(placeHandles).observe($('#main'));
 // Text alignment (Word-style buttons in the toolbar): applies to the whole document view, since markdown cannot store it.
 const setAlign = v => { document.documentElement.dataset.align = v; try { localStorage.setItem('align', v); } catch (e) {} drawView(); };
@@ -460,8 +466,9 @@ function drawCode() {
   const colour = lang !== 'plaintext' && hljs && langsLoaded.has(lang) && t.length < 400000;   // very large files stay uncoloured
   $('#plain').classList.toggle('nohl', !colour);
   $('#codehl code').innerHTML = (colour ? hljs.highlight(t, { language: lang, ignoreIllegals: true }).value : escapeHtml(t)) + '\n';
-  syncCode();
+  fixGutter(); syncCode();
 }
+const fixGutter = () => { const t = $('#plain'); $('#codehl').style.setProperty('--sb', (t.offsetWidth - t.clientWidth) + 'px'); };   // the textarea's scrollbar width (0 with overlay scrollbars)
 const syncCode = () => { $('#codehl').scrollTop = $('#plain').scrollTop; $('#codehl').scrollLeft = $('#plain').scrollLeft; };
 let hlFrame = 0; const drawSoon = () => { cancelAnimationFrame(hlFrame); hlFrame = requestAnimationFrame(drawCode); };
 async function setCodeLang(path, text) { codeLang = langFor(path, text); drawCode(); await ensureLang(codeLang); drawCode(); }
@@ -533,7 +540,7 @@ function drawView() {
   if (!$('#sz')) return;
   $('#sz').value = Math.round(scaleNow() * 100); $('#sz-val').textContent = Math.round(scaleNow() * 100) + '%';
   for (const b of $('#al').children) b.classList.toggle('on', document.documentElement.dataset.align === b.dataset.v);
-  $('#pw').textContent = Math.round(columnWidth()) + ' px';
+  $('#pw').textContent = Math.round(columnWidth()) + ' px'; $('#wrap').checked = document.documentElement.dataset.wrap !== 'off';
 }
 for (const v of ['left', 'center', 'right', 'justify']) {
   const b = document.createElement('button'); b.dataset.v = v; b.innerHTML = alignIcon(v); b.title = 'Align ' + v + ' (rich text)'; b.onclick = () => setAlign(v); $('#al').append(b);
@@ -541,6 +548,7 @@ for (const v of ['left', 'center', 'right', 'justify']) {
 $('#sz').oninput = e => setScale(e.target.value / 100);
 $('#sz-minus').onclick = () => setScale(scaleNow() - 0.05); $('#sz-plus').onclick = () => setScale(scaleNow() + 0.05); $('#sz-val').onclick = () => setScale(1);
 $('#pw-reset').onclick = () => setWidth(DEFAULT_W, true);
+$('#wrap').onchange = e => { const v = e.target.checked ? 'on' : 'off'; document.documentElement.dataset.wrap = v; try { v === 'on' ? localStorage.removeItem('wrap') : localStorage.setItem('wrap', v); } catch (err) {} requestAnimationFrame(() => { fixGutter(); syncCode(); }); };
 const closeView = () => { $('#view').hidden = true; $('#viewbtn').setAttribute('aria-expanded', false); };
 $('#viewbtn').onclick = e => { e.stopPropagation(); const open = $('#view').hidden; $('#view').hidden = !open; $('#viewbtn').setAttribute('aria-expanded', open); drawView(); };
 document.addEventListener('click', e => { if (!$('#view').hidden && !e.target.closest('#view')) closeView(); });
