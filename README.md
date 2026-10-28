@@ -19,19 +19,33 @@ numbers and cross-document claims honest. It carries no project content.
 
 ## Starting a project
 
+You need [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/). Then:
+
 ```bash
-~/project-template/new-project.sh my-project
+curl -fsSL https://raw.githubusercontent.com/OWNER/project-template/master/new-project.sh | bash -s -- my-project
 ```
 
-That creates the folder, wires it to the template and opens its workspace
-in the browser. Then start an agent session in the folder: `PROJECT.md`
-holds its first task, an interview that records what the project is.
+That creates `my-project/`, wires it to the template and opens its
+workspace in your browser. Start [Claude Code](https://claude.com/claude-code)
+in the folder: `PROJECT.md` holds its first task, an interview that
+records what the project is.
 
-## Staying in sync
+## Staying up to date
 
-Pull upstream changes with
-`git subtree pull --prefix=.template ~/project-template master --squash`.
-Send improvements made inside a project back with
-`git subtree push --prefix=.template ~/project-template <branch>`.
-Project-specific rules go in the project's root `AGENTS.md`, never in
-`.template/`.
+```bash
+.template/update.sh
+```
+
+## Improving the template
+
+Fix or improve anything inside a project's `.template/`, commit it, then:
+
+```bash
+.template/contribute.sh
+```
+
+It forks this repo under your GitHub account if needed and opens a pull
+request with your `.template/` commits. It needs the
+[GitHub CLI](https://cli.github.com), signed in once with `gh auth login`.
+Only generic improvements belong here; anything naming your project stays
+in the project.
