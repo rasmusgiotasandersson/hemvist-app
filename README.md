@@ -18,7 +18,7 @@ Working with an agent usually means re-explaining yourself every session, docume
 You need three things on your computer. The template installs none of them for you; each has its own guide for every operating system, and these are the usual commands from them:
 
 - **git**, to keep the history.
-- **[uv](https://docs.astral.sh/uv/)**, which runs the template's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
+- [**uv**](https://docs.astral.sh/uv/), which runs the template's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
 - **An AI coding agent** that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code).
 
 | | Windows | macOS | Linux |
