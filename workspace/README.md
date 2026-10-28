@@ -21,7 +21,7 @@ The "mother" interface: one local web page through which a person works in a pro
 
 ## Running it
 
-`uv run .template/workspace/server.py [--root DIR] [--port N] [--open]` (root defaults to the current directory; the port defaults to a free one, so projects never collide; `--open` opens the browser). Standard library only; the editor (Tiptap 2 with tiptap-markdown) loads from esm.sh through an import map, so the page needs internet. Tiptap's packages must share one version, or the page fails with a missing-export error. The agent runs and restarts the server, per the process rules.
+`uv run .template/workspace/server.py [--root DIR] [--port N] [--open]` (root defaults to the current directory; the port defaults to a free one, so projects never collide; `--open` opens the browser, and only when started from a terminal, so agents and tests never pop up tabs; `NO_OPEN=1` forces it off). Standard library only; the editor (Tiptap 2 with tiptap-markdown) loads from esm.sh through an import map, so the page needs internet. Tiptap's packages must share one version, or the page fails with a missing-export error. The agent runs and restarts the server, per the process rules.
 
 ## Open questions
 

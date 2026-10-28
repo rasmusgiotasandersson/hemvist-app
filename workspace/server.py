@@ -6,7 +6,9 @@ Standard library only. Binds to localhost.
 """
 import argparse
 import json
+import os
 import re
+import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +22,11 @@ NOTES = "notes"
 UNTITLED = "untitled"
 # Files that tools require at the root. They stay visible, grouped under "System".
 SYSTEM_FILES = {"AGENTS.md", "CLAUDE.md", "pyproject.toml", "uv.lock", "bootstrap.sh"}
+
+
+def should_open() -> bool:
+    """Open the browser only when a person started the server from a terminal, never from an agent, script or test."""
+    return sys.stdout.isatty() and not os.environ.get("NO_OPEN")
 
 
 def is_system(p: Path) -> bool:
@@ -159,7 +166,7 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(root))
     url = f"http://localhost:{srv.server_address[1]}"
     print(f"workspace for {root} at {url}", flush=True)
-    if a.open:
+    if a.open and should_open():
         webbrowser.open(url)
     srv.serve_forever()
 
