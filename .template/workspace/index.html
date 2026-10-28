@@ -36,7 +36,7 @@
   .row.dot { color:var(--muted); }
   .row.dot.sel { color:var(--on-accent); }
   #main { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--desk); }
-  #head, #tools, #banner, #front { background:var(--bg); }
+  #head, #tools, #conflict, #front { background:var(--bg); }
   #head { padding:8px 20px; border-bottom:1px solid var(--line); color:var(--muted); display:flex; align-items:center; gap:12px; min-height:46px; }
   #head .grow { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
   #path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -65,7 +65,13 @@
   #tools button:hover { background:var(--hover); }
   #tools button.on { background:var(--accent-soft); color:var(--accent); }
   #tools .sep { width:1px; height:18px; background:var(--line); margin:0 6px; }
-  #banner { display:flex; align-items:center; gap:12px; padding:8px 20px; background:var(--accent-soft); color:var(--fg); border-bottom:1px solid var(--line); }
+  #conflict { display:flex; align-items:center; gap:10px; padding:8px 20px; background:var(--accent-soft); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #edit { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; }
+  #editing { font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  #main.editing .ProseMirror, #main.editing #codewrap { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), var(--page-shadow); }
+  #revmenu { position:absolute; z-index:26; right:20px; top:48px; min-width:310px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 14px 40px var(--shadow); }
+  #revmenu button { display:block; width:100%; text-align:left; border:none; background:transparent; padding:8px 10px; border-radius:8px; }
+  #revmenu button:hover:not(:disabled) { background:var(--hover); } #revmenu button:disabled { color:var(--muted); cursor:default; opacity:.7; }
   [hidden] { display:none !important; }
   #editor { flex:1; min-height:0; overflow:auto; background:var(--desk); }
   #codewrap { position:relative; flex:1; min-height:0; width:100%; max-width:var(--page-max); margin:28px auto; align-self:center; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); overflow:hidden; }
@@ -155,6 +161,7 @@
   <div id="head">
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button></div>
     <span id="status"></span>
+    <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden title="Undo your changes to this file">Revert ▾</button><button id="done" hidden title="Stop editing (Esc)">Done</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
     <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
@@ -168,8 +175,9 @@
     <div class="row2"><span id="pw"></span><button id="pw-reset">Reset</button></div>
     <div class="hint">These change how documents look in this browser, never the files. Drag a page edge to resize it; pinch or Ctrl-scroll over a document to zoom the text.</div>
   </div>
+  <div id="revmenu" hidden role="menu"><button id="rv-session" role="menuitem">Discard changes since I started editing</button><button id="rv-head" role="menuitem">Restore the last committed version</button></div>
   <div id="tools" hidden></div>
-  <div id="banner" hidden><span>Shown read-only: editing it as rich text would reformat this file (for example, table spacing).</span><button id="edittext">Edit as text</button></div>
+  <div id="conflict" hidden><span>This file changed on disk while you were editing it.</span><button id="use-disk">Use the disk version</button><button id="keep-mine">Overwrite with mine</button></div>
   <div id="empty">Select a file, or start a note.</div>
   <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
@@ -300,7 +308,8 @@ async function toggle(n) {
   loadTree(true);
 }
 const isMd = p => /\.(md|markdown)$/i.test(p);
-let plain = false, readonly = false;
+let plain = false, readonly = false;   // readonly: the rich view could not hold this file exactly, so it is edited as text
+let editing = false, forceText = false, diskText = '', baseline = '', conflicted = false, headText = '';
 const view = { get: () => localStorage.getItem('view') === 'plain' ? 'plain' : 'rich', set: v => localStorage.setItem('view', v) };
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -377,7 +386,7 @@ const RawBlock = Node.create({
   addNodeView() {
     return ({ node }) => {
       const dom = document.createElement('div'); dom.className = 'raw raw-' + node.attrs.kind; dom.title = 'Double-click to edit as text';
-      drawRaw(dom, node.attrs.raw, node.attrs.kind); dom.ondblclick = () => setView('plain'); return { dom };
+      drawRaw(dom, node.attrs.raw, node.attrs.kind); dom.ondblclick = () => { if (editing) setView('plain'); else startEdit({ text: true }); }; return { dom };
     };
   },
   addStorage() {
@@ -559,9 +568,67 @@ function setText(t) {
   if (plain) { $('#plain').value = t; drawCode(); } else editor.commands.setContent(t, false);
   loading = false;
 }
+// Documents open read-only. Editing is entered on purpose (Edit, or double-click the text) and left with Done or Esc.
+function applyEditable() {
+  const can = editing && !readonly;
+  if (editor) editor.setEditable(!plain && can, false);    // false: not an edit, so it must not trigger a save
+  $('#plain').readOnly = !(editing && plain);
+  $('#editor').classList.toggle('readonly', !editing);
+  $('#main').classList.toggle('editing', editing);
+  $('#tools').hidden = plain || !can;
+  $('#edit').hidden = !current || editing; $('#editing').hidden = !editing; $('#revert').hidden = !editing; $('#done').hidden = !editing;
+}
+async function startEdit(opts = {}) {
+  if (!current || editing) return;
+  if (opts.text) forceText = true;
+  editing = true; baseline = diskText; conflicted = false;
+  load(current, getText());
+  if (plain) $('#plain').focus(); else editor.commands.focus('end');
+  $('#status').textContent = '';
+}
+async function stopEdit() {
+  if (!editing) return;
+  await save(true);
+  if (conflicted) return;                      // an unresolved conflict keeps you here
+  editing = false; forceText = false; closeRevMenu();
+  load(current, getText()); $('#status').textContent = '';
+}
+$('#edit').onclick = () => startEdit();
+$('#done').onclick = stopEdit;
+for (const sel of ['#editor', '#codewrap']) $(sel).addEventListener('dblclick', e => { if (!editing && current && !e.target.closest('a, .raw')) startEdit(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && editing && $('#pick').hidden && $('#view').hidden && $('#revmenu').hidden && document.activeElement.closest('#editor, #codewrap')) stopEdit();
+});
+// Revert: back to how the file was when this editing session began, or to the last committed version.
+const closeRevMenu = () => { $('#revmenu').hidden = true; };
+$('#revert').onclick = async e => {
+  e.stopPropagation(); if (!$('#revmenu').hidden) return closeRevMenu();
+  $('#rv-session').disabled = getText() === baseline;
+  $('#rv-head').disabled = true; $('#rv-head').textContent = 'Restore the last committed version';
+  $('#revmenu').hidden = false;
+  const r = await fetch('/api/head?path=' + q(current));
+  if (r.ok) { headText = await r.text(); $('#rv-head').disabled = headText === getText(); } else $('#rv-head').textContent = 'No committed version of this file';
+};
+async function restore(text, what) {
+  closeRevMenu(); if (!confirm('Replace the current text with ' + what + '?')) return;
+  clearTimeout(timer); load(current, text); dirty = true; await save();
+}
+$('#rv-session').onclick = () => restore(baseline, 'the version from when you started editing');
+$('#rv-head').onclick = () => restore(headText, 'the last committed version');
+document.addEventListener('click', e => { if (!$('#revmenu').hidden && !e.target.closest('#revmenu, #revert')) closeRevMenu(); });
+// Someone else (an agent, git) changed the file while you were editing: choose which version wins.
+$('#use-disk').onclick = async () => {
+  const text = await (await api('/api/file?path=' + q(current))).text();
+  mtime = (await (await api('/api/stat?path=' + q(current))).json()).mtime;
+  diskText = baseline = text; dirty = false; conflicted = false; $('#conflict').hidden = true; load(current, text); $('#status').textContent = 'loaded from disk';
+};
+$('#keep-mine').onclick = async () => {
+  mtime = (await (await api('/api/stat?path=' + q(current))).json()).mtime;
+  conflicted = false; $('#conflict').hidden = true; dirty = true; await save();
+};
 function load(p, text) {
   const md = isMd(p);
-  plain = !md || view.get() === 'plain';
+  plain = !md || view.get() === 'plain' || forceText;
   readonly = false;
   frontMatter = '';
   if (!plain) {
@@ -569,24 +636,21 @@ function load(p, text) {
     ensureEditor(); editor.storage.markdown.options.bulletListMarker = (body.match(/^\s*([-*+])\s/m) || [0, '-'])[1];
     setText(body);
     readonly = getText() !== text.replace(/\n*$/, '\n');
-    editor.setEditable(!readonly, false);   // false: this is not an edit, so it must not trigger a save
+    if (readonly && editing) { forceText = true; return load(p, text); }
   } else setText(text);
   $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true;
   if (plain) setCodeLang(p, text);
-  $('#editor').classList.toggle('readonly', readonly);
   $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
   $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
-  $('#tools').hidden = plain || readonly; $('#banner').hidden = !readonly;
-  drawTools(); placeHandles();
+  applyEditable(); drawTools(); placeHandles();
 }
 async function setView(v) {
   if (view.get() === v || !current) return;
-  await save(); const t = getText(); view.set(v); load(current, t);
-  if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus();
+  await save(); const t = getText(); view.set(v); forceText = false; load(current, t);
+  if (editing) { if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus(); }
 }
 $('#v-rich').onclick = () => setView('rich');
 $('#v-plain').onclick = () => setView('plain');
-$('#edittext').onclick = () => setView('plain');
 window.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'm' && current && isMd(current)) { e.preventDefault(); setView(plain ? 'rich' : 'plain'); } });
 // For tests: would the rich editor hand this markdown back exactly as written?
 window.workspaceRoundTrip = text => {
@@ -601,13 +665,13 @@ let mtime = null;
 async function openFile(p) {
   await save(true);
   const res = await fetch('/api/file?path=' + q(p));
-  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#banner').hidden = $('#views').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
+  editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; closeRevMenu(); diskText = text;
   load(p, text);
-  if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus('end');
-  current = p; history.replaceState(null, '', '#' + p);
+  current = p; history.replaceState(null, '', '#' + p); applyEditable();
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
   loadTree(true); placeHandles();
 }
@@ -616,15 +680,18 @@ function moved(p) { // the server renamed the open file (an untitled note got it
 }
 let dirty = false;
 const untitled = p => /^notes\/untitled(-\d+)?\.md$/.test(p);
-function scheduleSave() { if (readonly) return; dirty = true; $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
+function scheduleSave() { if (!editing) return; dirty = true; if (conflicted) return; $('#status').textContent = 'editing…'; clearTimeout(timer); timer = setTimeout(save, 600); }
 async function save(final) {
   clearTimeout(timer); timer = null;
-  // Only write what the person changed; an untitled note is also written when left, so it can be named.
-  if (!current || readonly || !(dirty || (final === true && untitled(current)))) return;
+  // Only write what the person changed while editing; an untitled note is also written when left, so it can be named.
+  if (!current || !editing || !(dirty || (final === true && untitled(current)))) return;
   dirty = false;
-  const r = await api('/api/file?path=' + q(current) + (final === true ? '&final=1' : ''), { method: 'PUT', body: getText() });
+  const body = getText();
+  const r = await fetch('/api/file?path=' + q(current) + (final === true ? '&final=1' : '') + (mtime != null ? '&base=' + mtime : ''), { method: 'PUT', body });
+  if (r.status === 409) { dirty = true; conflicted = true; $('#conflict').hidden = false; $('#status').textContent = 'changed on disk'; return; }
+  if (!r.ok) throw new Error(r.status);
   const j = await r.json();
-  mtime = j.mtime;
+  mtime = j.mtime; diskText = body;
   if (j.path !== current) moved(j.path);
   $('#status').textContent = 'saved';
 }
@@ -632,7 +699,7 @@ async function save(final) {
 async function poll() {
   try {
     await loadTree();
-    if (!current || timer) return;
+    if (!current || timer || conflicted) return;
     const st = await fetch('/api/stat?path=' + q(current));
     if (!st.ok) { $('#status').textContent = 'deleted on disk'; return; }
     const m = (await st.json()).mtime;
@@ -644,7 +711,7 @@ async function poll() {
     load(current, text);
     if (plain) { const len = $('#plain').value.length; $('#plain').setSelectionRange(Math.min(sel[0], len), Math.min(sel[1], len)); }
     else { const max = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(sel[0], max), to: Math.min(sel[1], max) }); }
-    mtime = m; $('#status').textContent = 'updated from disk';
+    mtime = m; diskText = text; if (editing) baseline = text; $('#status').textContent = 'updated from disk';
   } catch (e) { /* server restarting; try again next tick */ }
 }
 setInterval(poll, 2000);
@@ -652,7 +719,7 @@ async function create(body) {
   const r = await api('/api/new', { method: 'POST', body: JSON.stringify(body) });
   const { path } = await r.json();
   const parts = path.split('/'); for (let i = 1; i < parts.length; i++) open.add(parts.slice(0, i).join('/'));
-  if (!body.dir) await openFile(path); else loadTree(true);
+  if (!body.dir) { await openFile(path); await startEdit(); } else loadTree(true);
 }
 $('#note').onclick = () => create({});
 $('#newfile').onclick = () => { const p = prompt('Path for new file (e.g. docs/plan.md)'); if (p) create({ path: p }); };
@@ -680,7 +747,7 @@ const relPath = (from, to) => {
 const mdFiles = ns => ns.flatMap(n => n.dir ? mdFiles(n.children) : isMd(n.path) ? [n.path] : []);
 let pickItems = [], pickSel = 0;
 async function openPicker() {
-  if (plain || readonly || !current) return;
+  if (plain || !editing || readonly || !current) return;
   pickItems = mdFiles((await (await api('/api/tree')).json()).children).filter(p => p !== current);
   $('#pick').hidden = false; $('#pickq').value = ''; drawPick(); $('#pickq').focus();
 }

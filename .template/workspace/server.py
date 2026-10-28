@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -100,8 +101,15 @@ def make_handler(root: Path):
                     return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
                 if method == "GET" and u.path == "/api/stat":
                     return self.reply(200, {"mtime": safe(q["path"]).stat().st_mtime_ns})
+                if method == "GET" and u.path == "/api/head":   # the last committed version of a file
+                    rel = safe(q["path"]).relative_to(root).as_posix()
+                    r = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{rel}"], capture_output=True)
+                    return self.reply(404, {"error": "not committed"}) if r.returncode else self.reply(200, r.stdout, "text/plain; charset=utf-8")
                 if method == "PUT" and u.path == "/api/file":
                     p = safe(q["path"])
+                    # base = the mtime the page last saw (a JavaScript number, so compared as a float); if the file changed since, refuse rather than overwrite it
+                    if "base" in q and p.exists() and float(p.stat().st_mtime_ns) != float(q["base"]):
+                        return self.reply(409, {"error": "changed", "mtime": p.stat().st_mtime_ns})
                     p.parent.mkdir(parents=True, exist_ok=True)
                     p.write_text(body)
                     rel = p.relative_to(root).as_posix()
