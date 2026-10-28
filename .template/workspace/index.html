@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspace</title>
-<script>try { const d = document.documentElement.dataset, t = localStorage.getItem('theme'); if (t) d.theme = t; d.width = localStorage.getItem('width') || 'medium'; d.align = localStorage.getItem('align') || 'left'; } catch (e) {}</script>
+<script>try { const d = document.documentElement.dataset, t = localStorage.getItem('theme'); if (t) d.theme = t; d.align = localStorage.getItem('align') || 'left'; const w = parseInt(localStorage.getItem('pageWidth')); if (w >= 360) d.style.setProperty('--page-width', w + 'px'); } catch (e) {}</script>
 <style>
   /* Light is the base; dark applies when chosen (data-theme="dark") or, with no choice made, when the system is dark.
      --bg is the page (the text surface and the bars), --desk the shade behind it, --side the file list. */
@@ -18,9 +18,6 @@
   }
   /* Page width and text alignment are view settings: they never change the markdown. */
   :root { --page-width:720px; --page-max:calc(var(--page-width) + 120px); --align:left; }
-  :root[data-width="narrow"] { --page-width:560px; }
-  :root[data-width="wide"] { --page-width:940px; }
-  :root[data-width="full"] { --page-max:none; }
   :root[data-align="center"] { --align:center; } :root[data-align="right"] { --align:right; } :root[data-align="justify"] { --align:justify; }
   * { box-sizing: border-box; }
   body { margin:0; height:100vh; display:flex; font:13.5px/1.4 -apple-system, "SF Pro Text", Inter, system-ui, sans-serif; background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
@@ -44,11 +41,12 @@
   #head .grow { flex:1; min-width:0; display:flex; align-items:center; gap:8px; }
   #path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #status { font-size:12px; }
-  #layoutbtn { padding:4px 9px; font-weight:600; letter-spacing:-.02em; }
-  #layout { position:absolute; right:20px; top:48px; z-index:20; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:12px 14px 14px; box-shadow:0 14px 40px var(--shadow); display:flex; flex-direction:column; gap:6px; }
-  #layout .lab { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
   #main { position:relative; }
-  #theme { padding:4px 9px; font-size:15px; line-height:1; }
+  .handle { position:absolute; width:14px; z-index:15; cursor:ew-resize; touch-action:none; }
+  .handle::after { content:''; position:absolute; left:5px; top:50%; width:4px; height:44px; margin-top:-22px; border-radius:3px; background:var(--muted); opacity:.35; transition:opacity .12s, background .12s; }
+  .handle:hover::after, .handle.drag::after { opacity:1; background:var(--accent); }
+  #wlabel { position:fixed; z-index:30; padding:3px 8px; border-radius:6px; background:var(--fg); color:var(--bg); font-size:12px; pointer-events:none; }
+  #tools svg { display:block; }
   .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .seg button { border:none; border-radius:0; padding:4px 11px; background:transparent; color:var(--muted); }
   .seg button.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
@@ -128,15 +126,8 @@
   <div id="head">
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button></div>
     <span id="status"></span>
-    <button id="layoutbtn" title="Page width and text alignment" aria-label="Page width and text alignment" aria-expanded="false">Aa</button>
-    <button id="theme" title="Switch between light and dark" aria-label="Switch between light and dark"></button>
+    <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
-  </div>
-  <div id="layout" hidden>
-    <div class="lab">Page width</div>
-    <div class="seg" data-key="width"><button data-v="narrow">Narrow</button><button data-v="medium">Medium</button><button data-v="wide">Wide</button><button data-v="full">Full</button></div>
-    <div class="lab">Text alignment</div>
-    <div class="seg" data-key="align"><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button><button data-v="justify">Justify</button></div>
   </div>
   <div id="tools" hidden></div>
   <div id="banner" hidden><span>Shown read-only: editing it as rich text would reformat this file (for example, table spacing).</span><button id="edittext">Edit as text</button></div>
@@ -144,6 +135,7 @@
   <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
   <textarea id="plain" hidden spellcheck="false"></textarea>
+  <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
 <div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>
 <script type="importmap">
@@ -187,19 +179,51 @@ const PlainBreak = HardBreak.extend({
 const $ = s => document.querySelector(s);
 // Light/dark: follows the system until the person picks one; the choice is remembered in this browser.
 const dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const drawTheme = () => { $('#theme').textContent = dark() ? '☀' : '☾'; $('#theme').title = dark() ? 'Switch to light mode' : 'Switch to dark mode'; };
-$('#theme').onclick = () => { const t = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} drawTheme(); };
+const drawTheme = () => { $('#t-light').classList.toggle('on', !dark()); $('#t-dark').classList.toggle('on', dark()); };
+const setTheme = t => { document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch (e) {} drawTheme(); };
+$('#t-light').onclick = () => setTheme('light'); $('#t-dark').onclick = () => setTheme('dark');
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawTheme);
 drawTheme();
-// Layout popover: page width and text alignment, remembered in this browser.
-const layout = {
-  draw() { for (const seg of document.querySelectorAll('#layout .seg')) for (const b of seg.children) b.classList.toggle('on', document.documentElement.dataset[seg.dataset.key] === b.dataset.v); },
-  set(key, v) { document.documentElement.dataset[key] = v; try { localStorage.setItem(key, v); } catch (e) {} layout.draw(); },
+// Page width: drag either edge of the page and both sides move together. A view setting, kept in the browser.
+const DEFAULT_W = 720, MIN_W = 360;
+const columnWidth = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--page-width')) || DEFAULT_W;
+const setWidth = (w, save) => {
+  document.documentElement.style.setProperty('--page-width', w + 'px');
+  if (save) try { w === DEFAULT_W ? localStorage.removeItem('pageWidth') : localStorage.setItem('pageWidth', w); } catch (e) {}
+  placeHandles();
 };
-for (const seg of document.querySelectorAll('#layout .seg')) for (const b of seg.children) b.onclick = () => layout.set(seg.dataset.key, b.dataset.v);
-$('#layoutbtn').onclick = e => { e.stopPropagation(); const open = $('#layout').hidden; $('#layout').hidden = !open; $('#layoutbtn').setAttribute('aria-expanded', open); layout.draw(); };
-document.addEventListener('click', e => { if (!$('#layout').hidden && !e.target.closest('#layout')) { $('#layout').hidden = true; $('#layoutbtn').setAttribute('aria-expanded', false); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#layout').hidden) { $('#layout').hidden = true; } });
+const pageEl = () => plain ? $('#plain') : document.querySelector('#editor .ProseMirror');
+const hostEl = () => plain ? $('#plain') : $('#editor');
+function placeHandles() {
+  const visible = $('#empty').hidden && !hostEl().hidden;
+  for (const h of [$('#hl'), $('#hr')]) h.hidden = !visible;
+  if (!visible) return;
+  const pg = pageEl().getBoundingClientRect(), host = hostEl().getBoundingClientRect(), main = $('#main').getBoundingClientRect();
+  Object.assign($('#hl').style, { left: pg.left - main.left - 7 + 'px', top: host.top - main.top + 'px', height: host.height + 'px' });
+  Object.assign($('#hr').style, { left: pg.right - main.left - 7 + 'px', top: host.top - main.top + 'px', height: host.height + 'px' });
+}
+for (const [el, side] of [[$('#hl'), -1], [$('#hr'), 1]]) {
+  el.ondblclick = () => setWidth(DEFAULT_W, true);
+  el.onpointerdown = e => {
+    e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    const x0 = e.clientX, w0 = columnWidth(), max = Math.max(MIN_W, hostEl().clientWidth - 176);
+    const move = ev => {
+      const w = Math.round(Math.min(max, Math.max(MIN_W, w0 + 2 * side * (ev.clientX - x0))));
+      setWidth(w, false);
+      Object.assign($('#wlabel'), { hidden: false, textContent: w + ' px' });
+      Object.assign($('#wlabel').style, { left: ev.clientX + 14 + 'px', top: ev.clientY + 14 + 'px' });
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.classList.remove('drag');
+      $('#wlabel').hidden = true; setWidth(columnWidth(), true);
+    };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  };
+}
+addEventListener('resize', placeHandles);
+new ResizeObserver(placeHandles).observe($('#main'));
+// Text alignment (Word-style buttons in the toolbar): applies to the whole document view, since markdown cannot store it.
+const setAlign = v => { document.documentElement.dataset.align = v; try { localStorage.setItem('align', v); } catch (e) {} drawTools(); };
 let editor, current = null, timer = null, loading = false;
 const open = new Set(JSON.parse(localStorage.getItem('open') || '["notes"]'));
 const isOpen = n => open.has(n.path);
@@ -347,6 +371,12 @@ $('#plain').addEventListener('input', () => { if (!loading) scheduleSave(); });
 
 // Formatting toolbar: the same actions as the markdown shorthands and keyboard shortcuts.
 const H = n => ({ label: 'H' + n, title: `Heading ${n}  (${mod}Alt+${n}, or type ${'#'.repeat(n)} )`, run: e => e.toggleHeading({ level: n }), on: e => e.isActive('heading', { level: n }) });
+const alignIcon = kind => {
+  const lens = [14, 9, 14, 6];
+  const x = len => kind === 'right' ? 15 - len : kind === 'center' ? (16 - len) / 2 : 1;
+  const lines = lens.map((l, i) => { const len = kind === 'justify' ? 14 : l, y = 3 + i * 3.4; return `<line x1="${x(len)}" x2="${x(len) + len}" y1="${y}" y2="${y}"/>`; }).join('');
+  return `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">${lines}</svg>`;
+};
 const TOOLS = [
   { label: '<b>B</b>', title: `Bold  (${mod}B, or **text**)`, run: e => e.toggleBold(), on: e => e.isActive('bold') },
   { label: '<i>I</i>', title: `Italic  (${mod}I, or *text*)`, run: e => e.toggleItalic(), on: e => e.isActive('italic') },
@@ -356,6 +386,8 @@ const TOOLS = [
   { label: '•', title: `Bullet list  (${mod}Shift+8, or type - )`, run: e => e.toggleBulletList(), on: e => e.isActive('bulletList') },
   { label: '1.', title: `Numbered list  (${mod}Shift+7, or type 1. )`, run: e => e.toggleOrderedList(), on: e => e.isActive('orderedList') },
   { label: '☑', title: 'Checklist  (type [ ] )', run: e => e.toggleTaskList(), on: e => e.isActive('taskList') },
+  'sep',
+  ...['left', 'center', 'right', 'justify'].map(v => ({ label: alignIcon(v), title: 'Align ' + v + '  (the whole document view, not saved in the file)', act: () => setAlign(v), on: () => document.documentElement.dataset.align === v })),
   'sep',
   { label: '❝', title: `Quote  (${mod}Shift+B, or type > )`, run: e => e.toggleBlockquote(), on: e => e.isActive('blockquote') },
   { label: '{ }', title: `Code block  (${mod}Alt+C, or type three backticks)`, run: e => e.toggleCodeBlock(), on: e => e.isActive('codeBlock') },
@@ -367,10 +399,10 @@ for (const t of TOOLS) {
   const b = document.createElement('button');
   b.innerHTML = t.label; b.title = t.title;
   b.onmousedown = e => e.preventDefault();      // keep the selection in the editor
-  b.onclick = () => { if (editor) t.run(editor.chain().focus()).run(); };
+  b.onclick = () => { if (t.act) t.act(); else if (editor) t.run(editor.chain().focus()).run(); };
   $('#tools').append(b); toolButtons.push([b, t]);
 }
-function drawTools() { if (editor) for (const [b, t] of toolButtons) b.classList.toggle('on', t.on(editor)); }
+function drawTools() { for (const [b, t] of toolButtons) b.classList.toggle('on', !!t.on(editor)); }
 
 // Markdown files open as rich text unless "Text" is chosen; every other file (scripts, hooks, config) is plain text, byte for byte.
 // A markdown file the rich editor would not hand back exactly as written is shown rich but read-only, with a way to edit it as text.
@@ -399,7 +431,7 @@ function load(p, text) {
   $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
   $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
   $('#tools').hidden = plain || readonly; $('#banner').hidden = !readonly;
-  drawTools();
+  drawTools(); placeHandles();
 }
 async function setView(v) {
   if (view.get() === v || !current) return;
@@ -431,7 +463,7 @@ async function openFile(p) {
   if (plain) $('#plain').focus(); else if (!readonly) editor.commands.focus('end');
   current = p; history.replaceState(null, '', '#' + p);
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false;
-  loadTree(true);
+  loadTree(true); placeHandles();
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
   current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
