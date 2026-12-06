@@ -1,0 +1,16 @@
+{
+  "name": "commonplace",
+  "productName": "Commonplace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app for projects whose repo is the shared memory between a person and an AI agent.",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
