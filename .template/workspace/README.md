@@ -1,6 +1,6 @@
 # workspace
 
-The "mother" interface: one local web page through which a person works in a project, so they don't have to move between an agent session, deliverables and a file browser. Generic function, shipped in `.template/workspace/`; each project supplies only content. Status: working slice (tree, editor, notes, links, rename, create at a path, hot reload); start page and manifest are not built.
+The "mother" interface: one local web page through which a person works in a project, so they don't have to move between an agent session, deliverables and a file browser. Generic function, shipped in `.template/workspace/`; each project supplies only content. Status: working slice (tree, editor, notes, links, rename, create at a path, hot reload, start page); the deliverables manifest is not built.
 
 ## What it does
 
@@ -24,7 +24,7 @@ The "mother" interface: one local web page through which a person works in a pro
 - **It starts with one command and closes itself.** `uv run .template/workspace.py` starts the workspace and opens a browser window on it (no port to remember); if it is already running it just opens another window. While any window is open the page keeps telling the server so, and a few seconds after the last window closes the server ends; `--keep-alive` on `server.py` turns that off.
 - **Other web pages cannot use it.** The server only answers from a localhost address and requires a secret token, new for every run and held only by the page it serves. Without that, any page open in your browser could write or delete files here.
 - **State and freshness.** The open file is kept in the URL hash, so a refresh returns to it; folder expansion is remembered in the browser. The page polls the server every two seconds and picks up changes made on disk (by the agent, git or another tool), unless there are unsaved edits.
-- **Start page.** Links every deliverable of the project (boards, generated documents, apps). Dashboards appear on the start page itself, or as a summary that links to a detail page.
+- **Start page.** Whenever no file is open, the main area shows the project's overview: its name, the first prose paragraph of `PROJECT.md`, its activity from git (commits, the last 30 days, the share made with an agent, uncommitted files, commits per week over 12 weeks, the latest changes) and its remote. Below it, in the same scroll, the `README.md` (or `PROJECT.md` when there is none) is shown read-only; its links open their targets and **Open** opens the file. The project's name at the top of the file tree returns to the overview. Still to come: links to every deliverable of the project (boards, generated documents, apps), from the manifest below.
 
 ## Design decisions
 

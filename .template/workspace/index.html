@@ -106,6 +106,30 @@
   .hljs-meta, .hljs-subst, .hljs-deletion { color:var(--t-meta); }
   .hljs-section, .hljs-strong { font-weight:700; } .hljs-emphasis { font-style:italic; }
   #empty { margin:auto; color:var(--muted); }
+  #overview { flex:1; min-height:0; overflow:auto; background:var(--desk); }
+  #overview .dash { max-width:var(--page-max); margin:28px auto 0; padding:0 4px; }
+  #overview h1 { font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  #overview .sum { color:var(--muted); font-size:15px; line-height:1.55; max-width:68ch; margin:0 0 18px; }
+  #overview .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:14px; }
+  #overview .tile, #overview .card { background:var(--bg); border:1px solid var(--line); border-radius:12px; }
+  #overview .tile { padding:12px 14px; } #overview .tile b { display:block; font-size:22px; font-weight:620; font-variant-numeric:tabular-nums; } #overview .tile span { font-size:12px; color:var(--muted); }
+  #overview .card { padding:14px 16px; margin-bottom:14px; }
+  #overview .card h2 { font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  #overview .cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr); gap:14px; } #overview .cols .card { margin-bottom:0; }
+  @media (max-width: 900px) { #overview .cols { grid-template-columns:1fr; } }
+  #overview .bars { display:flex; align-items:flex-end; gap:5px; height:84px; }
+  #overview .bars i { flex:1; background:var(--accent); border-radius:3px 3px 0 0; min-height:2px; } #overview .bars i.z { background:var(--line); }
+  #overview .axis { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px; }
+  #overview .log { list-style:none; margin:0; padding:0; } #overview .log li { display:flex; gap:10px; padding:4px 0; font-size:13px; }
+  #overview .log .when { color:var(--muted); flex:none; width:74px; font-variant-numeric:tabular-nums; } #overview .log .what { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #overview .log .ag { flex:none; font-size:11px; color:var(--accent); }
+  #overview .meta { font-size:12.5px; color:var(--muted); margin-top:10px; line-height:1.6; overflow-wrap:anywhere; }
+  #overview .rlabel { max-width:var(--page-max); margin:22px auto -14px; padding:0 4px; display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
+  #overview .rlabel button { padding:2px 9px; font-size:12px; }
+  #ov-readme .ProseMirror { min-height:0; }
+  #home { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; margin:6px 6px 0; border-radius:7px; cursor:pointer; font-weight:600; }
+  #home:hover { background:var(--hover); } #home.sel { background:var(--accent); color:var(--on-accent); }
+  #home svg { width:15px; height:15px; flex:none; opacity:.8; }
 
   .ProseMirror { max-width:var(--page-max); margin:28px auto; padding:56px 60px 120px; background:var(--bg); border:1px solid var(--line); border-radius:14px; box-shadow:var(--page-shadow); outline:none; font-size:calc(17px * var(--scale)); line-height:1.72; min-height:calc(100% - 56px); caret-color:var(--accent); }
   .ProseMirror p, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4, .ProseMirror h5, .ProseMirror h6 { text-align:var(--align); hyphens:auto; }
@@ -185,6 +209,7 @@
     <button id="newfile" title="New file at a path">File</button>
     <button id="newdir" title="New folder">Folder</button>
   </div>
+  <div id="home" class="row" title="The project's overview"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 7 8 2.5 13.5 7v6.5h-3.5v-4h-4v4H2.5z"/></svg><span class="nm" id="homename"></span></div>
   <div id="tree"></div>
 </div>
 <div id="main">
@@ -211,7 +236,8 @@
   </div>
   <div id="tools" hidden></div>
   <div id="conflict" hidden><span id="ctext">This file changed on disk while you were editing it.</span><button id="use-disk">Use the disk version</button><button id="keep-mine">Overwrite with mine</button></div>
-  <div id="empty">Select a file, or start a note.</div>
+  <div id="empty" hidden>Select a file, or start a note.</div>
+  <div id="overview" hidden><div class="dash" id="dash"></div><div class="rlabel" id="rlabel" hidden></div><div id="ov-readme"></div></div>
   <details id="front" hidden><summary>Front matter</summary><pre></pre></details>
   <div id="editor" hidden></div>
   <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
@@ -833,7 +859,7 @@ function load(p, text) {
     readonly = getText() !== text.replace(/\n*$/, '\n');
     if (readonly && editing) { forceText = true; return load(p, text); }
   } else setText(text);
-  $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true;
+  $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true; $('#overview').hidden = true; $('#home').classList.remove('sel');
   if (plain) setCodeLang(p, text);
   $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
   $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
@@ -860,7 +886,7 @@ let mtime = null;
 async function openFile(p) {
   await save(true); await flushCommits();
   const res = await fetch('/api/file?path=' + q(p));
-  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#overview').hidden = true; $('#home').classList.remove('sel'); $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
@@ -974,9 +1000,7 @@ function afterDelete(path) {
   if (current === path) {      // close the document without letting a pending autosave bring the file back
     clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null;
     $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = $('#conflict').hidden = $('#front').hidden = true;
-    $('#empty').hidden = false; $('#empty').textContent = 'Deleted ' + path + '.';
-    $('#path').textContent = ''; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
-    history.replaceState(null, '', location.pathname); applyEditable(); placeHandles();
+    showOverview(); $('#status').textContent = 'Deleted ' + path + '.';
   }
   loadTree(true);
 }
@@ -1048,8 +1072,47 @@ $('#editor').addEventListener('click', e => {
   const path = decodeURIComponent(new URL(href, 'http://x/' + current.split('/').map(encodeURIComponent).join('/')).pathname.slice(1));
   openFile(path.split('#')[0]).catch(() => { $('#status').textContent = 'link target not found'; });
 });
+// The start page, shown whenever no file is open: what the project is, its activity from git, and its README below.
+const ago = t => { const s = Date.now() / 1000 - t; for (const [n, u] of [[31536000, 'y'], [2592000, 'mo'], [604800, 'w'], [86400, 'd'], [3600, 'h'], [60, 'min']]) if (s >= n) return Math.floor(s / n) + ' ' + u + ' ago'; return 'just now'; };
+const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let readmeEditor = null;
+async function showOverview() {
+  await save(true); await flushCommits();
+  clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null;
+  for (const id of ['editor', 'codewrap', 'tools', 'views', 'conflict', 'front', 'empty']) $('#' + id).hidden = true;
+  $('#overview').hidden = false; $('#home').classList.add('sel');
+  $('#path').textContent = 'Overview'; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
+  history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);
+  const o = await (await api('/api/overview')).json();
+  const tiles = o.git ? [[o.commits, 'commits'], [o.month, 'in the last 30 days'], [o.commits ? Math.round(o.agent / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed, 'uncommitted files']] : [];
+  const max = Math.max(1, ...(o.weeks || []));
+  $('#dash').innerHTML = `<h1>${escH(o.name)}</h1>${o.summary ? `<p class="sum">${escH(o.summary)}</p>` : ''}
+    ${tiles.length ? `<div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${escH(n)}</b><span>${l}</span></div>`).join('')}</div>` : '<p class="sum">This folder is not a git repository yet.</p>'}
+    ${o.git ? `<div class="cols"><div class="card"><h2>Commits per week</h2><div class="bars">${o.weeks.map((n, i) => `<i class="${n ? '' : 'z'}" style="height:${n ? Math.max(4, n / max * 100) : 2}%" title="${n} commits, ${11 - i} weeks ago"></i>`).join('')}</div><div class="axis"><span>12 weeks ago</span><span>this week</span></div>
+      <div class="meta">${o.first ? 'Started ' + new Date(o.first * 1000).toLocaleDateString() + '<br>' : ''}${o.origin ? 'Remote: ' + escH(o.origin) : 'No remote yet'}</div></div>
+      <div class="card"><h2>Recent changes</h2><ul class="log">${o.recent.map(c => `<li><span class="when">${ago(c.t)}</span><span class="what" title="${escH(c.subject)}">${escH(c.subject)}</span>${c.agent ? '<span class="ag" title="Made with an agent">agent</span>' : ''}</li>`).join('') || '<li class="sum">No commits yet.</li>'}</ul></div></div>` : ''}`;
+  // The README (or PROJECT.md when there is none) below the dashboard, read-only; Open takes you to the file itself.
+  const files = JSON.parse(treeJson).children.map(n => n.name);
+  const doc = ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
+  $('#rlabel').hidden = !doc; $('#ov-readme').hidden = !doc;
+  if (!doc) return;
+  $('#rlabel').innerHTML = `<span>${escH(doc)}</span><button id="ov-open">Open</button>`;
+  $('#ov-open').onclick = () => openFile(doc);
+  const text = await (await api('/api/file?path=' + q(doc))).text();
+  if (!readmeEditor) readmeEditor = new Editor({ element: $('#ov-readme'), extensions: extensions(), editable: false });
+  readmeEditor.commands.setContent(splitFront(text)[1], false);
+}
+$('#home').onclick = () => showOverview();
+$('#ov-readme').addEventListener('click', e => {      // links in the README open their targets, as in a document
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  const href = a.getAttribute('href');
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return window.open(href, '_blank');
+  openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
+});
+api('/api/tree').then(r => r.json()).then(t => { $('#homename').textContent = t.name; });
 drawView();
-loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(e => console.error('could not open', h, e)); });
+loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(e => { console.error('could not open', h, e); showOverview(); }); else showOverview(); });
 </script>
 </body>
 </html>
