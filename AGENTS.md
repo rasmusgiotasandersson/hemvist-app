@@ -84,12 +84,12 @@ Everything under `.template/` must stay generic: anything naming a project's dom
 
 ## What it is for
 
-It began as a second brain and generalised to projects: any long-running piece of work that people and AI agents carry together. A project is a living record of what the work is for, what has been decided, what is open and the data it depends on. Agents keep it current: they bring in up-to-date domain data, summarise it at the level of detail each reader needs, and keep the people on the thing that matters most next.
+It began as a second brain and generalised to projects: any long-running piece of work that people and AI agents carry together. A project is a living record of what the work is for, what has been decided, what is open and the data it depends on. Agents keep it current: they bring in up-to-date domain data and summarise it at the level of detail each reader needs, so everyone working on it knows where it stands.
 
 - **Organisations are hierarchies of projects.** Each project has its own people and agents with their own read and write permissions, and projects relate to one another. Where this is heading, an organisation is a tree of such projects.
 - **Integrations bring the outside world in.** Keeping a project current implies connecting the sources its work lives in: AI meeting note-takers, mail accounts, Google Drive, CRMs and the like. No project has needed one yet, so none is built; each comes when a project does. What they bring in lands in the repo the way other source material does, as plain-text distillations, so the project stays readable without the integration.
 - **No lock-in, and formats that outlive the tools.** Markdown for content, git for history, scripts anyone can read, and whichever agent the person already uses.
-- **The first intended use** is a project of its own, to be built on this: a helper for founders, inexperienced ones especially, that keeps them focused on the most important thing to prove next and aware of everything relevant at the right level of detail.
+- **The use that motivated it** is a project of its own, to be built on this: a helper for founders, inexperienced ones especially, that keeps them focused on the most important thing to prove next and aware of everything relevant at the right level of detail.
 
 ## Direction: a desktop app
 
