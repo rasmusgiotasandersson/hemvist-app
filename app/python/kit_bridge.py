@@ -2,15 +2,15 @@
 """The app's line to the kit's Python, so table formulas and link handling have one implementation, shared with
 the agents that run the same scripts. Reads one JSON request per line on stdin and answers one JSON line on stdout:
     {"id": 1, "op": "eval", "args": {"text": "..."}}  ->  {"id": 1, "ok": true, "result": ...}
-Standard library only. KIT names the kit folder (default: the .template/ next to the app)."""
+Standard library only. KIT names the kit folder (default: the .soredia/ next to the app)."""
 import json
 import os
 import sys
 import traceback
 from pathlib import Path
 
-KIT = Path(os.environ.get("KIT") or Path(__file__).resolve().parent.parent.parent / ".template")
-sys.path[:0] = [str(KIT / "workspace"), str(KIT / "scripts")]
+KIT = Path(os.environ.get("KIT") or Path(__file__).resolve().parent.parent.parent / ".soredia")
+sys.path[:0] = [str(KIT / "scripts")]
 
 import eval_tables  # noqa: E402
 import links  # noqa: E402

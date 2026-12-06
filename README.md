@@ -1,24 +1,24 @@
-# project-template
+# Soredia (working name)
 
-**A starting point for any long-running piece of work you do together with an AI agent, where the repo itself is the shared memory.**
+**A desktop app and a kit for any long-running piece of work you do together with an AI agent, where the repo itself is the shared memory.**
 
-Working with an agent usually means re-explaining yourself every session, documents drifting out of step with each other, and numbers an AI worked out in its head. This template sets up a repo that avoids all three, whether the work is a company you're starting, research, a plan, or something with no end date.
+Working with an agent usually means re-explaining yourself every session, documents drifting out of step with each other, and numbers an AI worked out in its head. Soredia sets up a repo that avoids all three, whether the work is a company you're starting, research, a plan, or something with no end date.
 
 ## What you get
 
 - **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is an interview: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
 - **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. The rules are plain `AGENTS.md`, the convention most coding agents read (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot, Antigravity and others), so you aren't tied to one tool.
-- **A local workspace in your browser.** A file tree, a markdown editor where typing `##` and a space makes a heading, one-click notes that name themselves from what you write, and links between documents that survive renames. The tree shows the project exactly as it is on disk, dotfiles included.
+- **A desktop app for your projects.** It lists them (finding the ones already on your computer), shows each one's activity from git, and opens it in a workspace: a file tree, a markdown editor where typing `##` and a space makes a heading, one-click notes that name themselves from what you write, and links between documents that survive renames. The tree shows the project exactly as it is on disk, dotfiles included. What the project produces, such as an app or a report, opens from its overview, in a window of its own. The app is in [app/](app/README.md); everything else works without it.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
 
 ## Before you start
 
-You need three things on your computer. The template installs none of them for you; each has its own guide for every operating system, and these are the usual commands from them:
+You need three things on your computer. Nothing here installs them for you; each has its own guide for every operating system, and these are the usual commands from them:
 
 - **git**, to keep the history.
-- [**uv**](https://docs.astral.sh/uv/), which runs the template's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
+- [**uv**](https://docs.astral.sh/uv/), which runs the kit's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
 - **An AI coding agent** that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code).
 
 | | Windows | macOS | Linux |
@@ -38,50 +38,43 @@ cd my-project
 uv run new_project.py
 ```
 
-The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. It opens the project's workspace in your browser. Then start your agent in the folder and answer its questions.
+The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. Then open the project in the app, or start your agent in the folder and answer its questions.
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-What the script does to the clone: the reusable parts stay in `.template/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The template's history is fetched into the same repo as a separate remote, so you can read it with `git log template/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the template's own repository.
+What the script does to the clone: the reusable parts (the kit) stay in `.soredia/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the template's own repository.
 
-To open the workspace again later, run this in the project folder (there is no port to remember):
+If you clone an existing project on another machine, run `uv run .soredia/bootstrap.py` once in it to enable its pre-commit hook.
 
-```bash
-uv run .template/workspace.py
-```
-
-It opens a browser window on the project's files, and the workspace closes itself a few seconds after you close the window.
-
-If you clone an existing project on another machine, run `uv run .template/bootstrap.py` once in it to enable its pre-commit hook.
-
-The template was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
+The kit was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
 
 ## Keep it current, and improve it
 
-Each project stays on the template version it was created from until you choose to move it. Run these from the project folder:
+Each project stays on the kit version it was created from until you choose to move it. Run these from the project folder:
 
 ```bash
-uv run .template/update.py            # take the template's latest version
-uv run .template/update.py <version>  # or a specific tag, branch or commit of the template
-uv run .template/contribute.py        # send an improvement you made to .template/ back
+uv run .soredia/update.py            # take the upstream's latest version of the kit
+uv run .soredia/update.py <version>  # or a specific tag, branch or commit of the upstream
+uv run .soredia/contribute.py        # send an improvement you made to .soredia/ back
 ```
 
-`update.py` applies the changes between your version and the new one to `.template/` and commits them as one commit in your log. Edits you made in `.template/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The address and version are recorded in `.template-source`.
+`update.py` applies the changes between your version and the new one to `.soredia/` and commits them as one commit in your log. Edits you made in `.soredia/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The upstream's address and version are recorded in `.soredia/upstream`.
 
-Improve the template from inside a real project, when you notice something that should work better: change it in `.template/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.template/` with project files), then run `contribute.py`. It applies your `.template/` commits, with their messages, to a branch cut from the template's latest version and pushes it for someone to review and merge, so you need permission to push to the template's repo. For a template on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the template; anything about your project stays in the project.
+Improve the kit from inside a real project, when you notice something that should work better: change it in `.soredia/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.soredia/` with project files), then run `contribute.py`. It applies your `.soredia/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it for someone to review and merge, so you need permission to push to the upstream's repo. For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
 
 ## What's in this repo
 
-This repo is laid out as a project itself. Everything reusable lives in `.template/`; the root holds this repo's own files.
+This repo is laid out as a project itself, and is the upstream of every project made from it. Everything reusable lives in `.soredia/`; the root holds this repo's own files, the app among them.
 
 | Path | Role |
 |---|---|
-| `.template/AGENTS.md` | The process rules the agent follows, tool-agnostic. |
-| `.template/workspace/` | The local web workspace: file tree, markdown editor, notes, links, rename-safe link rewriting. |
-| `.template/scripts/` | `eval_tables.py` (deterministic table formulas) and its tests. |
-| `.template/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.template/` with project files. |
-| `.template/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
-| `.template/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
-| `.template/update.py`, `contribute.py` | Take template changes into a project; send improvements back. |
-| `.template/bootstrap.py`, `lib.py` | Wire a repo to the template (run by `new_project.py`), and the helpers the scripts share. |
+| `.soredia/AGENTS.md` | The process rules the agent follows, tool-agnostic. |
+| `.soredia/scripts/` | `eval_tables.py` (deterministic table formulas), `links.py` (rename-safe link rewriting) and their tests. |
+| `.soredia/deliverables.md` | The format of `deliverables.toml`, where a project declares what it produces. |
+| `.soredia/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.soredia/` with project files. |
+| `.soredia/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
+| `.soredia/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
+| `.soredia/update.py`, `contribute.py` | Take kit changes into a project; send improvements back. |
+| `.soredia/bootstrap.py`, `lib.py` | Wire a repo to the kit (run by `new_project.py`), and the helpers the scripts share. |
+| `app/` | The desktop app. |
 | `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |

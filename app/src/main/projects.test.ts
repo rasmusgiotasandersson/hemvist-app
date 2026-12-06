@@ -9,15 +9,16 @@ import { discover, Registry, summary, summaryLine } from './projects';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
 
-test('discover finds pinned and older projects, not their subfolders or skipped folders', () => {
+test('discover finds projects with the kit and with its older layout, not their subfolders or skipped folders', () => {
   const root = tmp();
   const mk = (rel: string, file: string) => { fs.mkdirSync(path.join(root, rel), { recursive: true }); fs.writeFileSync(path.join(root, rel, file), ''); };
-  mk('a', '.template-source');
+  mk('a/.soredia', 'AGENTS.md');
   mk('b/.template', 'AGENTS.md');
-  mk('a/nested', '.template-source');
+  mk('c', '.template-source');
+  mk('a/nested/.soredia', 'AGENTS.md');
   mk('node_modules/c', '.template-source');
   mk('deep/1/2/3/4/d', '.template-source');
-  assert.deepStrictEqual(discover(root), [path.join(root, 'a'), path.join(root, 'b')]);
+  assert.deepStrictEqual(discover(root), [path.join(root, 'a'), path.join(root, 'b'), path.join(root, 'c')]);
 });
 
 test('registry keeps removed projects out of later scans until added again', () => {
@@ -39,14 +40,16 @@ test('summary counts commits, agent commits and uncommitted files', async () => 
   fs.writeFileSync(path.join(dir, 'x.md'), 'x');
   g('add', '.'); g('commit', '-qm', 'Second\n\nCo-Authored-By: Agent <noreply@example.com>');
   fs.writeFileSync(path.join(dir, 'y.md'), 'y');
-  fs.writeFileSync(path.join(dir, '.template-source'), '[template]\n\turl = /up\n\tcommit = abc123\n');
+  fs.mkdirSync(path.join(dir, '.soredia'));
+  fs.writeFileSync(path.join(dir, '.soredia', 'upstream'), '[upstream]\n\turl = /up\n\tcommit = abc123\n');
   const s = await summary(dir);
   assert.strictEqual(s.title, 'Seating plan');
   assert.strictEqual(s.commits, 2);
   assert.strictEqual(s.agentCommits, 1);
   assert.strictEqual(s.recent, 2);
   assert.strictEqual(s.weeks![11], 2);
-  assert.strictEqual(s.changed, 2);
+  assert.strictEqual(s.changed, 2);   // y.md and the kit folder
+  assert.strictEqual(s.oldKit, false);
   assert.deepStrictEqual(s.pin, { url: '/up', commit: 'abc123' });
   assert.strictEqual(s.last!.subject, 'Second');
 });

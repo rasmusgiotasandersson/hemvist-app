@@ -68,7 +68,7 @@ ipcMain.handle('projects:add', async () => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory'], message: 'Choose a project folder' });
   if (r.canceled || !r.filePaths[0]) return null;
   const dir = r.filePaths[0];
-  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .template-source or .template/AGENTS.md.` };
+  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .soredia/ kit.` };
   registry.add(dir);
   return { dir };
 });

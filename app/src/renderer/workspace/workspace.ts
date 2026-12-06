@@ -387,7 +387,7 @@ function ensureEditor() {
 // so editing stays native (undo, selection, IME) while the colours follow the text.
 const LANG_BY_EXT = { py:'python', sh:'bash', bash:'bash', zsh:'bash', js:'javascript', mjs:'javascript', cjs:'javascript', ts:'typescript', json:'json', yml:'yaml', yaml:'yaml',
   toml:'ini', lock:'ini', ini:'ini', cfg:'ini', html:'xml', htm:'xml', xml:'xml', svg:'xml', css:'css', md:'markdown', mdc:'markdown', markdown:'markdown', sql:'sql', diff:'diff', patch:'diff' };
-const LANG_BY_NAME = { '.gitignore':'bash', '.python-version':'plaintext', '.template-source':'ini', 'pre-commit':'bash', 'makefile':'makefile', 'dockerfile':'dockerfile' };
+const LANG_BY_NAME = { '.gitignore':'bash', '.python-version':'plaintext', 'upstream':'ini', 'pre-commit':'bash', 'makefile':'makefile', 'dockerfile':'dockerfile' };
 const langFor = (path, text) => {
   const name = path.split('/').pop().toLowerCase(), ext = name.includes('.') ? name.split('.').pop() : '';
   if (LANG_BY_NAME[name]) return LANG_BY_NAME[name];
