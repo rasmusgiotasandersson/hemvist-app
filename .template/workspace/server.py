@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, urlparse
 
 from gitnotes import commit_notes
 from links import mentions, referrers, rename, roles
-from overview import overview
+from overview import deliverables, overview
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import eval_tables
 
@@ -164,6 +164,8 @@ def make_handler(root: Path, ctx):
                     return self.reply(200, {"name": root.name, "children": tree(root, root)})
                 if method == "GET" and u.path == "/api/overview":   # the start page: what the project is, and its activity
                     return self.reply(200, overview(root))
+                if method == "GET" and u.path == "/api/deliverables":   # what the project produces, from deliverables.toml
+                    return self.reply(200, deliverables(root))
                 if method == "GET" and u.path == "/api/file":
                     return self.reply(200, safe(q["path"]).read_text(), "text/plain; charset=utf-8")
                 if method == "GET" and u.path == "/api/stat":

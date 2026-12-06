@@ -127,6 +127,12 @@
   #overview .rlabel { max-width:var(--page-max); margin:22px auto -14px; padding:0 4px; display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
   #overview .rlabel button { padding:2px 9px; font-size:12px; }
   #ov-readme .ProseMirror { min-height:0; }
+  #overview .dlv { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
+  #overview .dlv button { text-align:left; padding:10px 12px; border-radius:10px; display:flex; flex-direction:column; gap:3px; background:var(--side); }
+  #overview .dlv button:hover { border-color:var(--accent); } #overview .dlv b { font-weight:620; } #overview .dlv small { color:var(--muted); font-size:12px; line-height:1.4; }
+  #overview .dlv .kind { font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); }
+  #overview .dlv .bad { color:var(--muted); cursor:default; } #overview .hint { font-size:12.5px; color:var(--muted); }
+  #overview code { font:12px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--code); padding:1px 5px; border-radius:4px; }
   #home { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; margin:6px 6px 0; border-radius:7px; cursor:pointer; font-weight:600; }
   #home:hover { background:var(--hover); } #home.sel { background:var(--accent); color:var(--on-accent); }
   #home svg { width:15px; height:15px; flex:none; opacity:.8; }
@@ -1083,14 +1089,16 @@ async function showOverview() {
   $('#overview').hidden = false; $('#home').classList.add('sel');
   $('#path').textContent = 'Overview'; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
   history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);
-  const o = await (await api('/api/overview')).json();
+  const [o, dl] = await Promise.all([api('/api/overview').then(r => r.json()), api('/api/deliverables').then(r => r.json())]);
   const tiles = o.git ? [[o.commits, 'commits'], [o.month, 'in the last 30 days'], [o.commits ? Math.round(o.agent / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed, 'uncommitted files']] : [];
   const max = Math.max(1, ...(o.weeks || []));
   $('#dash').innerHTML = `<h1>${escH(o.name)}</h1>${o.summary ? `<p class="sum">${escH(o.summary)}</p>` : ''}
+    ${deliverablesCard(dl)}
     ${tiles.length ? `<div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${escH(n)}</b><span>${l}</span></div>`).join('')}</div>` : '<p class="sum">This folder is not a git repository yet.</p>'}
     ${o.git ? `<div class="cols"><div class="card"><h2>Commits per week</h2><div class="bars">${o.weeks.map((n, i) => `<i class="${n ? '' : 'z'}" style="height:${n ? Math.max(4, n / max * 100) : 2}%" title="${n} commits, ${11 - i} weeks ago"></i>`).join('')}</div><div class="axis"><span>12 weeks ago</span><span>this week</span></div>
       <div class="meta">${o.first ? 'Started ' + new Date(o.first * 1000).toLocaleDateString() + '<br>' : ''}${o.origin ? 'Remote: ' + escH(o.origin) : 'No remote yet'}</div></div>
       <div class="card"><h2>Recent changes</h2><ul class="log">${o.recent.map(c => `<li><span class="when">${ago(c.t)}</span><span class="what" title="${escH(c.subject)}">${escH(c.subject)}</span>${c.agent ? '<span class="ag" title="Made with an agent">agent</span>' : ''}</li>`).join('') || '<li class="sum">No commits yet.</li>'}</ul></div></div>` : ''}`;
+  for (const b of document.querySelectorAll('#dash [data-dlv]')) b.onclick = () => openDeliverable(dl.items[+b.dataset.dlv]);
   // The README (or PROJECT.md when there is none) below the dashboard, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
@@ -1101,6 +1109,22 @@ async function showOverview() {
   const text = await (await api('/api/file?path=' + q(doc))).text();
   if (!readmeEditor) readmeEditor = new Editor({ element: $('#ov-readme'), extensions: extensions(), editable: false });
   readmeEditor.commands.setContent(splitFront(text)[1], false);
+}
+// Deliverables (deliverables.toml): documents open here; pages and served apps open in their own window when the workspace
+// runs inside the desktop app, which starts and stops what serves them. In a plain browser, the card says how to run each.
+const inApp = window.parent !== window;
+function deliverablesCard(dl) {
+  if (dl.error) return `<div class="card"><h2>Deliverables</h2><div class="hint">${escH(dl.error)}</div></div>`;
+  if (!dl.items.length) return `<div class="card"><h2>Deliverables</h2><div class="hint">None declared yet. Apps, pages and documents the project produces are listed in <code>deliverables.toml</code>, and then open from here.</div></div>`;
+  const kind = { run: 'app', page: 'page', doc: 'document' };
+  return `<div class="card"><h2>Deliverables</h2><div class="dlv">${dl.items.map(d => d.error
+    ? `<button class="bad" disabled><b>${escH(d.name)}</b><small>${escH(d.error)}</small></button>`
+    : `<button data-dlv="${d.index}" title="${escH(d.kind === 'run' && !inApp ? 'Run in ' + d.cwd + ': ' + d.run : d.open || d.run)}"><span class="kind">${kind[d.kind]}</span><b>${escH(d.name)}</b>${d.description ? `<small>${escH(d.description)}</small>` : ''}</button>`).join('')}</div></div>`;
+}
+function openDeliverable(d) {
+  if (d.kind === 'doc') return openFile(d.open);
+  if (inApp) return window.parent.postMessage({ soredia: 'open-deliverable', index: d.index }, '*');
+  $('#status').textContent = d.kind === 'run' ? `Run it from ${d.cwd}: ${d.run.replace('{port}', '5173')}` : `Open ${d.open} in your browser.`;
 }
 $('#home').onclick = () => showOverview();
 $('#ov-readme').addEventListener('click', e => {      // links in the README open their targets, as in a document

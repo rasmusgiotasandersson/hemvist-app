@@ -55,3 +55,43 @@ def overview(root: Path, now: float | None = None) -> dict:
         origin=origin,
     )
     return out
+
+
+MANIFEST = "deliverables.toml"
+
+
+def deliverables(root: Path) -> dict:
+    """The project's deliverables, as declared in deliverables.toml at its root:
+
+        [[deliverable]]
+        name = "Seating planner"
+        description = "The web app"            # optional
+        run = "npm run dev -- --port {port}"   # a command that serves it; {port} is a free port chosen for it
+        cwd = "web"                            # optional, where the command runs
+        path = "/"                             # optional, the page to open on the served address
+
+        [[deliverable]]
+        name = "Market map"
+        open = "app/index.html"                # or a file to open as it is: a page, or a markdown document
+    """
+    import tomllib
+    f = root / MANIFEST
+    if not f.exists():
+        return {"items": [], "manifest": False}
+    try:
+        data = tomllib.loads(f.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        return {"items": [], "manifest": True, "error": f"{MANIFEST} could not be read: {e}"}
+    items = []
+    for i, d in enumerate(data.get("deliverable", [])):
+        if not isinstance(d, dict) or not d.get("name") or bool(d.get("run")) == bool(d.get("open")):
+            items.append({"index": i, "name": str(d.get("name", f"entry {i + 1}")) if isinstance(d, dict) else f"entry {i + 1}",
+                          "error": "needs a name and exactly one of run or open"})
+            continue
+        item = {"index": i, "name": str(d["name"]), "description": str(d.get("description", ""))}
+        if d.get("run"):
+            item.update(kind="run", run=str(d["run"]), cwd=str(d.get("cwd", ".")), path=str(d.get("path", "/")))
+        else:
+            item.update(kind="doc" if str(d["open"]).lower().endswith((".md", ".markdown")) else "page", open=str(d["open"]))
+        items.append(item)
+    return {"items": items, "manifest": True}
