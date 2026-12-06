@@ -22,11 +22,11 @@ The template is becoming a downloadable, open-source desktop app (working name *
 - **Upstreams generalise the template.** Creating a project replaces `new_project.py` and the README's copy-paste steps. Any project can be the upstream of others, the way the template is now, so starting from the template, forking someone's project and sharing one within a team use one mechanism. GitHub is the first-class host.
 
 Open for the app:
-- The name: "Commonplace" is crowded. An Electron markdown-vault app on GitHub (`foolish-bandit/commonplace`) and several iOS quote-journal apps already use it.
+- The name, which must not collide with anything notable. Checked and taken: Commonplace (an Electron markdown-vault app, `foolish-bandit/commonplace`, and iOS quote journals), Cairn (an Electron markdown-and-agent app, `ddutchie/cairn`, and an iOS markdown task app), Quire (the quire.io task manager), Marginalia (an Obsidian plugin and the marginalia.nu search engine). Loam is used only outside this space (smart-contract tooling, a bike app). Short English words are mostly taken, so coined or compound names are the likelier route.
 - The deliverables manifest's format, and the project home page built from it.
 - Bundling `uv` (and `git` where missing), signing, auto-update and release builds.
 - How the app talks to each agent: one protocol for all (the Agent Client Protocol, which several agents speak natively or through adapters) or each agent's own streaming mode.
-- Whether each vendor's terms allow its subscription to be used through another app once the app is distributed. Anthropic's Agent SDK documentation restricts third-party products from offering claude.ai login.
+- Whether each vendor's terms allow a free, open-source app to drive its agent on the person's own subscription. Anthropic's Agent SDK documentation says third-party developers may not offer claude.ai login or subscription rate limits for their products without approval, and may not collect or store Claude credentials; it does not distinguish free from paid. The design that stays furthest from that: the app never handles a sign-in, and launches the agent the person installed and signed in to through the vendor's own flow, the way an editor or terminal does. Ask Anthropic (and the other vendors) before the first public release.
 - Adopting projects that predate `.template-source` (found: two under the home folder).
 
 ## How a project relates to the template
