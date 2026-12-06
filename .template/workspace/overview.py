@@ -69,6 +69,7 @@ def deliverables(root: Path) -> dict:
         run = "npm run dev -- --port {port}"   # a command that serves it; {port} is a free port chosen for it
         cwd = "web"                            # optional, where the command runs
         path = "/"                             # optional, the page to open on the served address
+        port = 8791                            # instead of {port}, for a server that always uses one port
 
         [[deliverable]]
         name = "Market map"
@@ -91,6 +92,11 @@ def deliverables(root: Path) -> dict:
         item = {"index": i, "name": str(d["name"]), "description": str(d.get("description", ""))}
         if d.get("run"):
             item.update(kind="run", run=str(d["run"]), cwd=str(d.get("cwd", ".")), path=str(d.get("path", "/")))
+            if "port" in d:
+                if not isinstance(d["port"], int) or not 0 < d["port"] < 65536:
+                    items.append({"index": i, "name": str(d["name"]), "error": "port must be a number from 1 to 65535"})
+                    continue
+                item["port"] = d["port"]
         else:
             item.update(kind="doc" if str(d["open"]).lower().endswith((".md", ".markdown")) else "page", open=str(d["open"]))
         items.append(item)

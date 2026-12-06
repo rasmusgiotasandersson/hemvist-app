@@ -41,9 +41,13 @@ class Overview(unittest.TestCase):
             '[[deliverable]]\nname = "App"\nrun = "serve {port}"\ncwd = "web"\n\n'
             '[[deliverable]]\nname = "Doc"\nopen = "notes/a.md"\n\n'
             '[[deliverable]]\nname = "Page"\nopen = "app/index.html"\n\n'
-            '[[deliverable]]\nname = "Both"\nopen = "a.md"\nrun = "x"\n')
+            '[[deliverable]]\nname = "Both"\nopen = "a.md"\nrun = "x"\n\n'
+            '[[deliverable]]\nname = "Fixed"\nrun = "serve"\nport = 8791\n\n'
+            '[[deliverable]]\nname = "Bad port"\nrun = "serve"\nport = "x"\n')
         items = deliverables(self.root)["items"]
-        self.assertEqual([i.get("kind") for i in items], ["run", "doc", "page", None])
+        self.assertEqual([i.get("kind") for i in items], ["run", "doc", "page", None, "run", None])
+        self.assertEqual(items[4]["port"], 8791)
+        self.assertIn("port must be", items[5]["error"])
         self.assertEqual((items[0]["cwd"], items[0]["path"]), ("web", "/"))
         self.assertIn("exactly one of run or open", items[3]["error"])
 
