@@ -12,6 +12,10 @@ const freePort = (want = 0) => new Promise((resolve, reject) => {
   s.listen(want, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
 
+const isFree = port => new Promise(resolve => {
+  const s = net.createServer().once('error', () => resolve(false)).listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
+});
+
 // Resolves once something answers on the port, or rejects if the process ends first or it takes too long.
 function whenServing(port, child, ms = 180000) {
   return new Promise((resolve, reject) => {
@@ -46,11 +50,18 @@ class Deliverables {
       return win.loadFile(file);
     }
     if (d.kind !== 'run') return;
+    // A server with a fixed port that is already running (started by hand, say) is opened, not started twice.
+    if (d.port && !(await isFree(d.port))) {
+      const win = this.window(d, dir);
+      this.open.set(key, { win });
+      win.on('closed', () => this.open.delete(key));
+      return win.loadURL(`http://127.0.0.1:${d.port}${d.path || '/'}`);
+    }
     if (!(await this.approved(dir, d))) return;
     // The same port every time, so the page keeps its address, and with it anything it stored in the browser.
     const ports = this.registry.data.ports ??= {};
-    const port = await freePort(ports[key] || 0);
-    if (ports[key] !== port) { ports[key] = port; this.registry.save(); }
+    const port = d.port || await freePort(ports[key] || 0);
+    if (!d.port && ports[key] !== port) { ports[key] = port; this.registry.save(); }
     const cmd = d.run.replaceAll('{port}', String(port));
     const cwd = path.resolve(dir, d.cwd || '.');
     if (cwd !== dir && !cwd.startsWith(dir + path.sep)) throw new Error(`${d.cwd} is outside the project`);
