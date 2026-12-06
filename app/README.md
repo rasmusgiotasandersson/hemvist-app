@@ -22,6 +22,7 @@ It is TypeScript, built with electron-vite; the pages use React, and everything 
   - `projects.ts`: the registry (`projects.json` in the app's data folder, or in `SOREDIA_DATA` when set), finding projects under the home folder by their `.template-source` or `.template/AGENTS.md`, and reading a project's state from git.
   - `workspace.ts`: the workspace's backend: the tree, reading and saving files (refusing a save when the file changed since it was read), new files and notes, deleting, renaming, and committing notes. The page calls it as `/api/...` through the preload bridge; there is no server.
   - `kit.ts` and `python/kit_bridge.py`: one long-running Python process that runs the kit's own scripts (`eval_tables.py` for formula tables, `links.py` for renames and what links to a file), so the app and agents share one implementation.
+  - `kitupdate.ts`: whether a project's kit is behind its upstream, what the update would change, and applying it with the project's own `.soredia/update.py`.
   - `deliverables.ts`: reads `deliverables.toml` and runs deliverables in windows of their own: a command starts (after the person allows it once) when its window opens, on a port it keeps between runs, and stops with everything it started when the window closes.
 - `src/preload/index.ts`: the only bridge between the pages and the main process.
 - `src/renderer/`: the pages. `home/` is the project list, `project/` the project window, and `workspace/` the editor and overview that fill it.

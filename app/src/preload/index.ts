@@ -13,6 +13,8 @@ const api = {
   summary: call('project:summary'),
   api: call('project:api'),
   deliverable: call('project:deliverable'),
+  kit: call('project:kit'),
+  kitUpdate: call('project:kit-update'),
   platform: process.platform,
 };
 contextBridge.exposeInMainWorld('cp', api);

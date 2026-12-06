@@ -6,6 +6,7 @@ import { discover, isProject, Registry, summary } from './projects';
 import { handle } from './workspace';
 import { deliverables, Runner } from './deliverables';
 import { Kit } from './kit';
+import { kitStatus, kitUpdate } from './kitupdate';
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
@@ -82,6 +83,9 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
   const d = byWindow(e);
   return d ? handle(d, kit, method, url, body) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
+// The project's kit against its upstream, and taking the upstream's version the person reviewed.
+ipcMain.handle('project:kit', e => { const d = byWindow(e); return d ? kitStatus(d) : null; });
+ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
 ipcMain.handle('project:deliverable', async (e, index: number) => {     // an index into the project's own manifest, never a command
   const dir = byWindow(e);
   if (!dir) return;

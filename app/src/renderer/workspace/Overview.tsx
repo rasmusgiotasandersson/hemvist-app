@@ -1,8 +1,10 @@
 // The top of a project's overview: what the project is, its deliverables and its activity from git.
 // The README below it, and switching between overview and files, stay in workspace.ts for now.
+import { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
+import type { KitStatus } from '../../main/kitupdate';
 
 const shortAgo = (t: number) => {   // t in milliseconds
   const s = (Date.now() - t) / 1000;
@@ -43,6 +45,50 @@ function Activity({ o }: { o: Summary }) {
   );
 }
 
+const short = (c: string) => c.slice(0, 7);
+const where = (url: string) => url.replace(/^.*[/:]([^/:]+?)(\.git)?$/, '$1');
+
+// The kit (.soredia/) against its upstream: up to date, or what an update would change, reviewed before it is applied.
+function Kit() {
+  const [s, setS] = useState<KitStatus | null>(null);
+  const [review, setReview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const check = () => { setS(null); window.cp.kit().then(setS); };
+  useEffect(check, []);
+  const apply = async (next: string) => {
+    setBusy(true); setMsg('');
+    const r = await window.cp.kitUpdate(next);
+    setBusy(false);
+    if (r?.ok) { setReview(false); check(); } else setMsg(r?.message || 'The update failed.');
+  };
+  let body;
+  if (!s) body = <span className="hint">Checking the upstream…</span>;
+  else if (s.state === 'source') body = <span className="hint">This project is an upstream: its kit is the source, and projects made from it take their updates from here.</span>;
+  else if (s.state === 'old') body = <span className="hint">The kit is in the older <code>.template/</code> layout. The migration script in the upstream moves it to <code>.soredia/</code>.</span>;
+  else if (s.state === 'unknown') body = <span className="hint">Could not check for updates: {s.reason}. <button onClick={check}>Try again</button></span>;
+  else if (s.state === 'current') body = <span className="hint">Up to date with {where(s.url)} at {short(s.commit)}.</span>;
+  else body = <div className="kitrow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.</span>
+    <button className="primary" onClick={() => { setMsg(''); setReview(true); }}>Review update</button></div>;
+  return (
+    <div className="card kit"><h2>Kit</h2>{body}
+      {review && s?.state === 'behind' && (
+        <div className="kitdlg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) setReview(false); }}>
+          <div className="kitbox" role="dialog" aria-modal="true" aria-label="Kit update">
+            <h3>Update the kit from {short(s.commit)} to {short(s.next)}</h3>
+            <p className="hint">These changes from {s.url} are applied to <code>.soredia/</code> as one commit. Edits you made there are kept; if one conflicts, the update stops and nothing is committed.</p>
+            {!!s.commits.length && <ul className="kitlog">{s.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul>}
+            <pre className="kitdiff">{s.diff.split('\n').map((l, i) => <div key={i} className={/^(\+\+\+|---)/.test(l) ? 'f' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'h' : l.startsWith('diff ') ? 'f' : ''}>{l || ' '}</div>)}
+              {s.truncated && <div className="h">… the rest is too long to show here</div>}</pre>
+            {msg && <pre className="kiterr">{msg}</pre>}
+            <div className="kitbtns"><button disabled={busy} onClick={() => setReview(false)}>Cancel</button>
+              <button className="primary" disabled={busy} onClick={() => apply(s.next)}>{busy ? 'Updating…' : 'Update'}</button></div>
+          </div>
+        </div>)}
+    </div>
+  );
+}
+
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
 
 function Dashboard({ o, dl, open }: { o: Summary; dl: Manifest; open: (d: Deliverable) => void }) {
@@ -56,6 +102,7 @@ function Dashboard({ o, dl, open }: { o: Summary; dl: Manifest; open: (d: Delive
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
       {o.isGit && <Activity o={o} />}
+      <Kit />
     </>
   );
 }
