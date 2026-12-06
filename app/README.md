@@ -1,6 +1,6 @@
 # Soredia (working name)
 
-The desktop app for projects built from this template. It lists your projects, finds the ones already on your computer, and opens each in its own window with an overview from its git history and the workspace editor. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
+The desktop app for projects built from this template. It lists your projects, finds the ones already on your computer, and opens each in a window whose file tree, editor and overview (from its git history, its deliverables and its README) run inside the app. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
 
 ## Run it from source
 
@@ -11,12 +11,19 @@ npm install
 npm start
 ```
 
-`npm test` runs the unit tests.
+`npm start` builds the app and runs the build; `npm run dev` runs it with the pages reloading as you edit them. `npm test` runs the unit tests and `npm run typecheck` checks the types.
 
 ## How it is put together
 
-- `main.js`: the Electron main process. It opens the home window and one window per project, and only acts on folders in the registry.
-- `projects.js`: the registry (`projects.json` in the app's data folder), finding projects under the home folder by their `.template-source` or `.template/AGENTS.md`, and reading a project's state from git. Plain Node, tested in `projects.test.js`.
-- `servers.js`: starts a project's workspace server when its window opens and stops it when the window closes. It serves the workspace in this repository's `.template/workspace/` until the workspace moves into the app.
-- `preload.js`: the only bridge between the pages and the main process.
-- `renderer/`: the home view and the project window.
+It is TypeScript, built with electron-vite; the pages use React, and everything they need is bundled, so the app works offline.
+
+- `src/main/`: the Electron main process, the only part that touches the disk or runs commands, and only for folders in the registry.
+  - `index.ts`: the home window, one window per project, and the calls the pages may make.
+  - `projects.ts`: the registry (`projects.json` in the app's data folder, or in `SOREDIA_DATA` when set), finding projects under the home folder by their `.template-source` or `.template/AGENTS.md`, and reading a project's state from git.
+  - `workspace.ts`: the workspace's backend: the tree, reading and saving files (refusing a save when the file changed since it was read), new files and notes, deleting, renaming, and committing notes. The page calls it as `/api/...` through the preload bridge; there is no server.
+  - `kit.ts` and `python/kit_bridge.py`: one long-running Python process that runs the kit's own scripts (`eval_tables.py` for formula tables, `links.py` for renames and what links to a file), so the app and agents share one implementation.
+  - `deliverables.ts`: reads `deliverables.toml` and runs deliverables in windows of their own: a command starts (after the person allows it once) when its window opens, on a port it keeps between runs, and stops with everything it started when the window closes.
+- `src/preload/index.ts`: the only bridge between the pages and the main process.
+- `src/renderer/`: the pages. `home/` is the project list, `project/` the project window, and `workspace/` the editor and overview that fill it.
+
+The tests (`*.test.ts`, run by Vitest) build throwaway projects and call the backend the way the page does, the kit's Python included.

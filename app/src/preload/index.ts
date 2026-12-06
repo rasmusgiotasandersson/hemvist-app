@@ -1,17 +1,19 @@
 // The only bridge from the app's pages to the main process.
-const { contextBridge, ipcRenderer } = require('electron');
-const call = ch => (...a) => ipcRenderer.invoke(ch, ...a);
+import { contextBridge, ipcRenderer } from 'electron';
 
-contextBridge.exposeInMainWorld('cp', {
+const call = (ch: string) => (...a: unknown[]) => ipcRenderer.invoke(ch, ...a);
+const api = {
   list: call('projects:list'),
   scan: call('projects:scan'),
   add: call('projects:add'),
   remove: call('projects:remove'),
   open: call('projects:open'),
   reveal: call('projects:reveal'),
-  summary: call('project:summary'),
-  workspace: call('project:workspace'),
-  deliverable: call('project:deliverable'),
   home: call('app:home'),
+  summary: call('project:summary'),
+  api: call('project:api'),
+  deliverable: call('project:deliverable'),
   platform: process.platform,
-});
+};
+contextBridge.exposeInMainWorld('cp', api);
+export type Cp = typeof api;

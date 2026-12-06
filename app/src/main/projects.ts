@@ -1,25 +1,25 @@
-// Projects: the app's registry of them, finding existing ones on disk, and reading their state from git.
+// Projects: the app's registry of them, finding existing ones on disk, and reading their state from git and PROJECT.md.
 // Plain Node, no Electron, so it can be tested on its own.
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFile } = require('child_process');
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
 
 // Folders never worth descending into when looking for projects.
 const SKIP = new Set(['Library', 'node_modules', '.git', '.venv', '__pycache__', '.Trash', 'Applications', '.cache', '.npm', '.cargo', '.rustup']);
 
 // A folder is a project if it is pinned to a template version, or has the template's process rules (older projects).
-function isProject(dir) {
+export function isProject(dir: string): boolean {
   return fs.existsSync(path.join(dir, '.template-source')) || fs.existsSync(path.join(dir, '.template', 'AGENTS.md'));
 }
 
 // Every project under `root`, at most `depth` folders down. A project's own subfolders are not searched.
-function discover(root = os.homedir(), depth = 4) {
-  const found = [];
-  const walk = (dir, d) => {
-    if (isProject(dir)) return found.push(dir);
+export function discover(root = os.homedir(), depth = 4): string[] {
+  const found: string[] = [];
+  const walk = (dir: string, d: number) => {
+    if (isProject(dir)) return void found.push(dir);
     if (d === 0) return;
-    let entries;
+    let entries: fs.Dirent[];
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
       if (!e.isDirectory() || e.isSymbolicLink() || SKIP.has(e.name)) continue;
@@ -31,32 +31,40 @@ function discover(root = os.homedir(), depth = 4) {
   return found.sort();
 }
 
+export interface RegistryData {
+  projects: string[];
+  hidden: string[];
+  scanned?: boolean;
+  approved?: Record<string, string[]>;   // project -> commands the person allowed to run
+  ports?: Record<string, number>;        // "project#index" -> the port a deliverable keeps
+}
+
 // The registry: which projects the person has, and which found ones they removed from the home view.
-class Registry {
-  constructor(file) {
-    this.file = file;
-    try { this.data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { this.data = {}; }
-    this.data.projects ??= [];
-    this.data.hidden ??= [];
+export class Registry {
+  data: RegistryData;
+  constructor(readonly file: string) {
+    let data: Partial<RegistryData> = {};
+    try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
+    this.data = { ...data, projects: data.projects ?? [], hidden: data.hidden ?? [] };
   }
   save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     fs.writeFileSync(this.file, JSON.stringify(this.data, null, 2));
   }
   list() { return this.data.projects.filter(p => fs.existsSync(p)); }
-  add(dir) {
+  add(dir: string) {
     dir = path.resolve(dir);
     this.data.hidden = this.data.hidden.filter(p => p !== dir);
     if (!this.data.projects.includes(dir)) this.data.projects.push(dir);
     this.save();
   }
-  remove(dir) {
+  remove(dir: string) {
     this.data.projects = this.data.projects.filter(p => p !== dir);
     if (!this.data.hidden.includes(dir)) this.data.hidden.push(dir);
     this.save();
   }
   // Adds found projects the person has not removed. Returns the ones that are new.
-  adopt(found) {
+  adopt(found: string[]) {
     const fresh = found.filter(p => !this.data.projects.includes(p) && !this.data.hidden.includes(p));
     this.data.projects.push(...fresh);
     if (fresh.length) this.save();
@@ -64,23 +72,43 @@ class Registry {
   }
 }
 
-function git(dir, args) {
+export function git(dir: string, args: string[]): Promise<string | null> {
   return new Promise(resolve => execFile('git', ['-C', dir, ...args], { maxBuffer: 64 << 20 }, (err, out) => resolve(err ? null : out)));
 }
 
 // The template version a project is pinned to, from its git-config-format .template-source.
-function readPin(dir) {
+export function readPin(dir: string): { url: string | null; commit: string | null } | null {
   try {
     const txt = fs.readFileSync(path.join(dir, '.template-source'), 'utf8');
     return { url: txt.match(/^\s*url\s*=\s*(.+)$/m)?.[1].trim() ?? null, commit: txt.match(/^\s*commit\s*=\s*(\w+)/m)?.[1] ?? null };
   } catch { return null; }
 }
 
+// The first paragraph of PROJECT.md that is prose (not a heading, list, table, quote, code or comment), without markup.
+export function summaryLine(dir: string): string | null {
+  let text: string;
+  try { text = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8'); } catch { return null; }
+  for (const para of text.split(/\n\s*\n/)) {
+    const p = para.trim();
+    if (p && !/^(#|[-*+]\s|\||<|>|```|\d+\.\s)/.test(p))
+      return p.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|\*|`/g, '').split(/\s+/).join(' ');
+  }
+  return null;
+}
+
+export interface Commit { t: number; subject: string; agent: boolean }   // t in milliseconds
+export interface Summary {
+  dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; isGit: boolean;
+  commits?: number; agentCommits?: number; recent?: number; weeks?: number[]; first?: number | null;
+  last?: { t: number; subject: string } | null; latest?: Commit[]; changed?: number | null; origin?: string | null;
+}
+
 const SEP = '\x1f';
-// What the home view shows about a project, all of it read from git and the folder.
-async function summary(dir, now = Date.now()) {
+const DAY = 864e5;
+// What the home view and a project's overview show about it, all read from git and the folder.
+export async function summary(dir: string, now = Date.now()): Promise<Summary> {
   const name = path.basename(dir);
-  const s = { dir, name, title: name, pin: readPin(dir), isGit: false };
+  const s: Summary = { dir, name, title: name, summary: summaryLine(dir), pin: readPin(dir), isGit: false };
   try {
     const h = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8').match(/^#\s+(.+)$/m)?.[1].trim();
     if (h && h !== 'PROJECT.md') s.title = h;
@@ -88,11 +116,10 @@ async function summary(dir, now = Date.now()) {
   const log = await git(dir, ['log', `--format=%ct${SEP}%s${SEP}%(trailers:key=Co-Authored-By,valueonly,separator=;)`]);
   if (log === null) return s;
   s.isGit = true;
-  const commits = log.split('\n').filter(Boolean).map(l => {
+  const commits: Commit[] = log.split('\n').filter(Boolean).map(l => {
     const [t, subject, co] = l.split(SEP);
     return { t: +t * 1000, subject, agent: !!co?.trim() };
   });
-  const DAY = 864e5;
   s.commits = commits.length;
   s.agentCommits = commits.filter(c => c.agent).length;
   s.last = commits[0] ? { t: commits[0].t, subject: commits[0].subject } : null;
@@ -100,11 +127,9 @@ async function summary(dir, now = Date.now()) {
   s.recent = commits.filter(c => now - c.t < 30 * DAY).length;
   // Commits per week over the last 12 weeks, oldest first.
   s.weeks = Array.from({ length: 12 }, (_, i) => commits.filter(c => Math.floor((now - c.t) / (7 * DAY)) === 11 - i).length);
+  s.latest = commits.slice(0, 8);
   const status = await git(dir, ['status', '--porcelain']);
   s.changed = status === null ? null : status.split('\n').filter(Boolean).length;
-  const remote = await git(dir, ['remote', 'get-url', 'origin']);
-  s.origin = remote?.trim() || null;
+  s.origin = (await git(dir, ['remote', 'get-url', 'origin']))?.trim() || null;
   return s;
 }
-
-module.exports = { discover, isProject, Registry, summary, readPin };

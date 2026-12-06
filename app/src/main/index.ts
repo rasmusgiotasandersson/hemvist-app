@@ -1,0 +1,105 @@
+// The main process: the home window listing projects, one window per open project, and what runs behind them.
+import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } from 'electron';
+import os from 'node:os';
+import path from 'node:path';
+import { discover, isProject, Registry, summary } from './projects';
+import { handle } from './workspace';
+import { deliverables, Runner } from './deliverables';
+import { Kit } from './kit';
+
+// Apps started from Finder get a minimal PATH; add the usual places uv and git live.
+process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
+// SOREDIA_DATA points the app at another data folder (for tests), so they never touch the person's own list.
+if (process.env.SOREDIA_DATA) app.setPath('userData', process.env.SOREDIA_DATA);
+
+const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
+const kit = new Kit(APP_ROOT);
+let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
+const projectWindows = new Map<string, BrowserWindow>();      // project folder -> its window
+
+const frame = () => ({ titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 }, backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0d14' : '#ebe9e4' });
+const webPreferences = { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true };
+function load(win: BrowserWindow, page: string, query: Record<string, string> = {}) {
+  const dev = process.env.ELECTRON_RENDERER_URL;
+  if (dev) win.loadURL(`${dev}/${page}?${new URLSearchParams(query)}`);
+  else win.loadFile(path.join(__dirname, '../renderer', page), { query });
+}
+
+function openHome() {
+  if (home && !home.isDestroyed()) return home.focus();
+  home = new BrowserWindow({ width: 1100, height: 760, minWidth: 640, minHeight: 420, title: 'Soredia', ...frame(), webPreferences });
+  load(home, 'home.html');
+}
+
+function openProject(dir: string) {
+  const have = projectWindows.get(dir);
+  if (have && !have.isDestroyed()) return have.focus();
+  const win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, title: path.basename(dir), ...frame(), webPreferences });
+  projectWindows.set(dir, win);
+  load(win, 'project.html', { dir });
+  win.on('closed', () => { projectWindows.delete(dir); runner.closeProject(dir); });
+  // Links that leave the project (docs, GitHub) open in the person's browser, not inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+}
+
+// Deliverables get windows of their own, in a separate session, so their pages share nothing with the app's.
+const ui = {
+  window(title: string) {
+    const win = new BrowserWindow({ width: 1280, height: 860, title, backgroundColor: '#0a0d14',
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'persist:deliverables' } });
+    win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+    win.on('page-title-updated', e => e.preventDefault());
+    return { win, loadURL: (u: string) => void win.loadURL(u), loadFile: (f: string) => void win.loadFile(f), onClosed: (f: () => void) => void win.on('closed', f),
+      focus: () => win.focus(), destroyed: () => win.isDestroyed(), close: () => win.close() };
+  },
+  async confirm(message: string, detail: string) {
+    const r = await dialog.showMessageBox({ type: 'question', buttons: ['Run', 'Cancel'], defaultId: 0, cancelId: 1, message, detail });
+    return r.response === 0;
+  },
+};
+
+// Only folders in the registry can be opened, read or served, whatever a page asks for.
+const known = (dir: string) => registry.list().includes(dir);
+const byWindow = (e: Electron.IpcMainInvokeEvent) => [...projectWindows].find(([, w]) => !w.isDestroyed() && w.webContents === e.sender)?.[0];
+
+ipcMain.handle('projects:list', () => Promise.all(registry.list().map(d => summary(d))));
+ipcMain.handle('projects:scan', () => registry.adopt(discover()));
+ipcMain.handle('projects:add', async () => {
+  const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory'], message: 'Choose a project folder' });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const dir = r.filePaths[0];
+  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .template-source or .template/AGENTS.md.` };
+  registry.add(dir);
+  return { dir };
+});
+ipcMain.handle('projects:remove', (_, dir: string) => registry.remove(dir));
+ipcMain.handle('projects:open', (_, dir: string) => { if (known(dir)) openProject(dir); });
+ipcMain.handle('projects:reveal', (_, dir: string) => { if (known(dir)) shell.showItemInFolder(dir); });
+ipcMain.handle('app:home', () => openHome());
+ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summary(d) : null; });
+// The workspace's requests, answered for the project of the window that asks.
+ipcMain.handle('project:api', (e, method: string, url: string, body: string | null) => {
+  const d = byWindow(e);
+  return d ? handle(d, kit, method, url, body) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
+});
+ipcMain.handle('project:deliverable', async (e, index: number) => {     // an index into the project's own manifest, never a command
+  const dir = byWindow(e);
+  if (!dir) return;
+  const d = deliverables(dir).items.find(x => x.index === index);
+  if (!d || 'error' in d) return;
+  try { await runner.openOne(dir, d); } catch (err: any) { dialog.showErrorBox(`Could not open ${d.name}`, err.message); }
+});
+
+app.whenReady().then(() => {
+  registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
+  runner = new Runner(registry, ui);
+  if (!registry.data.scanned) {       // the first run finds the projects already on this computer
+    registry.adopt(discover());
+    registry.data.scanned = true;
+    registry.save();
+  }
+  openHome();
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHome(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => { runner?.stopAll(); kit.stop(); });

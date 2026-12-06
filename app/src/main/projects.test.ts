@@ -1,17 +1,17 @@
-// node --test: the registry, discovery and git summary, on throwaway folders.
-const test = require('node:test');
-const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFileSync } = require('child_process');
-const { discover, Registry, summary } = require('./projects');
+// The registry, discovery and git summary, on throwaway folders.
+import { test } from 'vitest';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { discover, Registry, summary, summaryLine } from './projects';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
 
 test('discover finds pinned and older projects, not their subfolders or skipped folders', () => {
   const root = tmp();
-  const mk = (rel, file) => { fs.mkdirSync(path.join(root, rel), { recursive: true }); fs.writeFileSync(path.join(root, rel, file), ''); };
+  const mk = (rel: string, file: string) => { fs.mkdirSync(path.join(root, rel), { recursive: true }); fs.writeFileSync(path.join(root, rel, file), ''); };
   mk('a', '.template-source');
   mk('b/.template', 'AGENTS.md');
   mk('a/nested', '.template-source');
@@ -32,7 +32,7 @@ test('registry keeps removed projects out of later scans until added again', () 
 
 test('summary counts commits, agent commits and uncommitted files', async () => {
   const dir = tmp();
-  const g = (...a) => execFileSync('git', ['-C', dir, ...a], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  const g = (...a: string[]) => execFileSync('git', ['-C', dir, ...a], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
   g('init', '-q');
   fs.writeFileSync(path.join(dir, 'PROJECT.md'), '# Seating plan\n');
   g('add', '.'); g('commit', '-qm', 'First');
@@ -45,8 +45,14 @@ test('summary counts commits, agent commits and uncommitted files', async () => 
   assert.strictEqual(s.commits, 2);
   assert.strictEqual(s.agentCommits, 1);
   assert.strictEqual(s.recent, 2);
-  assert.strictEqual(s.weeks[11], 2);
+  assert.strictEqual(s.weeks![11], 2);
   assert.strictEqual(s.changed, 2);
   assert.deepStrictEqual(s.pin, { url: '/up', commit: 'abc123' });
-  assert.strictEqual(s.last.subject, 'Second');
+  assert.strictEqual(s.last!.subject, 'Second');
+});
+
+test('summary line is the first prose paragraph of PROJECT.md, without markup', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'PROJECT.md'), '# PROJECT.md\n\n## What\n\n- a list\n\n**Seating** helps with [plans](x.md) and `code`.\nSecond line.\n\nLater.\n');
+  assert.strictEqual(summaryLine(dir), 'Seating helps with plans and code. Second line.');
 });

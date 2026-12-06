@@ -1,0 +1,138 @@
+// The workspace's backend, on throwaway projects: the answers the page relies on, the guards, and the kit's Python.
+import { afterAll, describe, expect, test } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { autoname, handle, slug } from './workspace';
+import { deliverables } from './deliverables';
+import { Kit } from './kit';
+
+const kit = new Kit(path.resolve(__dirname, '..', '..'));
+afterAll(() => kit.stop());
+const project = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws-test-')));
+const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+const git = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, ...a], { env, encoding: 'utf8' });
+const call = async (root: string, method: string, url: string, body: unknown = null) => {
+  const r = await handle(root, kit, method, url, body === null ? null : typeof body === 'string' ? body : JSON.stringify(body));
+  return { ...r, json: () => JSON.parse(r.body) };
+};
+
+describe('files', () => {
+  test('the tree lists folders first and leaves heavy folders for later', async () => {
+    const root = project();
+    for (const p of ['b.md', 'A.md', 'notes/x.md', 'node_modules/m/i.js']) { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), ''); }
+    const t = (await call(root, 'GET', '/api/tree')).json();
+    expect(t.children.map((n: any) => n.name)).toEqual(['node_modules', 'notes', 'A.md', 'b.md']);
+    expect(t.children[0]).toMatchObject({ lazy: true, children: [] });
+    expect((await call(root, 'GET', '/api/tree?path=node_modules')).json().children[0]).toMatchObject({ name: 'm', lazy: true });
+  });
+
+  test('reading text, refusing binary files, missing ones and paths outside the project', async () => {
+    const root = project();
+    fs.writeFileSync(path.join(root, 'a.md'), 'one\r\ntwo\n');
+    fs.writeFileSync(path.join(root, 'b.bin'), Buffer.from([0xff, 0xfe, 0x00]));
+    expect((await call(root, 'GET', '/api/file?path=a.md')).body).toBe('one\ntwo\n');
+    expect((await call(root, 'GET', '/api/file?path=b.bin')).status).toBe(415);
+    expect((await call(root, 'GET', '/api/file?path=nope.md')).status).toBe(404);
+    expect((await call(root, 'GET', '/api/file?path=../x')).status).toBe(403);
+    fs.symlinkSync('/etc', path.join(root, 'out'));
+    expect((await call(root, 'GET', '/api/file?path=out/hosts')).status).toBe(403);
+  });
+
+  test('a save is refused when the file changed or went since the page read it', async () => {
+    const root = project();
+    fs.writeFileSync(path.join(root, 'a.md'), 'x');
+    const { mtime } = (await call(root, 'GET', '/api/stat?path=a.md')).json();
+    const saved = (await call(root, 'PUT', `/api/file?path=a.md&base=${mtime}`, 'y')).json();
+    expect(fs.readFileSync(path.join(root, 'a.md'), 'utf8')).toBe('y');
+    expect((await call(root, 'PUT', `/api/file?path=a.md&base=${mtime}`, 'z')).json()).toMatchObject({ error: 'changed', mtime: saved.mtime });
+    fs.unlinkSync(path.join(root, 'a.md'));
+    expect((await call(root, 'PUT', `/api/file?path=a.md&base=${saved.mtime}`, 'z')).json()).toEqual({ error: 'gone' });
+  });
+
+  test('new notes, folders and files, and deleting with its guards', async () => {
+    const root = project();
+    expect((await call(root, 'POST', '/api/new', {})).json().path).toBe('notes/untitled.md');
+    expect((await call(root, 'POST', '/api/new', {})).json().path).toBe('notes/untitled-2.md');
+    expect((await call(root, 'POST', '/api/new', { path: 'docs/a.md' })).json().path).toBe('docs/a.md');
+    expect((await call(root, 'POST', '/api/new', { path: 'docs/a.md' })).status).toBe(409);
+    expect((await call(root, 'POST', '/api/new', { path: 'empty', dir: true })).status).toBe(200);
+    expect((await call(root, 'POST', '/api/delete', { path: 'docs' })).status).toBe(409);
+    expect((await call(root, 'POST', '/api/delete', { path: 'empty' })).status).toBe(200);
+    expect((await call(root, 'POST', '/api/delete', { path: 'docs/a.md' })).status).toBe(200);
+    fs.mkdirSync(path.join(root, '.git'));
+    expect((await call(root, 'POST', '/api/delete', { path: '.git' })).status).toBe(403);
+  });
+});
+
+describe('notes', () => {
+  test('slugs and the names untitled notes get', () => {
+    expect(slug('## Pricing ideas for Q4!')).toBe('pricing-ideas-for-q4');
+    const root = project();
+    expect(autoname(root, 'notes/untitled.md', 'Pricing ideas\n', false)).toBeNull();          // one line: not yet
+    expect(autoname(root, 'notes/untitled.md', 'Pricing ideas\nmore', false)).toBe('notes/pricing-ideas.md');
+    expect(autoname(root, 'notes/untitled-3.md', 'Pricing ideas', true)).toBe('notes/pricing-ideas.md');
+    expect(autoname(root, 'notes/named.md', 'Pricing ideas\nmore', true)).toBeNull();          // only untitled notes
+    expect(autoname(root, 'docs/untitled.md', 'Pricing ideas\nmore', true)).toBeNull();        // only in notes/
+  });
+
+  test('saving an untitled note names it and rewrites links to it, through the kit', async () => {
+    const root = project();
+    fs.mkdirSync(path.join(root, 'notes'));
+    fs.writeFileSync(path.join(root, 'notes/untitled.md'), '');
+    fs.writeFileSync(path.join(root, 'index.md'), '[n](notes/untitled.md)\n');
+    const r = (await call(root, 'PUT', '/api/file?path=notes/untitled.md&final=1', '# Big plan\n')).json();
+    expect(r.path).toBe('notes/big-plan.md');
+    expect(fs.readFileSync(path.join(root, 'index.md'), 'utf8')).toBe('[n](notes/big-plan.md)\n');
+  });
+
+  test('notes are committed on their own, other changes are left alone', async () => {
+    const root = project();
+    git(root, 'init', '-q');
+    fs.mkdirSync(path.join(root, 'notes'));
+    fs.writeFileSync(path.join(root, 'notes/a.md'), '# Idea\n');
+    fs.writeFileSync(path.join(root, 'other.md'), 'x');
+    git(root, 'add', 'other.md');
+    expect((await call(root, 'POST', '/api/commit', { paths: ['notes/a.md', 'other.md'] })).json()).toEqual({ committed: true, message: 'Add note: Idea' });
+    expect(git(root, 'status', '--porcelain')).toBe('A  other.md\n');
+    expect((await call(root, 'GET', '/api/head?path=notes/a.md')).body).toBe('# Idea\n');
+    expect((await call(root, 'GET', '/api/head?path=other.md')).status).toBe(404);
+  });
+});
+
+describe('the kit', () => {
+  test('formula tables are recalculated by the kit\'s eval_tables', async () => {
+    const r = (await call(project(), 'POST', '/api/eval', '| A | B |\n|---|---|\n| 2 | 0 |\n<!-- FORMULAS:\n`B` = `A` * 3\n-->\n')).json();
+    expect(r.errors).toEqual([]);
+    expect(r.text).toMatch(/\|\s*2\s*\|\s*6\s*\|/);
+  });
+
+  test('what deleting would affect: tracked, links to it, its role', async () => {
+    const root = project();
+    git(root, 'init', '-q');
+    fs.writeFileSync(path.join(root, 'PROJECT.md'), 'x');
+    fs.writeFileSync(path.join(root, 'a.md'), '[p](PROJECT.md)\n');
+    git(root, 'add', '.'); git(root, 'commit', '-qm', 'x');
+    const i = (await call(root, 'GET', '/api/info?path=PROJECT.md')).json();
+    expect(i).toMatchObject({ dir: false, tracked: true, modified: false, linkers: ['a.md'] });
+    expect(i.roles.length).toBeGreaterThan(0);
+  });
+});
+
+describe('deliverables.toml', () => {
+  test('entries and their kinds, and what is wrong with the bad ones', () => {
+    const root = project();
+    expect(deliverables(root)).toEqual({ items: [], manifest: false });
+    fs.writeFileSync(path.join(root, 'deliverables.toml'),
+      '[[deliverable]]\nname = "App"\nrun = "serve {port}"\ncwd = "web"\n\n[[deliverable]]\nname = "Doc"\nopen = "notes/a.md"\n\n' +
+      '[[deliverable]]\nname = "Page"\nopen = "app/index.html"\n\n[[deliverable]]\nname = "Both"\nopen = "a.md"\nrun = "x"\n\n' +
+      '[[deliverable]]\nname = "Fixed"\nrun = "serve"\nport = 8791\n\n[[deliverable]]\nname = "Bad port"\nrun = "serve"\nport = "x"\n');
+    const items: any[] = deliverables(root).items;
+    expect(items.map(i => i.kind ?? 'error')).toEqual(['run', 'doc', 'page', 'error', 'run', 'error']);
+    expect(items[0]).toMatchObject({ cwd: 'web', path: '/' });
+    expect(items[4].port).toBe(8791);
+    fs.writeFileSync(path.join(root, 'deliverables.toml'), '[[deliverable');
+    expect(deliverables(root).error).toMatch(/could not be read/);
+  });
+});

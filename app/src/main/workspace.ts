@@ -1,0 +1,196 @@
+// The workspace's backend: the requests its page makes to /api/..., answered in the main process for one project.
+// It does what the browser workspace's server.py did, with the same answers, so the page behaves as it did. File work
+// and git are done here; table formulas and link handling go to the kit's Python (kit.ts), which agents use too.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import type { Kit } from './kit';
+import { summary } from './projects';
+import { deliverables } from './deliverables';
+
+export interface Reply { status: number; body: string; type: string }
+
+const HEAVY = new Set(['.git', '.venv', 'node_modules', '__pycache__']);   // listed, but their contents load when opened
+const NOTES = 'notes';
+const UNTITLED = 'untitled';
+
+class HttpError extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+const json = (status: number, body: unknown): Reply => ({ status, body: JSON.stringify(body), type: 'application/json' });
+const text = (body: string): Reply => ({ status: 200, body, type: 'text/plain; charset=utf-8' });
+
+function run(cmd: string, args: string[], cwd?: string): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise(resolve => execFile(cmd, args, { cwd, maxBuffer: 64 << 20, encoding: 'utf8' },
+    (err: any, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr })));
+}
+const git = (root: string, ...args: string[]) => run('git', ['-C', root, ...args]);
+
+// A path inside the project, or an error: nothing outside it, symbolic links followed, can be read or written.
+function safe(root: string, rel: string | undefined): string {
+  if (typeof rel !== 'string') throw new HttpError(404, 'not found');
+  const realRoot = fs.realpathSync(root);
+  let p = path.resolve(realRoot, rel);
+  let probe = p, tail = '';
+  while (!fs.existsSync(probe) && probe !== path.dirname(probe)) { tail = path.join(path.basename(probe), tail); probe = path.dirname(probe); }
+  p = path.join(fs.realpathSync(probe), tail);
+  if (p !== realRoot && !p.startsWith(realRoot + path.sep)) throw new HttpError(403, 'outside project');
+  return p.replace(/[\\/]$/, '');
+}
+const relOf = (root: string, p: string) => path.relative(fs.realpathSync(root), p).split(path.sep).join('/');
+
+// Read as text the way the browser workspace did: UTF-8, line endings made \n. Anything else is not a text file.
+function readText(p: string): string {
+  const st = fs.statSync(p, { throwIfNoEntry: false });
+  if (!st || st.isDirectory()) throw new HttpError(404, 'not found');
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(p)).replace(/\r\n?/g, '\n'); }
+  catch { throw new HttpError(415, 'not a text file'); }
+}
+const mtime = (p: string) => Number(fs.statSync(p, { bigint: true }).mtimeNs);
+
+export interface Node { name: string; path: string; dir: boolean; lazy?: boolean; children?: Node[] }
+// The folder as it is on disk, folders first. Heavy folders, and everything below a shallow listing, are listed empty
+// and marked lazy; the page asks for their contents when they are opened.
+export function tree(d: string, root: string, shallow = false): Node[] {
+  const entries = fs.readdirSync(d, { withFileTypes: true });
+  const isDir = (e: fs.Dirent) => e.isDirectory() || (e.isSymbolicLink() && fs.statSync(path.join(d, e.name), { throwIfNoEntry: false })?.isDirectory() === true);
+  entries.sort((a, b) => (Number(!isDir(a)) - Number(!isDir(b))) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
+  return entries.map(e => {
+    const full = path.join(d, e.name), rel = path.relative(root, full).split(path.sep).join('/');
+    if (!isDir(e)) return { name: e.name, path: rel, dir: false };
+    if (shallow || HEAVY.has(e.name)) return { name: e.name, path: rel, dir: true, lazy: true, children: [] };
+    return { name: e.name, path: rel, dir: true, children: tree(full, root) };
+  });
+}
+
+export function slug(line: string): string {
+  const s = line.replace(/[#*_`>\[\]()!-]+/g, ' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.split('-').slice(0, 8).join('-').slice(0, 60).replace(/^-+|-+$/g, '');
+}
+
+// The new path for a still-untitled note, named from its first line, or null. Named once there is a second line of
+// content, or when the person leaves the note (final).
+export function autoname(root: string, rel: string, body: string, final: boolean): string | null {
+  const dir = path.posix.dirname(rel), name = path.posix.basename(rel);
+  if (dir !== NOTES || !new RegExp(`^${UNTITLED}(-\\d+)?\\.md$`).test(name)) return null;
+  const lines = body.split(/\r\n|\r|\n/).filter(l => l.trim());
+  if (!lines.length || !(final || lines.length > 1)) return null;
+  const base = slug(lines[0]);
+  if (!base) return null;
+  let next = `${NOTES}/${base}.md`, n = 2;
+  while (fs.existsSync(path.join(root, next))) next = `${NOTES}/${base}-${n++}.md`;
+  return next;
+}
+
+// Commits notes as they are edited: only paths under notes/, and only those paths, so anything else the person has
+// staged is left alone; the repository's own pre-commit hook still runs. One at a time per app.
+let commitQueue: Promise<unknown> = Promise.resolve();
+export function commitNotes(root: string, paths: string[]) {
+  const job = commitQueue.then(() => commitNow(root, paths));
+  commitQueue = job.catch(() => {});
+  return job;
+}
+async function commitNow(root: string, given: string[]) {
+  const paths = [...new Set(given.filter(p => p.startsWith(NOTES + '/')))].sort();
+  if (!paths.length) return { committed: false, reason: 'not a note' };
+  if ((await git(root, 'rev-parse', '--git-dir')).code) return { committed: false, reason: 'not a git repository' };
+  const tracked: Record<string, boolean> = {};
+  for (const p of paths) tracked[p] = (await git(root, 'ls-files', '--error-unmatch', '--', p)).code === 0;
+  const keep = paths.filter(p => {
+    const f = path.join(root, p);
+    return !(fs.existsSync(f) && !fs.readFileSync(f, 'utf8').trim() && !tracked[p]);   // an empty new note is not worth a commit
+  });
+  if (!keep.length) return { committed: false, reason: 'nothing to commit' };
+  await git(root, 'add', '--', ...keep);                                                 // also stages a deletion
+  if ((await git(root, 'diff', '--cached', '--quiet', '--', ...keep)).code === 0) return { committed: false, reason: 'nothing to commit' };
+  const title = (f: string) => {
+    for (const l of fs.readFileSync(f, 'utf8').split('\n')) { const t = l.trim().replace(/^#+/, '').trim(); if (t) return t.slice(0, 70); }
+    return path.basename(f, path.extname(f));
+  };
+  let message: string;
+  if (keep.length === 1) {
+    const p = keep[0], f = path.join(root, p);
+    const verb = !fs.existsSync(f) ? 'Remove note' : tracked[p] ? 'Update note' : 'Add note';
+    message = `${verb}: ${fs.existsSync(f) ? title(f) : path.basename(p)}`;
+  } else message = 'Update notes: ' + keep.map(p => path.basename(p)).join(', ');
+  const r = await git(root, 'commit', '-q', '-m', message, '--', ...keep);
+  if (r.code) {
+    const lines = (r.stdout + r.stderr).trim().split('\n').filter(l => l.trim());
+    return { committed: false, error: (lines.at(-1) ?? 'git commit failed').slice(0, 200) };
+  }
+  return { committed: true, message };
+}
+
+export async function handle(root: string, kit: Kit, method: string, url: string, body: string | null): Promise<Reply> {
+  const u = new URL(url, 'http://workspace');
+  const q = Object.fromEntries(u.searchParams);
+  const route = `${method} ${u.pathname}`;
+  try {
+    switch (route) {
+      case 'POST /api/ping': case 'POST /api/bye': return json(200, { ok: true });   // the browser's keep-alive; nothing to keep alive here
+      case 'GET /api/alive': return json(200, { root });
+      case 'GET /api/tree':
+        if ('path' in q) return json(200, { children: tree(safe(root, q.path), fs.realpathSync(root), true) });
+        return json(200, { name: path.basename(root), children: tree(fs.realpathSync(root), fs.realpathSync(root)) });
+      case 'GET /api/overview': return json(200, await summary(root));
+      case 'GET /api/deliverables': return json(200, deliverables(root));
+      case 'GET /api/file': return text(readText(safe(root, q.path)));
+      case 'GET /api/stat': return json(200, { mtime: mtime(safe(root, q.path)) });
+      case 'POST /api/eval': return json(200, await kit.call('eval', { text: body ?? '' }));
+      case 'GET /api/info': {                         // what deleting this path would cost
+        const p = safe(root, q.path), rel = relOf(root, p);
+        const [tracked, status, more] = await Promise.all([git(root, 'ls-files', '--error-unmatch', '--', rel), git(root, 'status', '--porcelain', '--', rel), kit.call('info', { root, rel })]);
+        return json(200, { dir: fs.statSync(p).isDirectory(), tracked: tracked.code === 0, modified: !!status.stdout.trim(), ...more });
+      }
+      case 'POST /api/delete': {
+        const p = safe(root, JSON.parse(body!).path), rel = relOf(root, p);
+        if (p === fs.realpathSync(root) || rel === '.git' || rel.startsWith('.git/')) return json(403, { error: 'not allowed' });
+        try { fs.statSync(p).isDirectory() ? fs.rmdirSync(p) : fs.unlinkSync(p); }   // a folder only when it is empty
+        catch (e: any) { if (e.code === 'ENOENT') throw e; return json(409, { error: 'folder is not empty' }); }
+        return json(200, { path: rel });
+      }
+      case 'POST /api/commit': {                       // commit notes (only paths under notes/ are ever committed)
+        const rels = (JSON.parse(body!).paths as string[]).map(p => relOf(root, safe(root, p)));
+        return json(200, await commitNotes(root, rels));
+      }
+      case 'GET /api/head': {                          // the last committed version of a file
+        const rel = relOf(root, safe(root, q.path));
+        const r = await git(root, 'show', `HEAD:${rel}`);
+        return r.code ? json(404, { error: 'not committed' }) : text(r.stdout);
+      }
+      case 'PUT /api/file': {
+        let p = safe(root, q.path);
+        // base: the mtime the page last saw. If the file changed or went since, refuse rather than overwrite it.
+        if ('base' in q && !fs.existsSync(p)) return json(409, { error: 'gone' });
+        if ('base' in q && mtime(p) !== Number(q.base)) return json(409, { error: 'changed', mtime: mtime(p) });
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, body ?? '');
+        let rel = relOf(root, p);
+        const renamed = autoname(root, rel, body ?? '', q.final === '1');
+        if (renamed) { await kit.call('rename', { root, from: rel, to: renamed }); rel = renamed; p = path.join(root, renamed); }
+        return json(200, { path: rel, mtime: mtime(p) });
+      }
+      case 'POST /api/rename': {
+        const req = JSON.parse(body!);
+        safe(root, req.from); safe(root, req.to);
+        const { changed } = await kit.call('rename', { root, from: req.from, to: req.to });
+        return json(200, { path: req.to, changed });
+      }
+      case 'POST /api/new': {
+        const req = JSON.parse(body || '{}');
+        if (req.dir) { fs.mkdirSync(safe(root, req.path), { recursive: true }); return json(200, { path: req.path }); }
+        let rel: string = req.path;
+        if (!rel) { rel = `${NOTES}/${UNTITLED}.md`; let n = 2; while (fs.existsSync(path.join(root, rel))) rel = `${NOTES}/${UNTITLED}-${n++}.md`; }
+        const p = safe(root, rel);
+        if (fs.existsSync(p)) return json(409, { error: 'exists' });
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, '');
+        return json(200, { path: relOf(root, p) });
+      }
+    }
+    return json(404, { error: 'not found' });
+  } catch (e: any) {
+    if (e instanceof HttpError) return json(e.status, { error: e.message });
+    if (['ENOENT', 'EISDIR', 'ENOTDIR'].includes(e?.code)) return json(404, { error: 'not found' });
+    if (e?.code === 'EEXIST') return json(409, { error: 'exists' });
+    return json(500, { error: String(e?.message ?? e) });
+  }
+}

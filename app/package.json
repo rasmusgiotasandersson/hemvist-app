@@ -4,13 +4,42 @@
   "version": "0.1.0",
   "private": true,
   "description": "Desktop app for projects whose repo is the shared memory between a person and an AI agent.",
-  "main": "main.js",
+  "main": "out/main/index.js",
   "license": "UNLICENSED",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test"
+    "start": "electron-vite preview",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-vite": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "@tiptap/core": "^2.27.3",
+    "@tiptap/extension-bold": "^2.27.3",
+    "@tiptap/extension-code": "^2.27.3",
+    "@tiptap/extension-hard-break": "^2.27.3",
+    "@tiptap/extension-italic": "^2.27.3",
+    "@tiptap/extension-link": "^2.27.3",
+    "@tiptap/extension-placeholder": "^2.27.3",
+    "@tiptap/extension-task-item": "^2.27.3",
+    "@tiptap/extension-task-list": "^2.27.3",
+    "@tiptap/pm": "^2.27.3",
+    "@tiptap/starter-kit": "^2.27.3",
+    "highlight.js": "^11.12.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "smol-toml": "^1.9.1",
+    "tiptap-markdown": "^0.8.10"
   }
 }
