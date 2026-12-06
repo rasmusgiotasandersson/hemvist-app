@@ -18,12 +18,12 @@ class Servers {
     const child = spawn(this.uv, ['run', '--no-project', '--python', '3.12', SERVER, '--root', dir, '--keep-alive'], {
       cwd: __dirname, env: { ...process.env, WORKSPACE_TOKEN: token, NO_OPEN: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const entry = { child, users: 1, log: '' };
+    const entry = { child, users: 1, log: '', token };
     entry.ready = new Promise((resolve, reject) => {
       const onData = buf => {
         entry.log += buf;
         const m = entry.log.match(/at (http:\/\/localhost:\d+)/);
-        if (m) resolve(m[1]);
+        if (m) { entry.url = m[1]; resolve(m[1]); }
       };
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
@@ -35,6 +35,16 @@ class Servers {
     });
     this.running.set(dir, entry);
     return entry.ready;
+  }
+
+  // Asks the running workspace of `dir` for something, with its token.
+  async api(dir, path) {
+    const e = this.running.get(dir);
+    if (!e) throw new Error('the workspace is not running');
+    await e.ready;
+    const r = await fetch(e.url + path, { headers: { 'X-Workspace-Token': e.token } });
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+    return r.json();
   }
 
   // One user of `dir`'s server is done; the last one stops it.

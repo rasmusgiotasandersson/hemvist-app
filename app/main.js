@@ -3,11 +3,12 @@ const { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } = require('ele
 const path = require('path');
 const { discover, isProject, Registry, summary } = require('./projects');
 const { Servers } = require('./servers');
+const { Deliverables } = require('./deliverables');
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(require('os').homedir(), '.local/bin')].join(path.delimiter);
 
-let registry, home;
+let registry, home, deliverables;
 const servers = new Servers();
 const projectWindows = new Map();   // project folder -> its window
 
@@ -26,7 +27,7 @@ function openProject(dir) {
   const win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, title: path.basename(dir), ...prefs, webPreferences });
   projectWindows.set(dir, win);
   win.loadFile(path.join(__dirname, 'renderer', 'project.html'), { query: { dir } });
-  win.on('closed', () => { projectWindows.delete(dir); servers.release(dir); });
+  win.on('closed', () => { projectWindows.delete(dir); deliverables.closeProject(dir); servers.release(dir); });
   // Links that leave the project (docs, GitHub) open in the person's browser, not inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
@@ -51,9 +52,21 @@ ipcMain.handle('projects:reveal', (_, dir) => known(dir) && shell.showItemInFold
 ipcMain.handle('project:summary', e => { const d = byWindow(e); return d && summary(d); });
 ipcMain.handle('project:workspace', e => { const d = byWindow(e); return d && servers.start(d); });
 ipcMain.handle('app:home', () => openHome());
+ipcMain.handle('project:deliverable', async (e, index) => {     // the index into the project's own manifest, never a command
+  const dir = byWindow(e);
+  if (!dir) return;
+  const { items } = await servers.api(dir, '/api/deliverables');
+  const d = items.find(x => x.index === index);
+  if (!d || d.error) return;
+  try { await deliverables.open_(dir, d); } catch (err) { dialog.showErrorBox(`Could not open ${d.name}`, err.message); }
+});
+
+// SOREDIA_DATA points the app at another data folder (for tests), so they never touch the person's own list.
+if (process.env.SOREDIA_DATA) app.setPath('userData', process.env.SOREDIA_DATA);
 
 app.whenReady().then(() => {
   registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
+  deliverables = new Deliverables(registry);
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
     registry.adopt(discover());
     registry.data.scanned = true;
@@ -63,4 +76,4 @@ app.whenReady().then(() => {
   app.on('activate', () => BrowserWindow.getAllWindows().length || openHome());
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => servers.stopAll());
+app.on('before-quit', () => { deliverables?.stopAll(); servers.stopAll(); });

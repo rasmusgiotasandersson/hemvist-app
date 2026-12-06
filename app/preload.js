@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('cp', {
   reveal: call('projects:reveal'),
   summary: call('project:summary'),
   workspace: call('project:workspace'),
+  deliverable: call('project:deliverable'),
   home: call('app:home'),
   platform: process.platform,
 });
