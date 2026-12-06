@@ -9,6 +9,14 @@ The upstream template: a repo for working on anything long-running with an AI ag
 
 Everything under `.template/` must stay generic: anything naming a project's domain, documents or people belongs in that project's root. A commit changes `.template/` or the root, never both; the pre-commit hook enforces it.
 
+## What it is for
+
+It began as a second brain and generalised to projects: any long-running piece of work that people and AI agents carry together. A project is a living record of what the work is for, what has been decided, what is open and the data it depends on. Agents keep it current: they bring in up-to-date domain data, summarise it at the level of detail each reader needs, and keep the people on the thing that matters most next.
+
+- **Organisations are hierarchies of projects.** Each project has its own people and agents with their own read and write permissions, and projects relate to one another. Where this is heading, an organisation is a tree of such projects.
+- **No lock-in, and formats that outlive the tools.** Markdown for content, git for history, scripts anyone can read, and whichever agent the person already uses.
+- **The first intended use** is a project of its own, to be built on this: a helper for founders, inexperienced ones especially, that keeps them focused on the most important thing to prove next and aware of everything relevant at the right level of detail.
+
 ## Direction: a desktop app
 
 The template is becoming a downloadable, open-source desktop app (working name **Commonplace**, in `app/`) that creates, tracks and opens projects. A project stays what it is now: a plain markdown and scripts git tree, usable without the app by any agent or editor, with its internals open to anyone who wants to look.
@@ -18,7 +26,7 @@ The template is becoming a downloadable, open-source desktop app (working name *
 - **Home view.** The app keeps its own registry of projects (outside any repo) and finds existing ones under the home folder by their `.template-source` or `.template/AGENTS.md`. Each project gets a generated home page with metrics from its git history and its deliverables, and one click into the workspace.
 - **Servers run under the app.** The app starts each project's workspace server and deliverables when needed and stops them when their window closes; deliverables open inside the app, not in a browser.
 - **GitHub, across several accounts.** Publishing a project to GitHub is one step from inside the app. The app holds every GitHub account the person signs in with, knows which account each project belongs to, and uses that account for its remote.
-- **An agent chat inside the app, driving the vendors' own agents.** A conversation panel beside the workspace, comparable to the Claude app and its main competitors but tuned to this way of working. Under it run the agents the person already uses (Claude Code, Codex, Gemini and others), each signed in with the person's own subscription, so the app gets their full intelligence and default behaviour, and the project's rules sit on top. Switching agent and model takes one click, and no vendor is required. Calling the providers' APIs directly is for apps with fixed workflows used by many people, which this is not; OpenRouter can come later through an open agent that supports it.
+- **An agent chat inside the app, driving the vendors' own agents.** A conversation panel beside the workspace, comparable to the Claude app and its main competitors but tuned to this way of working. Under it run the agents the person already uses (Claude Code, Codex, Gemini and others), each signed in with the person's own subscription, so the app gets their full intelligence and default behaviour, and the project's rules sit on top. Switching agent and model takes one click, and no vendor is required. Calling the providers' APIs directly is for apps with fixed workflows used by many people, which this is not; OpenRouter can come later through an open agent that supports it. The app never shows a vendor's sign-in and never reads or stores its tokens: it finds the agent the person installed and signed in to through the vendor's own flow, and runs it unmodified, the way an editor or terminal does. Anthropic's Agent SDK documentation bars third-party products from offering claude.ai login without approval and makes no exception for free ones; this design stays clear of that, and if a vendor objects anyway, its agent goes back to running beside the app, which loses nothing because the project's state is in the repo.
 - **Upstreams generalise the template.** Creating a project replaces `new_project.py` and the README's copy-paste steps. Any project can be the upstream of others, the way the template is now, so starting from the template, forking someone's project and sharing one within a team use one mechanism. GitHub is the first-class host.
 
 Open for the app:
@@ -26,7 +34,6 @@ Open for the app:
 - The deliverables manifest's format, and the project home page built from it.
 - Bundling `uv` (and `git` where missing), signing, auto-update and release builds.
 - How the app talks to each agent: one protocol for all (the Agent Client Protocol, which several agents speak natively or through adapters) or each agent's own streaming mode.
-- Whether each vendor's terms allow a free, open-source app to drive its agent on the person's own subscription. Anthropic's Agent SDK documentation says third-party developers may not offer claude.ai login or subscription rate limits for their products without approval, and may not collect or store Claude credentials; it does not distinguish free from paid. The design that stays furthest from that: the app never handles a sign-in, and launches the agent the person installed and signed in to through the vendor's own flow, the way an editor or terminal does. Ask Anthropic (and the other vendors) before the first public release.
 - Adopting projects that predate `.template-source` (found: two under the home folder).
 
 ## How a project relates to the template
