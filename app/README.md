@@ -1,4 +1,4 @@
-# Commonplace (working name)
+# Soredia (working name)
 
 The desktop app for projects built from this template. It lists your projects, finds the ones already on your computer, and opens each in its own window with an overview from its git history and the workspace editor. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
 

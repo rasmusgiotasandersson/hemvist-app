@@ -16,7 +16,7 @@ const webPreferences = { preload: path.join(__dirname, 'preload.js'), contextIso
 
 function openHome() {
   if (home && !home.isDestroyed()) return home.focus();
-  home = new BrowserWindow({ width: 1100, height: 760, minWidth: 640, minHeight: 420, title: 'Commonplace', ...prefs, webPreferences });
+  home = new BrowserWindow({ width: 1100, height: 760, minWidth: 640, minHeight: 420, title: 'Soredia', ...prefs, webPreferences });
   home.loadFile(path.join(__dirname, 'renderer', 'home.html'));
 }
 
