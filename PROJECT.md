@@ -9,6 +9,23 @@ The upstream template: a repo for working on anything long-running with an AI ag
 
 Everything under `.template/` must stay generic: anything naming a project's domain, documents or people belongs in that project's root. A commit changes `.template/` or the root, never both; the pre-commit hook enforces it.
 
+## Direction: a desktop app
+
+The template is becoming a downloadable, open-source desktop app (working name **Commonplace**, in `app/`) that creates, tracks and opens projects. A project stays what it is now: a plain markdown and scripts git tree, usable without the app by any agent or editor, with its internals open to anyone who wants to look.
+
+- **Stack: Electron.** Its bundled Chromium renders the rich-text editor, whose save must return markdown byte for byte, and the web deliverables agents build in projects the same way on every OS. Tauri was the alternative; it uses each OS's own web engine, which would make those two behave differently per platform.
+- **The app owns the interface; projects keep what agents and hooks need.** The workspace (editor, tree, project home page) runs from the app's own copy against any project, so every project gets the current interface whatever template version it is pinned to. `.template/` keeps what must work without the app: `AGENTS.md`, the scripts, `links.py`, the hook and the commands. Moving the workspace out of `.template/` is still to do; until then the app serves this repo's copy.
+- **Home view.** The app keeps its own registry of projects (outside any repo) and finds existing ones under the home folder by their `.template-source` or `.template/AGENTS.md`. Each project gets a generated home page with metrics from its git history and its deliverables, and one click into the workspace.
+- **Servers run under the app.** The app starts each project's workspace server and deliverables when needed and stops them when their window closes; deliverables open inside the app, not in a browser.
+- **Upstreams generalise the template.** Creating a project replaces `new_project.py` and the README's copy-paste steps. Any project can be the upstream of others, the way the template is now, so starting from the template, forking someone's project and sharing one within a team use one mechanism. GitHub is the first-class host.
+
+Open for the app:
+- The name: "Commonplace" is crowded. An Electron markdown-vault app on GitHub (`foolish-bandit/commonplace`) and several iOS quote-journal apps already use it.
+- The deliverables manifest's format, and the project home page built from it.
+- Bundling `uv` (and `git` where missing), signing, auto-update and release builds.
+- GitHub sign-in, cloning, forking and creating remotes from the app; an embedded terminal for the agent.
+- Adopting projects that predate `.template-source` (found: two under the home folder).
+
 ## How a project relates to the template
 
 - A project is its own git repo with its own history. `.template/` in it is a copy of the template's `.template/`, pinned to one template commit recorded in `.template-source` (address and commit, git-config format).
