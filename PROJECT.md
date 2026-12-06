@@ -18,14 +18,15 @@ The template is becoming a downloadable, open-source desktop app (working name *
 - **Home view.** The app keeps its own registry of projects (outside any repo) and finds existing ones under the home folder by their `.template-source` or `.template/AGENTS.md`. Each project gets a generated home page with metrics from its git history and its deliverables, and one click into the workspace.
 - **Servers run under the app.** The app starts each project's workspace server and deliverables when needed and stops them when their window closes; deliverables open inside the app, not in a browser.
 - **GitHub, across several accounts.** Publishing a project to GitHub is one step from inside the app. The app holds every GitHub account the person signs in with, knows which account each project belongs to, and uses that account for its remote.
-- **An agent chat inside the app.** A conversation panel beside the workspace, comparable to the Claude app and its main competitors but tuned to this way of working. Switching the model, and the provider among those the person is signed in to, takes one click.
+- **An agent chat inside the app, driving the vendors' own agents.** A conversation panel beside the workspace, comparable to the Claude app and its main competitors but tuned to this way of working. Under it run the agents the person already uses (Claude Code, Codex, Gemini and others), each signed in with the person's own subscription, so the app gets their full intelligence and default behaviour, and the project's rules sit on top. Switching agent and model takes one click, and no vendor is required. Calling the providers' APIs directly is for apps with fixed workflows used by many people, which this is not; OpenRouter can come later through an open agent that supports it.
 - **Upstreams generalise the template.** Creating a project replaces `new_project.py` and the README's copy-paste steps. Any project can be the upstream of others, the way the template is now, so starting from the template, forking someone's project and sharing one within a team use one mechanism. GitHub is the first-class host.
 
 Open for the app:
 - The name: "Commonplace" is crowded. An Electron markdown-vault app on GitHub (`foolish-bandit/commonplace`) and several iOS quote-journal apps already use it.
 - The deliverables manifest's format, and the project home page built from it.
 - Bundling `uv` (and `git` where missing), signing, auto-update and release builds.
-- How the agent chat runs: the agents' own command-line tools and SDKs under the app, or the providers' APIs directly, and how sign-ins to each provider are held.
+- How the app talks to each agent: one protocol for all (the Agent Client Protocol, which several agents speak natively or through adapters) or each agent's own streaming mode.
+- Whether each vendor's terms allow its subscription to be used through another app once the app is distributed. Anthropic's Agent SDK documentation restricts third-party products from offering claude.ai login.
 - Adopting projects that predate `.template-source` (found: two under the home folder).
 
 ## How a project relates to the template
