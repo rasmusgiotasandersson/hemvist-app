@@ -317,7 +317,7 @@ function makeRawView(initial, getPos, editor) {
         });
         table.append(tr);
       });
-      dom.append(table);
+      const scroll = el('div'); scroll.className = 'tbl-scroll'; scroll.append(table); dom.append(scroll);   // a table wider than the page scrolls sideways
       if (error) dom.append(el('div', 'Could not calculate: ' + error, 'raw-error'));
       const rest = P.rest.trim(); if (rest) dom.append(el('div', rest, 'raw-note'));
     } else {
