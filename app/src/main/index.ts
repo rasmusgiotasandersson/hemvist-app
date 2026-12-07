@@ -1,9 +1,10 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
-import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { discover, isProject, Registry, summary } from './projects';
-import { handle } from './workspace';
+import { handle, image } from './workspace';
 import { deliverables, Runner } from './deliverables';
 import { Kit } from './kit';
 import { kitStatus, kitUpdate } from './kitupdate';
@@ -17,6 +18,11 @@ const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the
 const kit = new Kit(APP_ROOT);
 let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
 const projectWindows = new Map<string, BrowserWindow>();      // project folder -> its window
+// Images in documents load from soredia-img://<key>/<path>. Each open project gets a random key, so a page can reach
+// only the images of its own project, and only while its window is open.
+const IMG = 'soredia-img';
+const imageKeys = new Map<string, string>();                  // key -> project folder
+protocol.registerSchemesAsPrivileged([{ scheme: IMG, privileges: { standard: true, secure: true } }]);
 
 const frame = () => ({ titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 }, backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0d14' : '#ebe9e4' });
 const webPreferences = { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true };
@@ -37,8 +43,10 @@ function openProject(dir: string) {
   if (have && !have.isDestroyed()) return have.focus();
   const win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, title: path.basename(dir), ...frame(), webPreferences });
   projectWindows.set(dir, win);
+  const key = crypto.randomBytes(16).toString('hex');
+  imageKeys.set(key, dir);
   load(win, 'project.html', { dir });
-  win.on('closed', () => { projectWindows.delete(dir); runner.closeProject(dir); });
+  win.on('closed', () => { projectWindows.delete(dir); imageKeys.delete(key); runner.closeProject(dir); });
   // Links that leave the project (docs, GitHub) open in the person's browser, not inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
@@ -77,6 +85,7 @@ ipcMain.handle('projects:remove', (_, dir: string) => registry.remove(dir));
 ipcMain.handle('projects:open', (_, dir: string) => { if (known(dir)) openProject(dir); });
 ipcMain.handle('projects:reveal', (_, dir: string) => { if (known(dir)) shell.showItemInFolder(dir); });
 ipcMain.handle('app:home', () => openHome());
+ipcMain.handle('project:images', e => { const d = byWindow(e); const k = [...imageKeys].find(([, v]) => v === d)?.[0]; return k ? `${IMG}://${k}/` : null; });
 ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summary(d) : null; });
 // The workspace's requests, answered for the project of the window that asks.
 ipcMain.handle('project:api', (e, method: string, url: string, body: string | null) => {
@@ -102,6 +111,14 @@ app.whenReady().then(() => {
     registry.data.scanned = true;
     registry.save();
   }
+  protocol.handle(IMG, req => {
+    const u = new URL(req.url), dir = imageKeys.get(u.host);
+    if (!dir) return new Response('not found', { status: 404 });
+    let rel: string;
+    try { rel = decodeURIComponent(u.pathname.slice(1)); } catch { return new Response('bad path', { status: 400 }); }
+    const r = image(dir, rel);
+    return new Response(typeof r.body === 'string' ? r.body : new Uint8Array(r.body), { status: r.status, headers: r.headers });
+  });
   openHome();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHome(); });
 });

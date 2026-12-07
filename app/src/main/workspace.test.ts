@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { autoname, handle, slug } from './workspace';
+import { autoname, handle, image, slug } from './workspace';
 import { deliverables } from './deliverables';
 import { Kit } from './kit';
 
@@ -134,5 +134,33 @@ describe('deliverables.toml', () => {
     expect(items[4].port).toBe(8791);
     fs.writeFileSync(path.join(root, 'deliverables.toml'), '[[deliverable');
     expect(deliverables(root).error).toMatch(/could not be read/);
+  });
+});
+
+describe('images', () => {
+  test('image files are served with their type; SVGs cannot run script', () => {
+    const root = project();
+    fs.mkdirSync(path.join(root, 'docs'));
+    const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
+    for (const ext in types) fs.writeFileSync(path.join(root, 'docs', `pic.${ext}`), ext === 'svg' ? '<svg/>' : `bytes-${ext}`);
+    for (const [ext, type] of Object.entries(types)) {
+      const r = image(root, `docs/pic.${ext}`);
+      expect(r.status).toBe(200);
+      expect(r.headers['Content-Type']).toBe(type);
+      expect(Buffer.from(r.body).equals(fs.readFileSync(path.join(root, 'docs', `pic.${ext}`)))).toBe(true);
+      expect(r.headers['Content-Security-Policy']).toBe(ext === 'svg' ? "default-src 'none'; style-src 'unsafe-inline'" : undefined);
+    }
+  });
+
+  test('only images, only inside the project', () => {
+    const root = project(), outside = project();
+    fs.writeFileSync(path.join(root, 'notes.md'), 'hi');
+    fs.writeFileSync(path.join(outside, 'secret.png'), 'secret');
+    fs.symlinkSync(path.join(outside, 'secret.png'), path.join(root, 'link.png'));
+    expect(image(root, 'notes.md').status).toBe(415);
+    expect(image(root, `../${path.basename(outside)}/secret.png`).status).toBe(403);
+    expect(image(root, 'link.png').status).toBe(403);
+    expect(image(root, 'missing.png').status).toBe(404);
+    expect(image(root, '').status).toBe(415);
   });
 });

@@ -11,6 +11,7 @@ const api = {
   reveal: call('projects:reveal'),
   home: call('app:home'),
   summary: call('project:summary'),
+  images: call('project:images'),
   api: call('project:api'),
   deliverable: call('project:deliverable'),
   kit: call('project:kit'),

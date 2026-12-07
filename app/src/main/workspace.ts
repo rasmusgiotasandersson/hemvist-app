@@ -35,6 +35,25 @@ function safe(root: string, rel: string | undefined): string {
   if (p !== realRoot && !p.startsWith(realRoot + path.sep)) throw new HttpError(403, 'outside project');
   return p.replace(/[\\/]$/, '');
 }
+// Image files a document may show inline (pictures and charts), served for <img> tags through the app's own scheme.
+const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.avif': 'image/avif' };
+export interface ImageReply { status: number; body: Buffer | string; headers: Record<string, string> }
+// The bytes of one image inside the project, or why not. Images only, confined to the project like every other read.
+export function image(root: string, rel: string): ImageReply {
+  const no = (status: number, msg: string): ImageReply => ({ status, body: msg, headers: { 'Content-Type': 'text/plain' } });
+  try {
+    const p = safe(root, rel);
+    const type = IMAGE_TYPES[path.extname(p).toLowerCase()];
+    if (!type) return no(415, 'not an image');
+    if (!fs.statSync(p, { throwIfNoEntry: false })?.isFile()) return no(404, 'not found');
+    const headers: Record<string, string> = { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' };
+    if (type === 'image/svg+xml') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";   // an SVG must not run script
+    return { status: 200, body: fs.readFileSync(p), headers };
+  } catch (e: any) {
+    return e instanceof HttpError ? no(e.status, e.message) : no(500, 'could not read');
+  }
+}
 const relOf = (root: string, p: string) => path.relative(fs.realpathSync(root), p).split(path.sep).join('/');
 
 // Read as text the way the browser workspace did: UTF-8, line endings made \n. Anything else is not a text file.

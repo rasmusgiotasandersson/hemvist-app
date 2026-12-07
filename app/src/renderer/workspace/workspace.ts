@@ -177,9 +177,10 @@ function rawBlocksRule(state) {
   }
   state.tokens = out;
 }
-// Inline markdown for table cells: `code`, **bold**, *italic* / _italic_ and [links](url), built as DOM nodes (never as HTML).
+// Inline markdown for table cells: `code`, ![images](path), **bold**, *italic* / _italic_ and [links](url), built as DOM nodes (never as HTML).
+const IMG_RE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/;
 const INLINE = [
-  [/`([^`]+)`/, 'code'], [/\[([^\]]+)\]\(([^)\s]+)\)/, 'a'], [/\*\*([^*]+)\*\*/, 'strong'], [/__([^_]+)__/, 'strong'],
+  [/`([^`]+)`/, 'code'], [IMG_RE, 'img'], [/\[((?:!\[[^\]]*\]\([^)]*\)|[^\]])+)\]\(([^)\s]+)\)/, 'a'], [/\*\*([^*]+)\*\*/, 'strong'], [/__([^_]+)__/, 'strong'],
   [/(?<![*\w])\*([^*\s][^*]*)\*(?![*\w])/, 'em'], [/(?<![_\w])_([^_\s][^_]*)_(?![_\w])/, 'em'],
 ];
 function inlineMd(text) {
@@ -190,6 +191,7 @@ function inlineMd(text) {
     if (!best) { frag.append(text); break; }
     const { m, tag } = best;
     if (m.index) frag.append(text.slice(0, m.index));
+    if (tag === 'img') { frag.append(makeImage(m[2], m[1], m[3])); text = text.slice(m.index + m[0].length); continue; }
     const el = document.createElement(tag);
     if (tag === 'code') el.textContent = m[1];
     else { el.append(inlineMd(m[1])); if (tag === 'a') el.setAttribute('href', m[2]); }
@@ -197,6 +199,63 @@ function inlineMd(text) {
   }
   return frag;
 }
+// Images: `![alt](path "title")`. A relative path is resolved against the open file's folder (as on GitHub) and loaded
+// through the app's soredia-img scheme, which serves this project's images only. http(s) and data:image URLs are used as they are.
+let IMG_BASE = null;
+const imagesReady = window.cp.images().then(b => { IMG_BASE = b; });
+let imageDoc = null;     // the document images resolve against: the open file, or the README on the overview
+function imageUrl(src) {
+  if (/^(https?:|data:image\/)/i.test(src)) return src;
+  if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(src) || !IMG_BASE || imageDoc == null) return null;
+  let p = src.replace(/[?#].*$/, ''); try { p = decodeURIComponent(p); } catch (e) {}
+  const out = [];
+  for (const part of (p.startsWith('/') ? p : imageDoc.split('/').slice(0, -1).join('/') + '/' + p).split('/')) {
+    if (part === '..') { if (!out.length) return null; out.pop(); } else if (part && part !== '.') out.push(part);
+  }
+  return IMG_BASE + out.map(encodeURIComponent).join('/');
+}
+function makeImage(src, alt, title) {
+  const img = document.createElement('img'), url = imageUrl(src);
+  img.className = 'md-img'; img.alt = alt; img.loading = 'lazy'; if (title) img.title = title;
+  const broken = () => { const b = document.createElement('span'); b.textContent = alt || src; b.className = 'md-img-broken'; b.title = title || src; img.replaceWith(b); };
+  if (url) { img.onerror = broken; img.src = url; } else queueMicrotask(broken);
+  return img;
+}
+// An image is one atom holding its exact source text, which is what gets saved, so a round trip cannot alter it.
+const MdImage = Node.create({
+  name: 'mdImage', group: 'inline', inline: true, atom: true, selectable: true, draggable: false,
+  addAttributes() {
+    const a = n => ({ default: '', parseHTML: e => e.getAttribute(n), renderHTML: () => ({}) });
+    return { raw: a('data-md'), src: a('src'), alt: a('alt'), title: a('title') };
+  },
+  parseHTML() { return [{ tag: 'img[data-md]' }]; },
+  renderHTML({ node }) { return ['img', { 'data-md': node.attrs.raw, src: node.attrs.src, alt: node.attrs.alt }]; },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('span'); dom.className = 'md-img-node'; dom.contentEditable = 'false';
+      dom.append(makeImage(node.attrs.src, node.attrs.alt, node.attrs.title));
+      return { dom };
+    };
+  },
+  addStorage() {
+    return { markdown: {
+      serialize(state, node) { state.text(node.attrs.raw, false); },
+      parse: { setup(md) {
+        if (md.__images) return; md.__images = true;
+        const orig = md.inline.ruler.__rules__.find(r => r.name === 'image').fn;
+        md.inline.ruler.at('image', (state, silent) => {   // remember the source text of each image
+          const start = state.pos, ok = orig(state, silent);
+          if (ok && !silent) state.tokens[state.tokens.length - 1].meta = { raw: state.src.slice(start, state.pos) };
+          return ok;
+        });
+        md.renderer.rules.image = (tokens, i, o, env, self) => {
+          const tk = tokens[i], a = (n, v) => v ? ` ${n}="${escH(v)}"` : '';
+          return `<img data-md="${escH(tk.meta && tk.meta.raw || '')}"${a('src', tk.attrGet('src'))} alt="${escH(self.renderInlineAsText(tk.children, o, env))}"${a('title', tk.attrGet('title'))}>`;
+        };
+      } },
+    } };
+  },
+});
 // ---- Tables: cells are editable. A column computed by a FORMULAS block is protected: editing one asks first.
 // Calculation and alignment always go through the project's eval_tables.py (via /api/eval), never the page.
 const rawViews = new Set();
@@ -363,7 +422,7 @@ const CodeKeepSpaces = Code.extend({
   },
 });
 const extensions = () => [
-  StarterKit.configure({ hardBreak: false, bold: false, italic: false, code: false }), CodeKeepSpaces, keepDelimiter(Bold, 'strong_open', '**'), keepDelimiter(Italic, 'em_open', '*'), PlainBreak, Ergonomics, RawBlock,
+  StarterKit.configure({ hardBreak: false, bold: false, italic: false, code: false }), CodeKeepSpaces, keepDelimiter(Bold, 'strong_open', '**'), keepDelimiter(Italic, 'em_open', '*'), PlainBreak, Ergonomics, RawBlock, MdImage,
   Link.configure({ openOnClick: false, autolink: false }),
   Placeholder.configure({ placeholder: 'Start writing…' }),
   TaskList, TaskItem.configure({ nested: true }),
@@ -632,8 +691,8 @@ async function openFile(p) {
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
   editing = false; forceText = false; conflicted = false; $('#conflict').hidden = true; diskText = text;
-  load(p, text);
-  current = p; history.replaceState(null, '', '#' + p); applyEditable();
+  await imagesReady; current = imageDoc = p; load(p, text);   // the path first: images resolve against it
+  history.replaceState(null, '', '#' + p); applyEditable();
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false; $('#delete').hidden = false;
   loadTree(true); placeHandles();
 }
@@ -833,6 +892,7 @@ async function showOverview() {
   $('#rlabel').innerHTML = `<span>${escH(doc)}</span><button id="ov-open">Open</button>`;
   $('#ov-open').onclick = () => openFile(doc);
   const text = await (await api('/api/file?path=' + q(doc))).text();
+  await imagesReady; imageDoc = doc;
   if (!readmeEditor) readmeEditor = new Editor({ element: $('#ov-readme'), extensions: extensions(), editable: false });
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
