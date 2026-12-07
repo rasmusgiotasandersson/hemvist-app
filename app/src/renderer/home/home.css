@@ -20,3 +20,14 @@ main { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .menu button { font-size: 12px; padding: 2px 8px; }
 .empty { max-width: 520px; margin: 60px auto; text-align: center; color: var(--muted); }
 .note { max-width: 1180px; margin: 0 auto 14px; color: var(--warn); }
+.dlg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: 40; }
+.dlgbox { width: 520px; max-width: 92vw; display: flex; flex-direction: column; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+.dlgbox h3 { margin: 0; font-size: 17px; }
+.dlgbox label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 560; }
+.dlgbox input { font: inherit; font-weight: 400; color: inherit; background: var(--side, var(--bg)); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; min-width: 0; }
+.dlgbox input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dlgbox .row { display: flex; gap: 8px; } .dlgbox .row input { flex: 1; }
+.dlgbox small { font-weight: 400; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.dlgbox .err { margin: 0; color: var(--warn); font-size: 13px; white-space: pre-wrap; }
+.dlgbox .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.dlgbox button { font-weight: 400; } .dlgbox button:disabled { opacity: .55; }

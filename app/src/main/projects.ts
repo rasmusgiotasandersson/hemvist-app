@@ -41,6 +41,7 @@ export interface RegistryData {
   scanned?: boolean;
   approved?: Record<string, string[]>;   // project -> commands the person allowed to run
   ports?: Record<string, number>;        // "project#index" -> the port a deliverable keeps
+  lastUpstream?: string;                 // the upstream the last new project was made from
 }
 
 // The registry: which projects the person has, and which found ones they removed from the home view.

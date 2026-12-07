@@ -8,6 +8,8 @@ import { handle, image } from './workspace';
 import { deliverables, Runner } from './deliverables';
 import { Kit } from './kit';
 import { kitStatus, kitUpdate } from './kitupdate';
+import { createProject } from './create';
+import fs from 'node:fs';
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
@@ -80,6 +82,19 @@ ipcMain.handle('projects:add', async () => {
   if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .soredia/ kit.` };
   registry.add(dir);
   return { dir };
+});
+// New projects: where they go and what they start from, a folder picker, and making one.
+const ownRepo = path.resolve(APP_ROOT, '..');   // the repository the app comes from, the first upstream on offer
+ipcMain.handle('create:defaults', () => ({ parent: os.homedir(),
+  upstream: registry.data.lastUpstream ?? (fs.existsSync(path.join(ownRepo, '.soredia', 'AGENTS.md')) ? ownRepo : '') }));
+ipcMain.handle('create:pick', async (_, current: string) => {
+  const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory', 'createDirectory'], defaultPath: current, message: 'Choose where the project folder goes' });
+  return r.canceled ? null : r.filePaths[0] ?? null;
+});
+ipcMain.handle('create:project', async (_, parent: string, name: string, upstream: string) => {
+  const r = await createProject(parent, name, upstream);
+  if ('dir' in r) { registry.data.lastUpstream = upstream.trim(); registry.add(r.dir); openProject(r.dir); }
+  return r;
 });
 ipcMain.handle('projects:remove', (_, dir: string) => registry.remove(dir));
 ipcMain.handle('projects:open', (_, dir: string) => { if (known(dir)) openProject(dir); });

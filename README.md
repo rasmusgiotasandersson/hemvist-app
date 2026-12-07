@@ -30,7 +30,9 @@ Check with `git --version` and `uv --version` in a new terminal window (PowerShe
 
 ## Start a project
 
-Clone this repo under your project's name, then run the script inside it. The commands are the same on every OS. For a project called `my-project`:
+In the desktop app, **New project** on the home view asks for a name, a folder and the upstream, which is this repo unless you name another, and makes the project in one step.
+
+Without the app, clone this repo under your project's name, then run the script inside it. The commands are the same on every OS. For a project called `my-project`:
 
 ```bash
 git clone <address of this repo> my-project
