@@ -1,8 +1,14 @@
 # Soredia (working name)
 
-**A desktop app and a kit for any long-running piece of work you do together with an AI agent, where the repo itself is the shared memory.**
+**Your AI forgets. Your project shouldn't.** Soredia keeps each long-running project as plain files you own, so you and any AI agent can pick up exactly where you left off. And the way you work together gets better with every project.
 
-Working with an agent usually means re-explaining yourself every session, documents drifting out of step with each other, and numbers an AI worked out in its head. Soredia sets up a repo that avoids all three, whether the work is a company you're starting, research, a plan, or something with no end date.
+Working on anything big with AI today means re-explaining it in every chat. Decisions get lost, numbers get guessed, and each new session starts from scratch.
+
+Soredia turns each project into a living record: what it's for, what's been decided, what's still open, and the data it depends on. It's all plain markdown in git, on your own computer. The agent you already pay for (Claude Code, Codex, Gemini) reads it at the start of every session and keeps it current. Every decision is its own change you can undo, and every number comes from a formula, not the AI's mental arithmetic.
+
+The way of working comes with the project, and it travels. A new project starts from an existing one. When one project learns a better way to work, every project built from it can take that improvement in one click, without losing its own changes.
+
+It's open source and needs no account. Your files stay readable without the app.
 
 ## What you get
 
@@ -12,6 +18,7 @@ Working with an agent usually means re-explaining yourself every session, docume
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
+- **A way of working that spreads.** The rules, scripts and checks live in a kit (`.soredia/`) that each project carries, pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
 
 ## Before you start
 
@@ -81,6 +88,10 @@ This repo is laid out as a project itself, and is the upstream of every project 
 | `app/` | The desktop app. |
 | `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |
 | `migrate_kit.py` | Moves projects from the older `.template/` layout to `.soredia/`, or points them at this repo's new address after it moves. |
+
+## The name
+
+Soredia are the tiny packets a lichen uses to spread. Each one carries both partners together, so a new lichen starts whole. That's how a new project starts here: your side and the agent's side together. The name is a working one.
 
 ## Licence
 
