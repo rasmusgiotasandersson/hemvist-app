@@ -81,3 +81,7 @@ This repo is laid out as a project itself, and is the upstream of every project 
 | `app/` | The desktop app. |
 | `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |
 | `migrate_kit.py` | Moves projects from the older `.template/` layout to `.soredia/`, or points them at this repo's new address after it moves. |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

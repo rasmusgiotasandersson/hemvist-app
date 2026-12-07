@@ -5,7 +5,7 @@
   "private": true,
   "description": "Desktop app for projects whose repo is the shared memory between a person and an AI agent.",
   "main": "out/main/index.js",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
