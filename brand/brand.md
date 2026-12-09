@@ -63,6 +63,8 @@ From the owner.
 
 **Shapes:** no sharp edges; rounded, organic forms.
 
+**The picture, from the owner:** a wooden cabin deep in the forest, facing a lake, with a wooden jetty where a small wooden rowing boat is moored. The house is modern and luxurious yet traditional and organic: modern Nordic. A free-standing sauna overlooks the lake through its windows. They drove there in a modern electric Volvo or Polestar, and the solar panels on the roof are built into the design so they don't spoil the view. What it says for the brand: craft and tradition as the foundation, with technology present but integrated so quietly that it never disturbs the view.
+
 **Light and dark:** both modes are equals, each designed in full; neither is a derived afterthought.
 
 **The owner's own tastes**, offered as background rather than as references: heavy metal, craft beer, judo, weightlifting, dogs, kids, coding, AI. The agent's reading of what carries over into the brand: the care of small-batch craft; strength built through steady practice; loyalty and companionship; looking after what will outlast you. What stays out: the darkness, aggression and loud graphics of metal, which would pull against trust and "nothing to offend". Its one useful echo is the steel the owner already asked for.
