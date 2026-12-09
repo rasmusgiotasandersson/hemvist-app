@@ -23,7 +23,7 @@ Soredia's current app already sits on the AI default: an indigo accent (#4a5fcf,
 **Neighbours it must not be mistaken for.** Obsidian (a vault of notes), Notion (a team wiki), the AI labs' always-on agents (Grok Bot, dots, Claude Cowork, Gemini Spark), OpenClaw, and Operator by Concept.
 
 **Constraints.**
-- The name is a working one; the identity should survive a rename or include it (see naming below).
+- The name is Soredia: the owner likes it and keeps it for this round, so naming is out of scope and the identity is built around it. The trademark search in PROJECT.md is still open before relying on it publicly.
 - Open source, MIT licence: every font and asset must be freely redistributable.
 - Seen mostly in the app on a laptop, in light and dark mode, and on a GitHub README and a landing page.
 - A theme already in the repo: symbiosis between person and agent, pictured as lichen (two organisms living as one), and ownership of one's own ground (the Nordic *hemmansägare*, the freeholder).
@@ -63,5 +63,4 @@ From the owner.
 
 - The owner's yes on the brief above.
 - Three things the owner loves and three they dislike, from anywhere, with what it is about each. Nordic design is one reference; specific ones sharpen the directions.
-- Whether naming is part of this round, or the identity is built around Soredia for now.
 - Light mode first, dark mode first, or both as equals.
