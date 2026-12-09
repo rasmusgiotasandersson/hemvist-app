@@ -2,15 +2,15 @@
 
 The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
-**Status: brief rewritten from the owner's first brain-dump, awaiting their yes.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
+**Status: brief from the owner's two brain-dumps; directions in progress.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
 ## Brief
 
 **What it is.** A desktop app and a way of working that keep each long-running project as plain files the person owns, so they and any AI agent pick up where they left off, and the way of working improves from project to project.
 
-**Who it is for.** Early-stage startup founders, freelancers, and tech-forward people who do not necessarily have a technical background. Mostly on a MacBook, some on Windows or Linux. They use it as a productivity tool for real work, not as a new toy: they come to it mid-thought, switching back into a project after days away or ending a session and wanting it kept.
+**Who it is for.** Early-stage startup founders, freelancers, and tech-forward people who do not necessarily have a technical background, and equally very technical people. The technical ones will appreciate the technical design more than the visual one, so the look must never get in their way or feel like decoration over substance. Mostly on a MacBook, some on Windows or Linux. They use it as a productivity tool for real work, not as a new toy: they come to it mid-thought, switching back into a project after days away or ending a session and wanting it kept.
 
-**The job of the brand.** After ten seconds: *this is trustworthy, it was made with care, and my work is at home here.* The project's page should feel like home, and the agent beside the person like a partner with continuity from one machine and session to the next, not a soulless machine.
+**The job of the brand.** After ten seconds: *this is trustworthy, it was made with care, my work is at home here, and it stays mine.* The project's page should feel like home, and the agent beside the person like a partner with continuity from one machine and session to the next, not a soulless machine. The person must feel safe: they truly own their work and are never stuck. And it is inviting: someone new to it wants to step in.
 
 **The category and its default look.** Soredia sits between three categories, each with a default:
 
@@ -32,7 +32,7 @@ Soredia's current app already sits on the AI default: an indigo accent (#4a5fcf,
 
 From the owner.
 
-**Elicit:** trust; care, as in a lot of thinking went into every detail; home and continuity; machines and humans working together in a pro-human way; calm professionalism.
+**Elicit:** trust; safety, from real ownership and never being stuck; an invitation to step in; care, as in a lot of thinking went into every detail; home and continuity; machines and humans working together in a pro-human way; calm professionalism.
 
 **Never elicit:** corporate, surveillance, lock-in, whimsy, stiff or boring formality, plain defaults, a cool new consumer toy, anything that could offend.
 
@@ -51,16 +51,19 @@ From the owner.
 |---|---|---|
 | Formal to lighthearted | Slightly toward formal | A productivity tool trusted with real work; not stiff |
 | Cool to warm | Slightly warm | Home, pro-human, the organic touch |
-| Quiet to loud | Quiet | Minimal, Nordic, nothing to offend |
+| Quiet to loud | Quiet | Minimal, Nordic, nothing to offend; no sharp colours or edges |
 | Classic to contemporary | Contemporary | Modern, without chasing trends |
-| Precise to organic | Precise, with an organic touch | Machines and people together |
+| Precise to organic | Mostly organic, a little technological | Machines and people together, the people's side first |
 | Exclusive to for everyone | For everyone | Not only for people with a technical background |
 | Expert who guides to friend who joins in | Between: a trusted colleague | Partner, not servant and not mentor |
 
-**Design reference:** minimalist Nordic design: restraint, natural materials and light, function first, warmth in the details.
+**References the owner loves:** Nordic furniture design, IKEA and JYSK: popular and trusted worldwide, offensive to no one. A wooden cabin overlooking a lake. What they share: natural materials and light, restraint, function first, warmth in the details, rounded rather than sharp. They are references for feel, never for copying: IKEA's blue and yellow and its typeface stay theirs.
+
+**Colour, from the owner:** a warm dark leafy green as the natural lead colour; pastel beiges; and a little blue and steel to say "technology". The agent's reading: the steel works best as a muted, brushed quality (cool grey-blues, thin metallic lines) rather than shiny chrome, gloss or gradients, which are exactly the AI-tool look to avoid.
+
+**Shapes:** no sharp edges; rounded, organic forms.
 
 ## Open
 
 - The owner's yes on the brief above.
-- Three things the owner loves and three they dislike, from anywhere, with what it is about each. Nordic design is one reference; specific ones sharpen the directions.
 - Light mode first, dark mode first, or both as equals.
