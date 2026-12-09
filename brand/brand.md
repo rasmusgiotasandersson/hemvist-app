@@ -8,6 +8,8 @@ The brand and visual identity of Soredia, worked through the design module ([.so
 
 **What it is.** A desktop app and a way of working that keep each long-running project as plain files the person owns, so they and any AI agent pick up where they left off, and the way of working improves from project to project.
 
+**Positioning.** Soredia is an AI product, and it appeals to people already deep into working with AI. Within that niche it takes the organic, homely, trustworthy and data-sovereign side: your work stays in your own files, on your own machine, under your control, whichever AI you use. It looks and feels unlike the AI tools around it, not unlike AI.
+
 **Who it is for.** Early-stage startup founders, freelancers, and tech-forward people who do not necessarily have a technical background, and equally very technical people. The technical ones will appreciate the technical design more than the visual one, so the look must never get in their way or feel like decoration over substance. Mostly on a MacBook, some on Windows or Linux. They use it as a productivity tool for real work, not as a new toy: they come to it mid-thought, switching back into a project after days away or ending a session and wanting it kept.
 
 **The job of the brand.** After ten seconds: *this is trustworthy, it was made with care, my work is at home here, and it stays mine.* The project's page should feel like home, and the agent beside the person like a partner with continuity from one machine and session to the next, not a soulless machine. The person must feel safe: they truly own their work and are never stuck. And it is inviting: someone new to it wants to step in.
@@ -73,7 +75,7 @@ From the owner.
 
 The name is open again (see Open). The owner's lead idea is *Cabin*, or something else homely from the cabin picture.
 
-**Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation; nothing that announces "AI product", since the brief is about the work, not about AI.
+**Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation. Signalling AI is welcome (a *.ai* domain included), as long as the name itself stays homely.
 
 **First screening, December 2026**, by npm, DNS (no answer for a domain suggests it is unregistered, but does not prove it) and web searches; GitHub accounts and trademark registers not yet checked:
 
