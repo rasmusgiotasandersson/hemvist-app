@@ -1,6 +1,6 @@
-# Soredia brand
+# Hemvist brand
 
-The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
+The brand and visual identity of Hemvist, worked through the design module ([.hemvist/modules/design/design.md](../.hemvist/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
 **Status: brief agreed through the owner's brain-dumps; direction D, Grove, approved by the owner.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
@@ -8,24 +8,24 @@ The brand and visual identity of Soredia, worked through the design module ([.so
 
 **What it is.** A desktop app and a way of working that keep each long-running project as plain files the person owns, so they and any AI agent pick up where they left off, and the way of working improves from project to project.
 
-**Positioning.** Soredia is an AI product, and it appeals to people already deep into working with AI. Within that niche it takes the organic, homely, trustworthy and data-sovereign side: your work stays in your own files, on your own machine, under your control, whichever AI you use. It looks and feels unlike the AI tools around it, not unlike AI.
+**Positioning.** Hemvist is an AI product, and it appeals to people already deep into working with AI. Within that niche it takes the organic, homely, trustworthy and data-sovereign side: your work stays in your own files, on your own machine, under your control, whichever AI you use. It looks and feels unlike the AI tools around it, not unlike AI.
 
 **Who it is for.** Early-stage startup founders, freelancers, and tech-forward people who do not necessarily have a technical background, and equally very technical people. The technical ones will appreciate the technical design more than the visual one, so the look must never get in their way or feel like decoration over substance. Mostly on a MacBook, some on Windows or Linux. They use it as a productivity tool for real work, not as a new toy: they come to it mid-thought, switching back into a project after days away or ending a session and wanting it kept.
 
 **The job of the brand.** After ten seconds: *this is trustworthy, it was made with care, my work is at home here, and it stays mine.* The project's page should feel like home, and the agent beside the person like a partner with continuity from one machine and session to the next, not a soulless machine. The person must feel safe: they truly own their work and are never stuck. And it is inviting: someone new to it wants to step in.
 
-**The category and its default look.** Soredia sits between three categories, each with a default:
+**The category and its default look.** Hemvist sits between three categories, each with a default:
 
 - AI tools: purple or indigo, gradients, sparkles, dark backgrounds with glow, "supercharge your workflow".
 - Note and knowledge apps (Obsidian, Notion, Logseq): neutral greys, a system font, one purple or blue accent, minimal to the point of anonymous.
 - Developer tools (Nimbalyst and other agent desktop apps): dark, monospace, terminal green or electric blue.
 
-Soredia's current app already sits on the AI default: an indigo accent (#4a5fcf, #8aa4ff in dark mode), navy dark mode, and the system font throughout. Its warm off-white background (#fbfaf7) is the one choice that already points somewhere of its own.
+The app as it stands already sits on the AI default: an indigo accent (#4a5fcf, #8aa4ff in dark mode), navy dark mode, and the system font throughout. Its warm off-white background (#fbfaf7) is the one choice that already points somewhere of its own.
 
 **Neighbours it must not be mistaken for.** Obsidian (a vault of notes), Notion (a team wiki), the AI labs' always-on agents (Grok Bot, dots, Claude Cowork, Gemini Spark), OpenClaw, and Operator by Concept.
 
 **Constraints.**
-- The name is Soredia: the owner likes it and keeps it for this round, so naming is out of scope and the identity is built around it. The trademark search in PROJECT.md is still open before relying on it publicly.
+- The name was Soredia when this brief was agreed, and naming was out of scope; the name later became Hemvist (see Naming).
 - Open source, MIT licence: every font and asset must be freely redistributable.
 - Seen mostly in the app on a laptop, in light and dark mode, and on a GitHub README and a landing page.
 - A theme already in the repo: symbiosis between person and agent, pictured as lichen (two organisms living as one), and ownership of one's own ground (the Nordic *hemmansägare*, the freeholder).
@@ -73,11 +73,13 @@ From the owner.
 
 ## Naming
 
-The name is open again (see Open). The owner's lead idea was *Cabin*; after screening, the owner liked Cabinwork, Cabinry, Hemvist and Glenta, and chose **Hemvist** as the lead name.
+The name is **Hemvist**. It replaced the working name Soredia, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). The owner's lead idea was *Cabin*; after screening, the owner liked Cabinwork, Cabinry, Hemvist and Glenta, and chose **Hemvist** as the lead name.
 
 **Hemvist** is Swedish for one's home base or dwelling, and in law one's domicile, the place one legally lives. That fits the positioning twice: the project's home, and the place its data legally belongs, which is the data-sovereign side of AI. It sounds like a Nordic product name in the IKEA tradition, which the owner likes, and is easy to say in English (*HEM-vist*).
 
 Checked so far: npm free; hemvist.ai and hemvist.dev show no DNS, while hemvist.com, .se and .app answer; the GitHub account is taken. A Swedish property company, Hemvist Förvaltning AB (rental housing around Stockholm and Uppsala), uses the name, in a different line of business. No HEMVIST trademark turned up in web searches, nor in the registers themselves, searched directly on 10 December 2026: TMview (the EU network's search across EUIPO, PRV in Sweden, the USPTO, WIPO's international registrations and the other national offices it covers) finds no mark named or containing HEMVIST; its only hits are CHEMVISTA (Agilent's mass-spectrometry software, classes 9 and 42) and Hemvistanmälan, a Swedish mark for legal documents whose registration has ended. WIPO's Global Brand Database finds no HEMVIST, and its nearest look-alikes (HEMPIST for cosmetics, MEMVIST for pharmaceuticals) are in unrelated classes. This is a screening, not a lawyer's clearance opinion.
+
+**Names screened earlier**, while the app was called Soredia: Checked and taken: Commonplace (an Electron markdown-vault app, `foolish-bandit/commonplace`, and iOS quote journals), Cairn (an Electron markdown-and-agent app, `ddutchie/cairn`, and an iOS markdown task app), Quire (the quire.io task manager), Marginalia (an Obsidian plugin and the marginalia.nu search engine). Odal is unused as a product name, but the Odal rune is a listed hate symbol (the SS used it, neo-Nazi groups still do), so it is ruled out for an international project. Allod has a pending US trademark for software (ALLOD, serial 99629578, filed February 2026 by Reinsit Inc., classes 9 and 42) and sits next to the Allods games. Odlai is taken in this space (an npm scope `@odla-ai` and GitHub projects named `odlai`). Loam is used only outside this space (smart-contract tooling, a bike app). Built on Nordic *mark* (ground, and half of markdown), these were free on the web, npm and as GitHub accounts: Egenmark (own ground) and Odlamark (cultivated ground); Arvmark (inherited ground) is free except as a GitHub account. Trademark registers and domains are not yet checked. The leading theme is symbiosis between person and agent, pictured as lichen (Swedish *lav*): two organisms living as one, without the cold or threatening ring of "cyborg", alongside the freeholder's ownership of *hemmansägare*. Kartlav (map lichen) and Hemlav (home lichen) were free on the web, npm and as GitHub accounts; Lavmark, Hemmark and Lavhem are free except as GitHub accounts. Lichen itself (the Latin word too, which is the same) is taken in this space: Lichen AI (a Cambridge company that maps teams' tacit knowledge) and The Lichen Protocol (a self-described AI operating system for startup founders). Latin lichen terms free on npm and the web, with their GitHub accounts taken: Soredia (the packets that carry both partners to start a new lichen), Usnea, Cladonia, Cetraria, Lobaria, Xanthoria, Photobiont; Thallus, Graphis and Holobiont are taken on npm. Checked further in December 2026, by web searches and DNS rather than the trademark databases themselves: no SOREDIA or CLADONIA trademark turned up. soredia.com was registered in October 2026 (OVH, a French parked page); soredia.app, .dev, .io and .ai have no DNS and look unregistered. cladonia.com is for sale (HugeDomains), cladonia.org and cladonia.se are registered, and a Cladonia learning platform (cladonia.co.uk) and a Swedish sole trader named Cladonia exist. Liken (an English verb, pronounced like lichen) is taken on npm and its .com, .app, .dev, .io and .ai are all held or listed for sale. Respellings of lichen are taken or held too: Lyken (Lyken AI, a company building AI apps for small businesses; .com, .dev, .ai held), Licen (an AI-dataset licensing project; npm and its domains held), and Lykan, Lichn, Lycen and Lichena have their .com held. Building on *ympa* (grafting) is ruled out: it describes GitHub culture in general rather than this. Short English words are mostly taken, so coined or compound names are the likelier route.
 
 **Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation. Signalling AI is welcome (a *.ai* domain included), as long as the name itself stays homely.
 
@@ -112,5 +114,5 @@ The owner's response: A feels least right. The marks of B and C both appeal, tho
 
 ## Open
 
-- The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). The trademark registers are searched (see Naming) and clear; registering hemvist.ai is the owner's. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
+- Registering hemvist.ai, the owner's.
 

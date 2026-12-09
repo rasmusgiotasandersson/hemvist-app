@@ -1,10 +1,10 @@
-# Soredia (working name)
+# Hemvist
 
-**Your AI forgets. Your project shouldn't.** Soredia keeps each long-running project as plain files you own, so you and any AI agent can pick up exactly where you left off. And the way you work together gets better with every project.
+**Your AI forgets. Your project shouldn't.** Hemvist keeps each long-running project as plain files you own, so you and any AI agent can pick up exactly where you left off. And the way you work together gets better with every project.
 
 Working on anything big with AI today means re-explaining it in every chat. Decisions get lost, numbers get guessed, and each new session starts from scratch.
 
-Soredia turns each project into a living record: what it's for, what's been decided, what's still open, and the data it depends on. It's all plain markdown in git, on your own computer. The agent you already pay for (Claude Code, Codex, Gemini) reads it at the start of every session and keeps it current. Every decision is its own change you can undo, and every number comes from a formula, not the AI's mental arithmetic.
+Hemvist turns each project into a living record: what it's for, what's been decided, what's still open, and the data it depends on. It's all plain markdown in git, on your own computer. The agent you already pay for (Claude Code, Codex, Gemini) reads it at the start of every session and keeps it current. Every decision is its own change you can undo, and every number comes from a formula, not the AI's mental arithmetic.
 
 The way of working comes with the project, and it travels. A new project starts from an existing one. When one project learns a better way to work, every project built from it can take that improvement in one click, without losing its own changes.
 
@@ -18,7 +18,7 @@ It's open source and needs no account. Your files stay readable without the app.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
-- **A way of working that spreads.** The rules, scripts and checks live in a kit (`.soredia/`) that each project carries, pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
+- **A way of working that spreads.** The rules, scripts and checks live in a kit (`.hemvist/`) that each project carries, pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
 
 ## Before you start
 
@@ -51,9 +51,9 @@ The script turns that clone into a project. It checks that git, uv and an AI cod
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-What the script does to the clone: the reusable parts (the kit) stay in `.soredia/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the template's own repository.
+What the script does to the clone: the reusable parts (the kit) stay in `.hemvist/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the template's own repository.
 
-If you clone an existing project on another machine, run `uv run .soredia/bootstrap.py` once in it to enable its pre-commit hook.
+If you clone an existing project on another machine, run `uv run .hemvist/bootstrap.py` once in it to enable its pre-commit hook.
 
 The kit was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
 
@@ -62,36 +62,36 @@ The kit was developed and tested on macOS. Everything in it is standard-library 
 Each project stays on the kit version it was created from until you choose to move it. Run these from the project folder:
 
 ```bash
-uv run .soredia/update.py            # take the upstream's latest version of the kit
-uv run .soredia/update.py <version>  # or a specific tag, branch or commit of the upstream
-uv run .soredia/contribute.py        # send an improvement you made to .soredia/ back
+uv run .hemvist/update.py            # take the upstream's latest version of the kit
+uv run .hemvist/update.py <version>  # or a specific tag, branch or commit of the upstream
+uv run .hemvist/contribute.py        # send an improvement you made to .hemvist/ back
 ```
 
-`update.py` applies the changes between your version and the new one to `.soredia/` and commits them as one commit in your log. Edits you made in `.soredia/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The upstream's address and version are recorded in `.soredia/upstream`.
+`update.py` applies the changes between your version and the new one to `.hemvist/` and commits them as one commit in your log. Edits you made in `.hemvist/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The upstream's address and version are recorded in `.hemvist/upstream`.
 
-Improve the kit from inside a real project, when you notice something that should work better: change it in `.soredia/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.soredia/` with project files), then run `contribute.py`. It applies your `.soredia/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it for someone to review and merge, so you need permission to push to the upstream's repo. For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
+Improve the kit from inside a real project, when you notice something that should work better: change it in `.hemvist/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.hemvist/` with project files), then run `contribute.py`. It applies your `.hemvist/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it for someone to review and merge, so you need permission to push to the upstream's repo. For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
 
 ## What's in this repo
 
-This repo is laid out as a project itself, and is the upstream of every project made from it. Everything reusable lives in `.soredia/`; the root holds this repo's own files, the app among them.
+This repo is laid out as a project itself, and is the upstream of every project made from it. Everything reusable lives in `.hemvist/`; the root holds this repo's own files, the app among them.
 
 | Path | Role |
 |---|---|
-| `.soredia/AGENTS.md` | The process rules the agent follows, tool-agnostic. |
-| `.soredia/scripts/` | `eval_tables.py` (deterministic table formulas), `links.py` (rename-safe link rewriting) and their tests. |
-| `.soredia/deliverables.md` | The format of `deliverables.toml`, where a project declares what it produces. |
-| `.soredia/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.soredia/` with project files. |
-| `.soredia/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
-| `.soredia/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
-| `.soredia/update.py`, `contribute.py` | Take kit changes into a project; send improvements back. |
-| `.soredia/bootstrap.py`, `lib.py` | Wire a repo to the kit (run by `new_project.py`), and the helpers the scripts share. |
+| `.hemvist/AGENTS.md` | The process rules the agent follows, tool-agnostic. |
+| `.hemvist/scripts/` | `eval_tables.py` (deterministic table formulas), `links.py` (rename-safe link rewriting) and their tests. |
+| `.hemvist/deliverables.md` | The format of `deliverables.toml`, where a project declares what it produces. |
+| `.hemvist/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.hemvist/` with project files. |
+| `.hemvist/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
+| `.hemvist/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
+| `.hemvist/update.py`, `contribute.py` | Take kit changes into a project; send improvements back. |
+| `.hemvist/bootstrap.py`, `lib.py` | Wire a repo to the kit (run by `new_project.py`), and the helpers the scripts share. |
 | `app/` | The desktop app. |
 | `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |
-| `migrate_kit.py` | Moves projects from the older `.template/` layout to `.soredia/`, or points them at this repo's new address after it moves. |
+| `migrate_kit.py` | Moves projects from the older `.soredia/` and `.template/` layouts to `.hemvist/`, or points them at this repo's new address after it moves. |
 
 ## The name
 
-Soredia are the tiny packets a lichen uses to spread. Each one carries both partners together, so a new lichen starts whole. That's how a new project starts here: your side and the agent's side together. The name is a working one.
+*Hemvist* is Swedish for one's home base, and in law one's domicile: the place you legally live. Here it's your project's home, and the place its data belongs, on your own computer. Say it *HEM-vist*.
 
 ## Licence
 
