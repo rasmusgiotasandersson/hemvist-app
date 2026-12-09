@@ -2,7 +2,7 @@
 
 The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
-**Status: brief from the owner's two brain-dumps; directions in progress.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
+**Status: brief agreed through the owner's brain-dumps; three directions awaiting the owner's choice.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
 ## Brief
 
@@ -63,7 +63,21 @@ From the owner.
 
 **Shapes:** no sharp edges; rounded, organic forms.
 
+**Light and dark:** both modes are equals, each designed in full; neither is a derived afterthought.
+
+**The owner's own tastes**, offered as background rather than as references: heavy metal, craft beer, judo, weightlifting, dogs, kids, coding, AI. The agent's reading of what carries over into the brand: the care of small-batch craft; strength built through steady practice; loyalty and companionship; looking after what will outlast you. What stays out: the darkness, aggression and loud graphics of metal, which would pull against trust and "nothing to offend". Its one useful echo is the steel the owner already asked for.
+
+## Directions
+
+Three directions, each a rendered board in `brand/directions/`, sharing the owner's palette territory (forest green, pastel beige, a little steel blue) and the rounded, quiet shapes, and each betting on a different signature element. Every text colour pair passes WCAG AA contrast (the accessibility guidelines' minimum for body text, 4.5:1), checked with the module's `contrast.py`; the results are on each board.
+
+- **A, Cabin** ([cabin.html](directions/cabin.html)): oat paper, dark forest green, a book serif (Newsreader) for headings and the wordmark, a humanist sans (Source Sans 3) for the interface. Warmest; risks reading as old-fashioned or as a writing app.
+- **B, Lake** ([lake.html](directions/lake.html)): birch white, lake blue and moss, one grotesque (Hanken Grotesk) throughout and monospace (JetBrains Mono) for paths and versions. Most technological; risks sliding back toward the developer-tool default, with less of the green.
+- **C, Lichen** ([lichen.html](directions/lichen.html)): moss green on pale lichen beige, a rounded sans (Figtree), and a mark of a few round granules, the soredia themselves, echoed in the activity list. Most organic; the motif risks turning decorative if overused.
+
+The agent's recommendation: C as the base, for the mark that ties the name to the product and the most organic feel, with A's forest green and oat warmth in its palette and B's monospace for technical detail, so technical users get the precision they look for.
+
 ## Open
 
-- The owner's yes on the brief above.
-- Light mode first, dark mode first, or both as equals.
+- The owner's choice of direction, or mix.
+

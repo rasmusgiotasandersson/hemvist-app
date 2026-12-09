@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Soredia direction: Cabin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#F4EEE3;--surface:#FBF8F2;--side:#EDE5D6;--line:#E0D6C4;--text:#2A2620;--muted:#6B6358;--brand:#2F4A3A;--onbrand:#FBF8F2;--accent:#4E6A7E; --head:'Newsreader', Georgia, serif; --body:'Source Sans 3', system-ui, sans-serif; --mono:ui-monospace, Menlo, monospace; --r:10px; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 var(--body); -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1080px; margin:0 auto; padding:56px 40px 80px; }
+h1,h2,h3 { font-family:var(--head); font-weight:500; letter-spacing:-0.01em; margin:0; }
+.tag { font-size:13px; color:var(--muted); letter-spacing:.06em; text-transform:uppercase; margin:0 0 10px; }
+.top h1 { font-size:44px; line-height:1.1; }
+.top p.idea { max-width:720px; color:var(--muted); font-size:18px; margin:14px 0 0; }
+section { margin-top:64px; }
+section > h2.sec { font-size:13px; font-family:var(--body); font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:18px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.wordmark { display:flex; align-items:center; gap:14px; color:var(--brand); }
+.wordmark svg { width:56px; height:56px; }
+.wordmark b { font-family:var(--head); font-weight:500; font-size:56px; letter-spacing:-0.01em; color:var(--text); }
+.spec h3.big { font-size:40px; line-height:1.15; max-width:760px; margin-top:28px; }
+.spec p { max-width:640px; font-size:17px; }
+.spec .small { font-size:14px; color:var(--muted); }
+.spec code, td code { font-family:var(--mono); font-size:.86em; }
+.sws { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.sw .chip { height:72px; border-radius:var(--r); border:1px solid var(--line); margin-bottom:8px; }
+.sw b { display:block; font-size:14px; font-weight:600; } .sw code { font-family:var(--mono); font-size:12px; color:var(--muted); }
+table { border-collapse:collapse; width:100%; margin-top:22px; font-size:14px; } td { padding:7px 10px 7px 0; border-bottom:1px solid var(--line); }
+.win { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:calc(var(--r) + 4px); overflow:hidden; box-shadow:0 1px 2px rgba(40,35,25,.06), 0 18px 48px rgba(40,35,25,.10); font-family:var(--body); }
+.win + .win { margin-top:28px; }
+.bar { height:40px; display:flex; align-items:center; gap:7px; padding:0 14px; border-bottom:1px solid var(--line); background:var(--side); font-size:13px; }
+.bar i { width:11px; height:11px; border-radius:50%; background:var(--line); }
+.bar .wm { display:flex; align-items:center; gap:6px; margin-left:12px; color:var(--brand); } .bar .wm svg { width:16px; height:16px; }
+.bar .wm b { color:var(--text); font-family:var(--head); font-weight:500; font-size:14px; }
+.bar .crumb { color:var(--muted); } .bar .crumb::before { content:"/"; margin:0 8px; opacity:.5; }
+.body { display:flex; min-height:400px; }
+aside { width:200px; background:var(--side); border-right:1px solid var(--line); padding:14px 10px; font-size:14px; }
+.t { padding:5px 10px; border-radius:calc(var(--r) - 3px); color:var(--text); }
+.t.on { background:var(--surface); box-shadow:inset 0 0 0 1px var(--line); font-weight:600; }
+.t.f { color:var(--muted); } .t.in { padding-left:24px; }
+main { flex:1; background:var(--surface); padding:30px 36px; }
+.eyebrow { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 4px; }
+main h2 { font-size:30px; } main .lede { color:var(--muted); margin:6px 0 20px; max-width:560px; }
+.cards { display:flex; gap:12px; }
+.card { flex:1; border:1px solid var(--line); border-radius:var(--r); padding:12px 14px; background:var(--bg); }
+.card b { display:block; font-weight:600; } .card span { font-size:13px; color:var(--muted); }
+.notice { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:16px 0 22px; padding:10px 10px 10px 14px; border-radius:var(--r); background:color-mix(in oklch, var(--accent) 10%, var(--surface)); font-size:14px; }
+button { font:600 14px var(--body); border-radius:calc(var(--r) - 2px); padding:8px 16px; border:1px solid var(--line); background:var(--surface); color:var(--text); }
+button.primary { background:var(--brand); color:var(--onbrand); border-color:transparent; }
+main h3 { font-size:16px; font-family:var(--body); font-weight:600; margin-bottom:6px; }
+.act { list-style:none; margin:0; padding:0; font-size:14px; }
+.act li { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); }
+.act .dot { width:7px; height:7px; border-radius:50%; background:var(--brand); flex:none; }
+.act .when { margin-left:auto; color:var(--muted); font-size:13px; }
+.comp { display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+.input { border:1px solid var(--line); background:var(--surface); border-radius:calc(var(--r) - 2px); padding:8px 12px; font-size:14px; color:var(--muted); min-width:260px; }
+.input:focus-within, .input.focus { box-shadow:0 0 0 3px color-mix(in oklch, var(--accent) 25%, transparent); border-color:var(--accent); color:var(--text); }
+.copy { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.copy div { border:1px solid var(--line); border-radius:var(--r); padding:16px; background:var(--surface); font-size:15px; }
+.copy div b { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600; margin-bottom:6px; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.two p { margin:0; }
+main h2 { font-size:34px; } .wordmark b { font-style:normal; }
+</style></head><body><div class="wrap">
+<header class="top"><p class="tag">Soredia · Direction A</p><h1>Cabin</h1><p class="idea">The wooden cabin by the lake: oat paper, a dark forest green, and a book serif for headings that says someone took their time. Warm and trustworthy first; technology stays in the background as a cool steel-blue for links and details.</p></header>
+
+<section class="spec"><h2 class="sec">Name and type</h2>
+<div class="wordmark"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12.5 12 4l9 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 11v8.2h11V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/></svg><b>Soredia</b></div>
+<h3 class="big">Your AI forgets. Your project shouldn't.</h3>
+<p>Soredia keeps each long-running project as plain files you own, so you and any AI agent can pick up exactly where you left off. And the way you work together gets better with every project.</p>
+<p class="small">Everything is plain markdown in git, on your own computer: <code>PROJECT.md</code>, <code>AGENTS.md</code>, commit <code>e753d77</code>, kit <code>v0.4</code>.</p>
+</section>
+
+<section><h2 class="sec">Colour</h2><div class="sws"><div class="sw"><div class="chip" style="background:#F4EEE3"></div><b>Background</b><code>#F4EEE3</code></div><div class="sw"><div class="chip" style="background:#FBF8F2"></div><b>Page</b><code>#FBF8F2</code></div><div class="sw"><div class="chip" style="background:#EDE5D6"></div><b>Sidebar</b><code>#EDE5D6</code></div><div class="sw"><div class="chip" style="background:#E0D6C4"></div><b>Lines</b><code>#E0D6C4</code></div><div class="sw"><div class="chip" style="background:#2A2620"></div><b>Text</b><code>#2A2620</code></div><div class="sw"><div class="chip" style="background:#6B6358"></div><b>Secondary text</b><code>#6B6358</code></div><div class="sw"><div class="chip" style="background:#2F4A3A"></div><b>Brand</b><code>#2F4A3A</code></div><div class="sw"><div class="chip" style="background:#4E6A7E"></div><b>Accent</b><code>#4E6A7E</code></div></div>
+<table><tr><td>text on bg</td><td><code>#2A2620</code> on <code>#F4EEE3</code></td><td>13.02:1 AAA</td></tr><tr><td>muted on bg</td><td><code>#6B6358</code> on <code>#F4EEE3</code></td><td>5.12:1 AA</td></tr><tr><td>brand on bg</td><td><code>#2F4A3A</code> on <code>#F4EEE3</code></td><td>8.41:1 AAA</td></tr><tr><td>accent on bg</td><td><code>#4E6A7E</code> on <code>#F4EEE3</code></td><td>4.93:1 AA</td></tr><tr><td>onbrand on brand</td><td><code>#FBF8F2</code> on <code>#2F4A3A</code></td><td>9.17:1 AAA</td></tr><tr><td>dark: text on bg</td><td><code>#E9E3D6</code> on <code>#1B221D</code></td><td>12.70:1 AAA</td></tr><tr><td>dark: muted on bg</td><td><code>#A69F92</code> on <code>#1B221D</code></td><td>6.18:1 AA</td></tr><tr><td>dark: brand on bg</td><td><code>#9CC0A6</code> on <code>#1B221D</code></td><td>8.12:1 AAA</td></tr></table></section>
+
+<section><h2 class="sec">In the app, light and dark</h2>
+<div class="win light" style="--bg:#F4EEE3;--surface:#FBF8F2;--side:#EDE5D6;--line:#E0D6C4;--text:#2A2620;--muted:#6B6358;--brand:#2F4A3A;--onbrand:#FBF8F2;--accent:#4E6A7E">
+  <div class="bar"><i></i><i></i><i></i><span class="wm"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12.5 12 4l9 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 11v8.2h11V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/></svg><b>Soredia</b></span><span class="crumb">Harbour café</span></div>
+  <div class="body">
+    <aside>
+      <div class="tree">
+        <div class="t on">Overview</div>
+        <div class="t">PROJECT.md</div>
+        <div class="t">budget.md</div>
+        <div class="t f">notes</div>
+        <div class="t in">roaster call.md</div>
+        <div class="t in">lease.md</div>
+        <div class="t f">menu</div>
+      </div>
+    </aside>
+    <main>
+      <p class="eyebrow">Project</p>
+      <h2>Harbour café</h2>
+      <p class="lede">Opening a café by the harbour in Malmö by May: lease, menu, budget and suppliers, kept in one place.</p>
+      <div class="cards">
+        <div class="card"><b>Budget</b><span>Opens in its own window</span></div>
+        <div class="card"><b>Menu draft</b><span>menu/menu.md</span></div>
+      </div>
+      <div class="notice"><span>The way of working has a newer version, with 3 improvements.</span><button class="primary">Review</button></div>
+      <h3>Recent</h3>
+      <ul class="act"><li><span class="dot"></span><span>Decided: open in Malmö first, Lund in spring</span><span class="when">2 h ago</span></li><li><span class="dot"></span><span>Budget table updated: rent from the signed lease</span><span class="when">yesterday</span></li><li><span class="dot"></span><span>Note: call with the coffee roaster</span><span class="when">Mon</span></li></ul>
+    </main>
+  </div>
+</div>
+<div class="win dark" style="--bg:#1B221D;--surface:#222A24;--side:#171D19;--line:#323C35;--text:#E9E3D6;--muted:#A69F92;--brand:#9CC0A6;--onbrand:#1B221D;--accent:#9FB6C6">
+  <div class="bar"><i></i><i></i><i></i><span class="wm"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 12.5 12 4l9 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 11v8.2h11V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/></svg><b>Soredia</b></span><span class="crumb">Harbour café</span></div>
+  <div class="body">
+    <aside>
+      <div class="tree">
+        <div class="t on">Overview</div>
+        <div class="t">PROJECT.md</div>
+        <div class="t">budget.md</div>
+        <div class="t f">notes</div>
+        <div class="t in">roaster call.md</div>
+        <div class="t in">lease.md</div>
+        <div class="t f">menu</div>
+      </div>
+    </aside>
+    <main>
+      <p class="eyebrow">Project</p>
+      <h2>Harbour café</h2>
+      <p class="lede">Opening a café by the harbour in Malmö by May: lease, menu, budget and suppliers, kept in one place.</p>
+      <div class="cards">
+        <div class="card"><b>Budget</b><span>Opens in its own window</span></div>
+        <div class="card"><b>Menu draft</b><span>menu/menu.md</span></div>
+      </div>
+      <div class="notice"><span>The way of working has a newer version, with 3 improvements.</span><button class="primary">Review</button></div>
+      <h3>Recent</h3>
+      <ul class="act"><li><span class="dot"></span><span>Decided: open in Malmö first, Lund in spring</span><span class="when">2 h ago</span></li><li><span class="dot"></span><span>Budget table updated: rent from the signed lease</span><span class="when">yesterday</span></li><li><span class="dot"></span><span>Note: call with the coffee roaster</span><span class="when">Mon</span></li></ul>
+    </main>
+  </div>
+</div></section>
+
+<section><h2 class="sec">Pieces at true size</h2><div class="comp">
+<button class="primary">Create project</button><button>Open folder</button>
+<span class="input focus">Name the project…</span>
+<span class="notice" style="margin:0">Saved. Undo with one click.</span>
+</div></section>
+
+<section><h2 class="sec">Voice</h2><div class="copy">
+<div><b>Empty state</b>No projects yet. Start one, or point Soredia at a folder you already have; it stays exactly where it is.</div>
+<div><b>Error</b>Couldn't reach the upstream just now. Nothing changed in your project. Try again when you're back online.</div>
+<div><b>Update</b>Three improvements to the way of working are ready. Your own changes stay as they are.</div>
+</div></section>
+
+<section><h2 class="sec">What carries it, and what it risks</h2><div class="two">
+<p><b>Signature.</b> A book serif (Newsreader) for headings and the wordmark, set at reading sizes, on oat paper.</p><p><b>Risk.</b> Could tip from warm into old-fashioned or literary, and the serif may read as a writing app rather than a tool. Technical users may find it soft.</p></div></section>
+</div></body></html>
