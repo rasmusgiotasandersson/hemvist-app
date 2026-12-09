@@ -73,7 +73,11 @@ From the owner.
 
 ## Naming
 
-The name is open again (see Open). The owner's lead idea was *Cabin*; after screening, the owner likes Cabinwork, Cabinry, Hemvist and Glenta.
+The name is open again (see Open). The owner's lead idea was *Cabin*; after screening, the owner liked Cabinwork, Cabinry, Hemvist and Glenta, and chose **Hemvist** as the lead name.
+
+**Hemvist** is Swedish for one's home base or dwelling, and in law one's domicile, the place one legally lives. That fits the positioning twice: the project's home, and the place its data legally belongs, which is the data-sovereign side of AI. It sounds like a Nordic product name in the IKEA tradition, which the owner likes, and is easy to say in English (*HEM-vist*).
+
+Checked so far: npm free; hemvist.ai and hemvist.dev show no DNS, while hemvist.com, .se and .app answer; the GitHub account is taken. A Swedish property company, Hemvist Förvaltning AB (rental housing around Stockholm and Uppsala), uses the name, in a different line of business. No HEMVIST trademark turned up in web searches; the registers themselves (PRV in Sweden, EUIPO, USPTO, WIPO) still need a direct search before the rename.
 
 **Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation. Signalling AI is welcome (a *.ai* domain included), as long as the name itself stays homely.
 
@@ -106,6 +110,6 @@ The agent's recommendation: C as the base, for the mark that ties the name to th
 
 ## Open
 
-- Whether to keep the name. A first reaction from someone outside tech heard a disease in it (borrelia, syphilis, psoriasis): the *-ia* ending is common in medical names, and *sore* is an English word for a painful spot. Renaming is cheapest before the repository is published.
+- The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). Before the rename: search the trademark registers directly and register hemvist.ai. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
 - The owner's choice of direction, or mix.
 
