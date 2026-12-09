@@ -7,6 +7,7 @@ Process rules — how to work here — live in the kit: [.soredia/AGENTS.md](.so
 Rules that apply to this project only and add to the kit's. Keep process in `.soredia/`; keep substance in `PROJECT.md` and its documents.
 
 - This repo is the upstream of every project and is itself laid out as a project: everything reusable lives in `.soredia/` (the kit), and the root holds this repo's own content (`README.md`, `new_project.py`, `PROJECT.md`, the app in `app/`). It has no `.soredia/upstream`: its kit is the source. `.soredia/` must stay generic; verify changes as described in [PROJECT.md](PROJECT.md) before committing.
+- Design work, Soredia's own brand and identity included, follows the design module, [.soredia/modules/design/design.md](.soredia/modules/design/design.md). Its record is [brand/brand.md](brand/brand.md).
 
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
