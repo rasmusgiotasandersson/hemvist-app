@@ -8,13 +8,14 @@ import { execFile } from 'node:child_process';
 // Folders never worth descending into when looking for projects.
 const SKIP = new Set(['Library', 'node_modules', '.git', '.venv', '__pycache__', '.Trash', 'Applications', '.cache', '.npm', '.cargo', '.rustup']);
 
-// A folder is a project if it carries the kit (.soredia/), or the kit's older layout (.template/ and .template-source).
-export const KIT = '.soredia';
+// A folder is a project if it carries the kit (.hemvist/), or one of the kit's older layouts: .soredia/, or .template/ and .template-source.
+export const KIT = '.hemvist';
 export function isProject(dir: string): boolean {
   return fs.existsSync(path.join(dir, KIT, 'AGENTS.md')) || oldKit(dir);
 }
 export function oldKit(dir: string): boolean {
-  return fs.existsSync(path.join(dir, '.template-source')) || fs.existsSync(path.join(dir, '.template', 'AGENTS.md'));
+  if (fs.existsSync(path.join(dir, KIT, 'AGENTS.md'))) return false;
+  return fs.existsSync(path.join(dir, '.soredia', 'AGENTS.md')) || fs.existsSync(path.join(dir, '.template-source')) || fs.existsSync(path.join(dir, '.template', 'AGENTS.md'));
 }
 
 // Every project under `root`, at most `depth` folders down. A project's own subfolders are not searched.
@@ -81,7 +82,7 @@ export function git(dir: string, args: string[]): Promise<string | null> {
   return new Promise(resolve => execFile('git', ['-C', dir, ...args], { maxBuffer: 64 << 20 }, (err, out) => resolve(err ? null : out)));
 }
 
-// The upstream version a project's kit is pinned to, from its git-config-format .soredia/upstream. None means the
+// The upstream version a project's kit is pinned to, from its git-config-format .hemvist/upstream. None means the
 // project is an upstream itself, its kit the source.
 export function readPin(dir: string): { url: string | null; commit: string | null } | null {
   try {

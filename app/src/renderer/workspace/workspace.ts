@@ -200,7 +200,7 @@ function inlineMd(text) {
   return frag;
 }
 // Images: `![alt](path "title")`. A relative path is resolved against the open file's folder (as on GitHub) and loaded
-// through the app's soredia-img scheme, which serves this project's images only. http(s) and data:image URLs are used as they are.
+// through the app's hemvist-img scheme, which serves this project's images only. http(s) and data:image URLs are used as they are.
 let IMG_BASE = null;
 const imagesReady = window.cp.images().then(b => { IMG_BASE = b; });
 let imageDoc = null;     // the document images resolve against: the open file, or the README on the overview

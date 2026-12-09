@@ -1,5 +1,5 @@
 // Whether a project's kit is behind its upstream, what an update would change, and applying it. The check fetches the
-// upstream by its address, so it needs no remote in the project; the update runs the project's own .soredia/update.py,
+// upstream by its address, so it needs no remote in the project; the update runs the project's own .hemvist/update.py,
 // pinned to the exact commit the person reviewed, so the app and the command line apply updates the same way.
 import { execFile } from 'node:child_process';
 import { KIT, oldKit, readPin } from './projects';
@@ -15,7 +15,7 @@ const git = (dir: string, ...a: string[]) => run('git', ['-C', dir, ...a], dir);
 export interface KitCommit { sha: string; subject: string; t: number }
 export type KitStatus =
   | { state: 'source' }                                                  // no upstream: this project's kit is the source
-  | { state: 'old' }                                                     // the older .template/ layout
+  | { state: 'old' }                                                     // an older layout: .soredia/, or .template/
   | { state: 'unknown'; reason: string; url?: string; commit?: string }  // the upstream could not be checked
   | { state: 'current'; url: string; commit: string }
   | { state: 'behind'; url: string; commit: string; next: string; commits: KitCommit[]; diff: string; truncated: boolean };

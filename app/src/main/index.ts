@@ -13,16 +13,21 @@ import fs from 'node:fs';
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
-// SOREDIA_DATA points the app at another data folder (for tests), so they never touch the person's own list.
-if (process.env.SOREDIA_DATA) app.setPath('userData', process.env.SOREDIA_DATA);
+// HEMVIST_DATA points the app at another data folder (for tests), so they never touch the person's own list.
+if (process.env.HEMVIST_DATA) app.setPath('userData', process.env.HEMVIST_DATA);
+// The app was called Soredia: its data folder, the project list included, moves to the new name once.
+else {
+  const now = app.getPath('userData'), before = path.join(app.getPath('appData'), 'Soredia');
+  if (!fs.existsSync(now) && fs.existsSync(before)) fs.renameSync(before, now);
+}
 
 const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
 const kit = new Kit(APP_ROOT);
 let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
 const projectWindows = new Map<string, BrowserWindow>();      // project folder -> its window
-// Images in documents load from soredia-img://<key>/<path>. Each open project gets a random key, so a page can reach
+// Images in documents load from hemvist-img://<key>/<path>. Each open project gets a random key, so a page can reach
 // only the images of its own project, and only while its window is open.
-const IMG = 'soredia-img';
+const IMG = 'hemvist-img';
 const imageKeys = new Map<string, string>();                  // key -> project folder
 protocol.registerSchemesAsPrivileged([{ scheme: IMG, privileges: { standard: true, secure: true } }]);
 
@@ -36,7 +41,7 @@ function load(win: BrowserWindow, page: string, query: Record<string, string> = 
 
 function openHome() {
   if (home && !home.isDestroyed()) return home.focus();
-  home = new BrowserWindow({ width: 1100, height: 760, minWidth: 640, minHeight: 420, title: 'Soredia', ...frame(), webPreferences });
+  home = new BrowserWindow({ width: 1100, height: 760, minWidth: 640, minHeight: 420, title: 'Hemvist', ...frame(), webPreferences });
   load(home, 'home.html');
 }
 
@@ -79,14 +84,14 @@ ipcMain.handle('projects:add', async () => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory'], message: 'Choose a project folder' });
   if (r.canceled || !r.filePaths[0]) return null;
   const dir = r.filePaths[0];
-  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .soredia/ kit.` };
+  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .hemvist/ kit.` };
   registry.add(dir);
   return { dir };
 });
 // New projects: where they go and what they start from, a folder picker, and making one.
 const ownRepo = path.resolve(APP_ROOT, '..');   // the repository the app comes from, the first upstream on offer
 ipcMain.handle('create:defaults', () => ({ parent: os.homedir(),
-  upstream: registry.data.lastUpstream ?? (fs.existsSync(path.join(ownRepo, '.soredia', 'AGENTS.md')) ? ownRepo : '') }));
+  upstream: registry.data.lastUpstream ?? (fs.existsSync(path.join(ownRepo, '.hemvist', 'AGENTS.md')) ? ownRepo : '') }));
 ipcMain.handle('create:pick', async (_, current: string) => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory', 'createDirectory'], defaultPath: current, message: 'Choose where the project folder goes' });
   return r.canceled ? null : r.filePaths[0] ?? null;

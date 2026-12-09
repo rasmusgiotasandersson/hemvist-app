@@ -34,7 +34,7 @@ function Card({ p, changed }: { p: Summary; changed: () => void }) {
       <div className="chips">
         {!p.isGit && <span className="chip warn">not a git repo</span>}
         {!!p.changed && <span className="chip warn" title="Files changed since the last commit">{p.changed} uncommitted</span>}
-        {p.oldKit && <span className="chip warn" title="Its kit is in the older .template/ layout; the migration moves it to .soredia/">older kit</span>}
+        {p.oldKit && <span className="chip warn" title="Its kit is in an older layout (.soredia/ or .template/); the migration moves it to .hemvist/">older kit</span>}
         {remote && <span className="chip">{remote}</span>}
       </div>
       <div className="stats">
@@ -76,7 +76,7 @@ function NewProject({ close, done }: { close: () => void; done: () => void }) {
           <small>{name.trim() ? `The project is created in ${tilde(parent.replace(/\/$/, ''))}/${name.trim()}.` : 'The project gets a folder of its own here.'}</small>
         </label>
         <label>Upstream
-          <input value={upstream} onChange={e => setUpstream(e.target.value)} placeholder="A folder or git address with a .soredia/ kit" />
+          <input value={upstream} onChange={e => setUpstream(e.target.value)} placeholder="A folder or git address with a .hemvist/ kit" />
           <small>The repository the kit comes from: its rules, scripts and hook, pinned to its latest version. Updates come from here, and improvements go back to it.</small>
         </label>
         {error && <p className="err">{error}</p>}
@@ -100,7 +100,7 @@ function Home() {
   return (
     <>
       <TitleBar>
-        <span className="title">Soredia</span>
+        <span className="title">Hemvist</span>
         <span className="spacer" />
         <button title="Look for projects under your home folder" onClick={async () => {
           const fresh: string[] = await window.cp.scan();

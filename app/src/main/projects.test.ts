@@ -5,20 +5,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { discover, Registry, summary, summaryLine } from './projects';
+import { discover, oldKit, Registry, summary, summaryLine } from './projects';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
 
 test('discover finds projects with the kit and with its older layout, not their subfolders or skipped folders', () => {
   const root = tmp();
   const mk = (rel: string, file: string) => { fs.mkdirSync(path.join(root, rel), { recursive: true }); fs.writeFileSync(path.join(root, rel, file), ''); };
-  mk('a/.soredia', 'AGENTS.md');
+  mk('a/.hemvist', 'AGENTS.md');
   mk('b/.template', 'AGENTS.md');
   mk('c', '.template-source');
-  mk('a/nested/.soredia', 'AGENTS.md');
+  mk('e/.soredia', 'AGENTS.md');
+  mk('a/nested/.hemvist', 'AGENTS.md');
   mk('node_modules/c', '.template-source');
   mk('deep/1/2/3/4/d', '.template-source');
-  assert.deepStrictEqual(discover(root), [path.join(root, 'a'), path.join(root, 'b'), path.join(root, 'c')]);
+  assert.deepStrictEqual(discover(root), [path.join(root, 'a'), path.join(root, 'b'), path.join(root, 'c'), path.join(root, 'e')]);
+  assert.deepStrictEqual(['a', 'b', 'c', 'e'].map(d => oldKit(path.join(root, d))), [false, true, true, true]);
 });
 
 test('registry keeps removed projects out of later scans until added again', () => {
@@ -40,8 +42,8 @@ test('summary counts commits, agent commits and uncommitted files', async () => 
   fs.writeFileSync(path.join(dir, 'x.md'), 'x');
   g('add', '.'); g('commit', '-qm', 'Second\n\nCo-Authored-By: Agent <noreply@example.com>');
   fs.writeFileSync(path.join(dir, 'y.md'), 'y');
-  fs.mkdirSync(path.join(dir, '.soredia'));
-  fs.writeFileSync(path.join(dir, '.soredia', 'upstream'), '[upstream]\n\turl = /up\n\tcommit = abc123\n');
+  fs.mkdirSync(path.join(dir, '.hemvist'));
+  fs.writeFileSync(path.join(dir, '.hemvist', 'upstream'), '[upstream]\n\turl = /up\n\tcommit = abc123\n');
   const s = await summary(dir);
   assert.strictEqual(s.title, 'Seating plan');
   assert.strictEqual(s.commits, 2);

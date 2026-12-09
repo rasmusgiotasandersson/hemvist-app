@@ -1,5 +1,5 @@
-// Creating a project from an upstream: any repository with a kit (.soredia/AGENTS.md), such as the app's own repository
-// or another project. The new project gets the upstream's kit at its latest commit, pinned in .soredia/upstream, the kit's
+// Creating a project from an upstream: any repository with a kit (.hemvist/AGENTS.md), such as the app's own repository
+// or another project. The new project gets the upstream's kit at its latest commit, pinned in .hemvist/upstream, the kit's
 // starter files, and one commit, the way new_project.py makes one from a clone. It is built in a hidden folder beside the
 // destination and moved into place only once everything has worked, so a failure leaves nothing behind.
 import { execFile } from 'node:child_process';
@@ -38,7 +38,7 @@ export async function createProject(parent: string, name: string, upstream: stri
   if (!upstream) return { error: 'Say which upstream to start from.' };
   if (!/^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+@[\w.-]+:/i.test(upstream)) upstream = path.resolve(upstream);   // a local folder, made absolute
 
-  const work = fs.mkdtempSync(path.join(parent, '.soredia-new-'));
+  const work = fs.mkdtempSync(path.join(parent, '.hemvist-new-'));
   const P = path.join(work, name);                      // the folder's own name, since the starter files take it from there
   try {
     await must('Could not start a git repository', 'git', ['init', '-q', P], parent);
