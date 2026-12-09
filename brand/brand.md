@@ -77,7 +77,7 @@ The name is open again (see Open). The owner's lead idea was *Cabin*; after scre
 
 **Hemvist** is Swedish for one's home base or dwelling, and in law one's domicile, the place one legally lives. That fits the positioning twice: the project's home, and the place its data legally belongs, which is the data-sovereign side of AI. It sounds like a Nordic product name in the IKEA tradition, which the owner likes, and is easy to say in English (*HEM-vist*).
 
-Checked so far: npm free; hemvist.ai and hemvist.dev show no DNS, while hemvist.com, .se and .app answer; the GitHub account is taken. A Swedish property company, Hemvist Förvaltning AB (rental housing around Stockholm and Uppsala), uses the name, in a different line of business. No HEMVIST trademark turned up in web searches; the registers themselves (PRV in Sweden, EUIPO, USPTO, WIPO) still need a direct search before the rename.
+Checked so far: npm free; hemvist.ai and hemvist.dev show no DNS, while hemvist.com, .se and .app answer; the GitHub account is taken. A Swedish property company, Hemvist Förvaltning AB (rental housing around Stockholm and Uppsala), uses the name, in a different line of business. No HEMVIST trademark turned up in web searches, nor in the registers themselves, searched directly on 10 December 2026: TMview (the EU network's search across EUIPO, PRV in Sweden, the USPTO, WIPO's international registrations and the other national offices it covers) finds no mark named or containing HEMVIST; its only hits are CHEMVISTA (Agilent's mass-spectrometry software, classes 9 and 42) and Hemvistanmälan, a Swedish mark for legal documents whose registration has ended. WIPO's Global Brand Database finds no HEMVIST, and its nearest look-alikes (HEMPIST for cosmetics, MEMVIST for pharmaceuticals) are in unrelated classes. This is a screening, not a lawyer's clearance opinion.
 
 **Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation. Signalling AI is welcome (a *.ai* domain included), as long as the name itself stays homely.
 
@@ -112,5 +112,5 @@ The owner's response: A feels least right. The marks of B and C both appeal, tho
 
 ## Open
 
-- The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). Before the rename: search the trademark registers directly and register hemvist.ai. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
+- The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). The trademark registers are searched (see Naming) and clear; registering hemvist.ai is the owner's. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
 
