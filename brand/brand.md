@@ -2,7 +2,7 @@
 
 The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
-**Status: brief agreed through the owner's brain-dumps; direction D, Grove, revised from the owner's responses and awaiting their review.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
+**Status: brief agreed through the owner's brain-dumps; direction D, Grove, approved by the owner.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
 ## Brief
 
