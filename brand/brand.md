@@ -69,6 +69,28 @@ From the owner.
 
 **The owner's own tastes**, offered as background rather than as references: heavy metal, craft beer, judo, weightlifting, dogs, kids, coding, AI. The agent's reading of what carries over into the brand: the care of small-batch craft; strength built through steady practice; loyalty and companionship; looking after what will outlast you. What stays out: the darkness, aggression and loud graphics of metal, which would pull against trust and "nothing to offend". Its one useful echo is the steel the owner already asked for.
 
+## Naming
+
+The name is open again (see Open). The owner's lead idea is *Cabin*, or something else homely from the cabin picture.
+
+**Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation; nothing that announces "AI product", since the brief is about the work, not about AI.
+
+**First screening, December 2026**, by npm, DNS (no answer for a domain suggests it is unregistered, but does not prove it) and web searches; GitHub accounts and trademark registers not yet checked:
+
+| Name | Meaning | npm | Domains with no DNS | Notes |
+|---|---|---|---|---|
+| Cabin | | taken | none of .com, .ai, .app, .dev | A common word: many aviation "cabin" apps, impossible to own |
+| Lakehouse | | free | none | The name of Databricks' data architecture: collides in exactly this space |
+| Stuga | cottage (Swedish) | free | none | A Home Assistant dashboard app is named Stuga (stuga.app) |
+| Udde | headland (Swedish) | free | .dev | Reads as *udder* in English: fails the bodily rule |
+| Glänta | forest clearing (Swedish) | free | .ai, .app | The ä is lost abroad, and *glanta* is close to *gland* |
+| Hemvist | home base, dwelling (Swedish) | free | .ai, .dev | No software collision found; the meaning doesn't reach English speakers |
+| Bastu | sauna (Swedish) | free | .dev | |
+| Cabinwork | | free | .com, .ai, .dev | Plain English, says cabin and work |
+| Cabinkeep | | free | .ai, .app, .dev | Keeping the work at the cabin |
+| Timberhome | | free | .ai, .app, .dev | |
+| Cabinry | | free | .ai, .app, .dev | |
+
 ## Directions
 
 Three directions, each a rendered board in `brand/directions/`, sharing the owner's palette territory (forest green, pastel beige, a little steel blue) and the rounded, quiet shapes, and each betting on a different signature element. Every text colour pair passes WCAG AA contrast (the accessibility guidelines' minimum for body text, 4.5:1), checked with the module's `contrast.py`; the results are on each board.
