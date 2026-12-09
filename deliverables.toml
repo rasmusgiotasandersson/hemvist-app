@@ -12,3 +12,8 @@ open = "brand/directions/lake.html"
 name = "Brand: direction C, Lichen"
 description = "Identity proposal: moss on lichen beige, rounded sans, granule mark"
 open = "brand/directions/lichen.html"
+
+[[deliverable]]
+name = "Brand: direction D, Treeline"
+description = "Identity proposal: spruce-green frame, monospace facts, status line"
+open = "brand/directions/treeline.html"

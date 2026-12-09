@@ -2,7 +2,7 @@
 
 The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
-**Status: brief agreed through the owner's brain-dumps; three directions awaiting the owner's choice.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
+**Status: brief agreed through the owner's brain-dumps; direction D, Treeline, drawn from the owner's response to the first three and awaiting their review.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
 ## Brief
 
@@ -106,10 +106,12 @@ Three directions, each a rendered board in `brand/directions/`, sharing the owne
 - **B, Lake** ([lake.html](directions/lake.html)): birch white, lake blue and moss, one grotesque (Hanken Grotesk) throughout and monospace (JetBrains Mono) for paths and versions. Most technological; risks sliding back toward the developer-tool default, with less of the green.
 - **C, Lichen** ([lichen.html](directions/lichen.html)): moss green on pale lichen beige, a rounded sans (Figtree), and a mark of a few round granules, the soredia themselves, echoed in the activity list. Most organic; the motif risks turning decorative if overused.
 
-The agent's recommendation: C as the base, for the mark that ties the name to the product and the most organic feel, with A's forest green and oat warmth in its palette and B's monospace for technical detail, so technical users get the precision they look for.
+The owner's response: A feels least right. The marks of B and C both appeal, though C's lichen reading weakens with the name Hemvist and turns abstract. Both the technology and the forest should come further forward.
+
+- **D, Treeline** ([treeline.html](directions/treeline.html)), drawn from that response: B and C combined, with the forest and the technology both brought forward. The app's frame (title bar, sidebar and a status line) is deep spruce green in light mode as well as dark, so the work sits like a clearing in the forest. Everything that is a fact about the files (paths, commits, versions, where the work is saved) is in monospace (JetBrains Mono), and the status line always says where the work lives. The typeface is Schibsted Grotesk, a Nordic grotesque drawn for the Norwegian media group Schibsted; steel blue is for links, focus and water. Two marks remain: **Shore**, B's sun over water with two spruces on the shoreline, which says the place; and **Grove**, C's round cluster read as tree crowns from above, simpler and stronger at small sizes. Risk: a dark frame in light mode may feel heavy on a small laptop.
 
 ## Open
 
 - The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). Before the rename: search the trademark registers directly and register hemvist.ai. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
-- The owner's choice of direction, or mix.
+- The owner's review of D, and the choice between its two marks, Shore and Grove.
 
