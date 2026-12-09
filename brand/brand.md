@@ -79,5 +79,6 @@ The agent's recommendation: C as the base, for the mark that ties the name to th
 
 ## Open
 
+- Whether to keep the name. A first reaction from someone outside tech heard a disease in it (borrelia, syphilis, psoriasis): the *-ia* ending is common in medical names, and *sore* is an English word for a painful spot. Renaming is cheapest before the repository is published.
 - The owner's choice of direction, or mix.
 
