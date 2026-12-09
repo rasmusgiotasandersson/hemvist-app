@@ -2,7 +2,7 @@
 
 The brand and visual identity of Soredia, worked through the design module ([.soredia/modules/design/design.md](../.soredia/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
-**Status: brief agreed through the owner's brain-dumps; direction D, Treeline, drawn from the owner's response to the first three and awaiting their review.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
+**Status: brief agreed through the owner's brain-dumps; direction D, Grove, revised from the owner's responses and awaiting their review.** Values and feel below are the owner's; the category analysis and constraints are the agent's, from the repo.
 
 ## Brief
 
@@ -108,10 +108,10 @@ Three directions, each a rendered board in `brand/directions/`, sharing the owne
 
 The owner's response: A feels least right. The marks of B and C both appeal, though C's lichen reading weakens with the name Hemvist and turns abstract. Both the technology and the forest should come further forward.
 
-- **D, Treeline** ([treeline.html](directions/treeline.html)), drawn from that response: B and C combined, with the forest and the technology both brought forward. The app's frame (title bar, sidebar and a status line) is deep spruce green in light mode as well as dark, so the work sits like a clearing in the forest. Everything that is a fact about the files (paths, commits, versions, where the work is saved) is in monospace (JetBrains Mono), and the status line always says where the work lives. The typeface is Schibsted Grotesk, a Nordic grotesque drawn for the Norwegian media group Schibsted; steel blue is for links, focus and water. Two marks remain: **Shore**, B's sun over water with two spruces on the shoreline, which says the place; and **Grove**, C's round cluster read as tree crowns from above, simpler and stronger at small sizes. Risk: a dark frame in light mode may feel heavy on a small laptop.
+- **D, Grove** ([grove.html](directions/grove.html)), drawn from those responses: B and C combined. Its first version (Treeline) framed the app in deep spruce green and offered two marks; the owner found the green too heavy and the round cluster stronger than the waterfront mark for being cleaner, and wants the metaphor to stay with symbiosis between person and machine. So the frame is now a pale sage, with forest green kept for the mark, the main button and what is new, and dark mode is charcoal with a trace of green. The mark is three rounds living as one: forest green for the person (the largest, so the person stays first), steel for the machine, and a small one mixed from both for what they make together, the project; the activity list echoes it with dots sized by recency. The technology stays visible but quiet: monospace (JetBrains Mono) for paths, commits and versions, and a status line that always says where the work is saved. The typeface is Schibsted Grotesk, a Nordic grotesque drawn for the Norwegian media group Schibsted; steel blue is for links and focus. Risk: with less colour the identity rests on the mark, and the green must stay present enough not to fade into generic grey.
 
 ## Open
 
 - The name moves from Soredia to Hemvist, which a first outside listener heard as a disease (borrelia, syphilis, psoriasis: *-ia* is common in medical names, and *sore* is a painful spot). Before the rename: search the trademark registers directly and register hemvist.ai. The rename itself (repository, kit folder, app, every project's upstream) is cheapest before the repository is published.
-- The owner's review of D, and the choice between its two marks, Shore and Grove.
+- The owner's review of D, Grove.
 
