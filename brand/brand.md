@@ -73,7 +73,7 @@ From the owner.
 
 ## Naming
 
-The name is open again (see Open). The owner's lead idea is *Cabin*, or something else homely from the cabin picture.
+The name is open again (see Open). The owner's lead idea was *Cabin*; after screening, the owner likes Cabinwork, Cabinry, Hemvist and Glenta.
 
 **Screening rules**, beyond the module's: nothing that sounds medical or bodily to an English or Nordic ear; the meaning should reach an English speaker without explanation. Signalling AI is welcome (a *.ai* domain included), as long as the name itself stays homely.
 
@@ -86,12 +86,13 @@ The name is open again (see Open). The owner's lead idea is *Cabin*, or somethin
 | Stuga | cottage (Swedish) | free | none | A Home Assistant dashboard app is named Stuga (stuga.app) |
 | Udde | headland (Swedish) | free | .dev | Reads as *udder* in English: fails the bodily rule |
 | Glänta | forest clearing (Swedish) | free | .ai, .app | The ä is lost abroad, and *glanta* is close to *gland* |
-| Hemvist | home base, dwelling (Swedish) | free | .ai, .dev | No software collision found; the meaning doesn't reach English speakers |
+| Hemvist | home base, dwelling (Swedish) | free | .ai, .dev | No software collision found; hemvist.se is registered and the GitHub account taken. Sounds like an IKEA product name (the owner likes that) and is easy to say in English |
 | Bastu | sauna (Swedish) | free | .dev | |
-| Cabinwork | | free | .com, .ai, .dev | Plain English, says cabin and work |
+| Cabinwork | | free | .com, .ai, .dev | Plain English, says cabin and work. Close to *cabinetwork*, the joinery term; GitHub account taken |
 | Cabinkeep | | free | .ai, .app, .dev | Keeping the work at the cabin |
 | Timberhome | | free | .ai, .app, .dev | |
-| Cabinry | | free | .ai, .app, .dev | |
+| Cabinry | | free | .ai, .app, .dev | Close to *cabinetry*, so it may read as a misspelling; GitHub account free |
+| Glenta | respelling of Glänta, forest clearing | free | .app, .dev | Respelt to be sayable in English; .com, .ai and .se registered, GitHub account taken. *Glen* is a valley in English |
 
 ## Directions
 
