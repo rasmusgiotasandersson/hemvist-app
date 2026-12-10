@@ -294,7 +294,24 @@
   .cfoot textarea { font:inherit; font-size:13.5px; resize:none; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--bg); color:var(--fg); outline:none; }
   .cfoot textarea:focus { border-color:var(--accent); }
   .cbar { display:flex; align-items:center; gap:6px; } .cbar .spacer { flex:1; } .cbar button.primary { flex:none; }
-  #overview .item .start { margin-top:6px; font-size:11.5px; padding:2px 8px; }
+  #overview .item.opens { cursor:pointer; transition:border-color .12s, box-shadow .12s; }
+  #overview .item.opens:hover { border-color:var(--accent); box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .cplan .lbl a { color:var(--accent); text-decoration:none; text-transform:none; letter-spacing:0; font-family:var(--mono); }
+  /* A work item's page: the item, its go-ahead, and its plan as a document. */
+  #overview .itempage { max-width:760px; margin:0 auto; padding:0 20px 40px; }
+  #overview .itempage .vhead { margin-bottom:14px; } #overview .itempage .vhead .grow { flex:1; }
+  #overview .itempage h1 { font-size:22px; line-height:1.3; margin:0 0 8px; }
+  #overview .itempage > .meta { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; color:var(--muted); margin-bottom:16px; }
+  #overview .itempage > .meta .who { padding:0 8px; border-radius:999px; background:var(--side); border:1px solid var(--line); }
+  #overview .itempage a { color:var(--accent); text-decoration:none; } #overview .itempage a:hover { text-decoration:underline; }
+  #overview .itempage .go { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; margin-bottom:16px; border:1px solid var(--accent); border-radius:9px; background:var(--bg); font-size:13px; }
+  #overview .itempage .go span { flex:1 1 260px; color:var(--muted); } #overview .itempage .go button { flex:none; font-size:12.5px; padding:4px 12px; }
+  #overview .itempage .go.done { border-color:var(--line); }
+  #overview .planbody { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:18px 22px; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+  #overview .planbody p { margin:0 0 10px; } #overview .planbody ul, #overview .planbody ol { margin:0 0 10px; padding-left:22px; }
+  #overview .planbody h4 { font-size:15px; margin:16px 0 6px; } #overview .planbody h4:first-child { margin-top:0; }
+  #overview .planbody pre { margin:0 0 10px; padding:8px 10px; background:var(--code); border-radius:7px; font:12.5px/1.45 var(--mono); white-space:pre-wrap; }
+  #overview .planbody code { font:12.5px var(--mono); background:var(--code); padding:0 4px; border-radius:4px; }
   .cphone { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--line); background:var(--bg); font-size:12.5px; } .cphone span { flex:1; } .cphone button.primary { flex:none; }
   .citem { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:8px 10px; background:var(--bg); font-size:13px; } .citem .lbl { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
   .cplan { border:1px solid var(--accent); border-radius:9px; padding:10px 12px; background:var(--bg); display:flex; flex-direction:column; gap:8px; } .cplan .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } .cplan .pb { display:flex; gap:6px; flex-wrap:wrap; } .cplan .pb button { font-size:12.5px; padding:4px 10px; } .cplan .pb button.primary { flex:none; } .cplan .pd, .cplan .pa { font-size:12px; color:var(--muted); }

@@ -7,6 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
 import { PhoneSession, saidSince, sessionFile } from './phone';
+import { planLink, planSlug, withoutPlanLink } from './planlink';
+export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
   | { t: 'user'; text: string }
@@ -18,7 +20,8 @@ export type Item =
   | { t: 'item'; text: string }
   | { t: 'plan'; id: string; text: string; options: { id: string; label: string }[]; answer?: string };   // a plan awaiting the go-ahead                     // the plan item a conversation was started from
 
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; items: Item[] }
+// `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number }[]; busy: boolean; phone: Phone }
@@ -31,12 +34,30 @@ const commitsSince = (dir: string, from: string) => {
   } catch { return []; }
 };
 
+// A plan item's own plan lives in the repo at plans/<item>.md, linked from the item's line in PLAN.md, so the
+// people on the project and any agent can read it. The app writes it each time the agent presents its plan.
+// Adds the plan's link to the item's line in PLAN.md, after its other links. Leaves the file alone when the line
+// cannot be found as written (an item spread over several lines, or edited meanwhile).
+export function linkPlan(dir: string, item: string, file: string) {
+  const p = path.join(dir, 'PLAN.md');
+  if (!fs.existsSync(p)) return;
+  const lines = fs.readFileSync(p, 'utf8').split('\n');
+  const i = lines.findIndex(l => { const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); return !!m && withoutPlanLink(m[1].trim()) === withoutPlanLink(item); });
+  if (i < 0 || planLink(lines[i])) return;
+  lines[i] = lines[i].replace(/\s+$/, '') + (/\s→\s/.test(lines[i]) ? ' · ' : ' → ') + `[plan](${file})`;
+  fs.writeFileSync(p, lines.join('\n'));
+}
+
 // The opening brief for a conversation started from a plan item: the agent reads what it needs, proposes, and waits.
-export const itemBrief = (item: string) => `This conversation is about one item in PLAN.md:
+// In plan mode its plan comes back through the plan tool and the app keeps it in the plan file; an agent without plan
+// mode writes the file itself.
+export const itemBrief = (item: string, file: string, exists: boolean, planMode: boolean) => `This conversation is about one item in PLAN.md:
 
 ${item}
 
-Read what you need to understand it (the documents it links to first), then reply with your plan for it: a few short points, what you will change and how you will check it, and anything you need decided. Ask for feedback or a go-ahead, and change nothing until you have it. When the work is done, update PLAN.md in the same commit.`;
+Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
+  ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
+  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Commit ${file} with the work, and when the item is done delete it in the same commit that removes the item from PLAN.md.`;
 
 export class Store {
   constructor(private root: string) {}
@@ -95,26 +116,55 @@ export class Chat {
     this.c = this.store.list(this.dir).find(c => c.id === id) ?? this.c;
     this.push(this.state());
   }
-  // Starts a conversation of its own about a plan item. The agent gets a brief as its first message, not shown in
-  // the panel, and answers with its plan for the item; the person gives feedback or the go-ahead from there.
-  // An item that already has a conversation reopens its latest one, so its plan and answers carry on.
+  // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
+  // one. A new one gets a brief as its first message, not shown in the panel, and the agent answers with its plan,
+  // which lands in the item's plan file; the person gives feedback or the go-ahead from there.
   startItem(item: string) {
     item = item.trim();
     if (!item || this.phone.state !== 'off') return;
-    const had = this.store.list(this.dir).find(c => c.items.some(i => i.t === 'item' && i.text === item));
-    if (had) return this.open(had.id);
+    const file = planLink(item), key = withoutPlanLink(item);
+    const had = this.store.list(this.dir).find(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
+    if (had) { if (had.id !== this.c?.id) this.open(had.id); return; }
     if (this.busy) this.closeAgent();
     this.newConversation('');
     const c = this.c;
     if (!c) return;
-    c.items.push({ t: 'item', text: item });
-    c.mode = 'plan';
-    c.title = item.replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
-    this.send(itemBrief(item), true);
+    c.items.push({ t: 'item', text: key });
+    c.plan = file ?? this.freePlanFile(key);
+    const planMode = this.agents.find(a => a.id === c.agent)?.protocol === 'claude';
+    if (planMode) c.mode = 'plan';
+    c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
+    this.send(itemBrief(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
+  }
+  // plans/<item>.md, or with a number added when another item's plan already has that name.
+  private freePlanFile(item: string) {
+    const slug = planSlug(item);
+    for (let n = 1; ; n++) {
+      const f = `plans/${slug}${n > 1 ? '-' + n : ''}.md`;
+      if (!fs.existsSync(path.join(this.dir, f))) return f;
+    }
+  }
+  // Keeps the item's plan file in step with the plan the agent presents, and links it from the item's line.
+  private writePlan(c: Conversation, text: string) {
+    const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
+    if (!item || !c.plan || !text.trim()) return;
+    const p = path.join(this.dir, c.plan);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text.trim() + '\n');
+    linkPlan(this.dir, item.text, c.plan);
   }
   send(text: string, hidden = false) {
     text = text.trim();
-    if (!text || this.busy || this.phone.state !== 'off') return;
+    if (!text || this.phone.state !== 'off') return;
+    // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
+    const waiting = this.c?.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
+    if (this.busy && waiting && this.c) {
+      this.c.items.push({ t: 'user', text });
+      waiting.answer = 'Feedback';
+      this.agent?.answer(waiting.id, 'keep', text);
+      return this.changed(true);
+    }
+    if (this.busy) return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
     const c = this.c;
     if (!c) return;
@@ -134,6 +184,8 @@ export class Chat {
     if (!p || p.answer) return;
     p.answer = p.options.find(o => o.id === option)?.label ?? option;
     if (p.t === 'plan' && option !== 'keep' && this.c) this.c.mode = 'default';   // a resumed agent no longer plans
+    // A plan left waiting when the app last closed has no agent to answer: the go-ahead becomes a message to a resumed one.
+    if (!this.agent && p.t === 'plan' && option !== 'keep') { this.changed(true); return this.send(`Go ahead with the plan${this.c?.plan ? ` in ${this.c.plan}` : ''}.`); }
     this.agent?.answer(id, option);
     this.changed(true);
   }
@@ -153,7 +205,7 @@ export class Chat {
         break;
       }
       case 'permission': c.items.push({ t: 'perm', id: e.id, title: e.title, detail: e.detail, options: e.options }); break;
-      case 'plan': c.items.push({ t: 'plan', id: e.id, text: e.plan, options: PLAN_OPTIONS }); break;
+      case 'plan': c.items.push({ t: 'plan', id: e.id, text: e.plan, options: PLAN_OPTIONS }); this.writePlan(c, e.plan); break;
       case 'session': c.session = e.id; break;
       case 'error':
         c.items.push({ t: 'note', text: e.message, error: true });

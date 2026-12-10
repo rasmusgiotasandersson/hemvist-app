@@ -1,5 +1,5 @@
-// The project window's views, drawn from the project's files: the overview, the plan, the decision log and the
-// deliverables. Each view links to the file it shows, so the files stay the place things live.
+// The project window's views, drawn from the project's files: the overview, the work (PLAN.md as a board, and a
+// page for each item), the decision log and the deliverables. Each view links to the file it shows, so the files stay the place things live.
 // The README below it, and switching between overview and files, stay in workspace.ts for now.
 import { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -8,6 +8,9 @@ import type { Deliverable } from '../../main/deliverables';
 import type { KitStatus } from '../../main/kitupdate';
 import type { Plan } from '../../main/plan';
 import type { Decisions } from '../../main/decisions';
+import type { ChatState, Item as ChatItem } from '../../main/chat';
+type PlanCard = Extract<ChatItem, { t: 'plan' }>;
+import { planLink, withoutPlanLink } from '../../main/planlink';
 
 const shortAgo = (t: number) => {   // t in milliseconds
   const s = (Date.now() - t) / 1000;
@@ -124,20 +127,56 @@ export function Inline({ text, go }: { text: string; go: (href: string) => void 
   return <>{parts}</>;
 }
 
-// One plan item as a card. The kit's line format is "What it is (who holds it). → link": the card shows what it is,
-// with who holds it and the link below; a line in any other shape is shown as written.
-function Item({ text, n, go, chat }: { text: string; n: number; go: (href: string) => void; chat?: (item: string) => void }) {
+// The agent's markdown, as elements and never as HTML: paragraphs, headings, lists, code blocks, and inline links, code and bold.
+export function Md({ text, go }: { text: string; go: (href: string) => void }) {
+  const blocks: React.ReactNode[] = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i];
+    if (/^```/.test(l)) {
+      const body: string[] = [];
+      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) body.push(lines[i]);
+      i++;
+      blocks.push(<pre key={blocks.length}>{body.join('\n')}</pre>);
+    } else if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
+      const items: string[] = [], ordered = /^\s*\d/.test(l);
+      for (; i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i]); i++) items.push(lines[i].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
+      const L = ordered ? 'ol' : 'ul';
+      blocks.push(<L key={blocks.length}>{items.map((t, k) => <li key={k}><Inline text={t} go={go} /></li>)}</L>);
+    } else if (/^#{1,6}\s/.test(l)) {
+      blocks.push(<h4 key={blocks.length}><Inline text={l.replace(/^#+\s*/, '')} go={go} /></h4>); i++;
+    } else if (!l.trim()) i++;
+    else {
+      const para: string[] = [];
+      for (; i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*([-*+]|\d+[.)])\s+)/.test(lines[i]); i++) para.push(lines[i]);
+      blocks.push(<p key={blocks.length}>{para.map((t, k) => <span key={k}>{k > 0 && <br />}<Inline text={t} go={go} /></span>)}</p>);
+    }
+  }
+  return <>{blocks}</>;
+}
+
+// A plan item in the kit's line format, "What it is (who holds it). → links": what it is, who holds it with any note
+// ("Rasmus; the agent brings the options" or "agent, after Rasmus signs in"), and the links. Any other shape is all "what".
+function parseItem(text: string) {
   const [main, link] = text.split(/\s+→\s+/, 2);
   const m = /^(.*?)\s*\(([^()]*)\)\.?$/.exec(main);
   const what = m ? m[1].replace(/[.:]$/, '') : main;
-  // "Rasmus; the agent brings the options" or "agent, after Rasmus signs in": the holder as the tag, the rest as a note.
   const split = m ? /^([^;,]*)[;,]\s*(.*)$/.exec(m[2]) : null;
   const [who, note] = split ? [split[1], split[2]] : m ? [m[2], undefined] : [];
+  return { what, who, note, link };
+}
+function Meta({ text, go }: { text: string; go: (href: string) => void }) {
+  const { who, note, link } = parseItem(text);
+  return (who || link) ? <div className="meta">{who && <span className="who">{who}</span>}{note && <span className="note">{note}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div> : null;
+}
+
+// One plan item as a card; clicking it opens the item's own page.
+function Item({ text, n, go, open }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void }) {
   return (
-    <div className="item">
-      <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={what} go={go} /></div>
-      {(who || link) && <div className="meta">{who && <span className="who">{who}</span>}{note && <span className="note">{note}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div>}
-      {chat && <button className="start" title="Open the chat with a first message about this item" onClick={() => chat(text.split(/\s+→\s+/)[0])}>Start in chat</button>}
+    <div className={'item' + (open ? ' opens' : '')} title={open ? 'Open this item: its plan and its conversation' : undefined}
+      onClick={e => { if (open && !(e.target as Element).closest('a')) open(text); }}>
+      <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={parseItem(text).what} go={go} /></div>
+      <Meta text={text} go={go} />
     </div>
   );
 }
@@ -149,15 +188,15 @@ function Board({ plan, go, chat }: { plan: Plan; go: (href: string) => void; cha
     <div className="lanes">{plan.sections.map(s =>
       <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
         <h3>{s.name}<span>{s.items.length || ''}</span></h3>
-        {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} chat={s.name === 'Later' ? undefined : chat} />)}</div> : <div className="hint">Nothing here.</div>}
+        {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} />)}</div> : <div className="hint">Nothing here.</div>}
       </section>)}</div>
   );
 }
 
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
-export type View = 'overview' | 'plan' | 'decisions' | 'deliverables';
-export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions }
-export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void }
+export type View = 'overview' | 'work' | 'item' | 'decisions' | 'deliverables';
+export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions; item?: string }
+export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; read: (file: string) => Promise<string | null> }
 
 // A view's heading, with the file it is drawn from one click away: every view is a view of files.
 function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
@@ -176,9 +215,9 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
     <>
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
-      <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('plan')}>The whole plan{waiting ? ` · ${waiting} waiting` : ''}</button></div>
+      <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('work')}>All work{waiting ? ` · ${waiting} waiting` : ''}</button></div>
         {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet.</div>
-          : now.length ? <div className="items row-items">{now.map((t, i) => <Item key={i} text={t} n={0} go={a.go} chat={a.chat} />)}</div>
+          : now.length ? <div className="items row-items">{now.map((t, i) => <Item key={i} text={t} n={0} go={a.go} open={a.chat} />)}</div>
           : <div className="hint">Nothing is being worked on right now.</div>}
       </div>
       <Deliverables dl={dl} open={a.open} />
@@ -190,8 +229,48 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
   );
 }
 
-function PlanView({ d, a }: { d: ViewData; a: Actions }) {
-  return <><Head title="Plan" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} /></>;
+function WorkView({ d, a }: { d: ViewData; a: Actions }) {
+  return <><Head title="Work" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} /></>;
+}
+
+// A plan item's own page: the item, its plan as the agent last presented it (kept in plans/<item>.md), and the
+// go-ahead. The item's conversation is in the chat panel beside it, where feedback on the plan is written.
+function ItemView({ d, a }: { d: ViewData; a: Actions }) {
+  const item = d.item ?? '';
+  const [s, setS] = useState<ChatState | null>(null);
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => { window.cp.chat.state().then(x => setS(x as ChatState)); return window.cp.chat.onState(x => setS(x as ChatState)); }, []);
+  const c = s?.conversation, linked = planLink(item), key = withoutPlanLink(item);
+  const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
+  const file = (mine && c!.plan) || linked;
+  const plans = mine ? c!.items.filter(i => i.t === 'plan').length : 0;
+  useEffect(() => { let live = true; setText(null); if (file) a.read(file).then(t => { if (live) setText(t); }); return () => { live = false; }; }, [file, plans]);
+  const cards = mine ? c!.items.filter((i): i is PlanCard => i.t === 'plan') : [];
+  const waiting = cards.find(i => !i.answer), answered = [...cards].reverse().find(i => i.answer);
+  const asks = mine ? c!.items.find((i): i is Extract<ChatItem, { t: 'perm' }> => i.t === 'perm' && !i.answer) : undefined;
+  const busy = mine && s!.busy;
+  return (
+    <div className="itempage">
+      <div className="vhead"><button onClick={() => a.view('work')} title="Back to the board">← Work</button><span className="grow" />
+        {file && text !== null && <button onClick={() => a.go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show {file}</button>}</div>
+      <h1><Inline text={parseItem(key).what} go={a.go} /></h1>
+      <Meta text={key} go={a.go} />
+      {asks ? <div className="go">
+          <span>The agent asks to run <b>{asks.title}</b>{asks.detail ? `: ${asks.detail}` : ''}</span>
+          {asks.options.map(o => <button key={o.id} className={o.id === 'allow' ? 'primary' : ''} onClick={() => window.cp.chat.answer(asks.id, o.id)}>{o.label}</button>)}
+        </div>
+        : waiting ? <div className="go">
+          <span>The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the chat.</span>
+          {waiting.options.filter(o => o.id !== 'keep').map(o =>
+            <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => window.cp.chat.answer(waiting.id, o.id)}>{o.label}</button>)}
+        </div>
+        : answered?.answer && answered.answer !== 'Feedback' && !/keep/i.test(answered.answer) ? <div className="go done"><span>{busy ? 'Working on it: ' : ''}{answered.answer}.</span></div> : null}
+      {text !== null ? <div className="planbody"><Md text={text} go={a.go} /></div>
+        : <div className="hint">{busy ? 'The agent is reading up on this item and writing its plan…'
+          : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
+          : 'Opening the item’s conversation…'}</div>}
+    </div>
+  );
 }
 
 // The decision log, newest first as the file keeps it: what was decided, who made the call, why, and where it lives.
@@ -216,7 +295,7 @@ function DeliverablesView({ d, a }: { d: ViewData; a: Actions }) {
   return <><Head title="Deliverables" file={d.dl.manifest ? 'deliverables.toml' : undefined} go={a.go} /><Deliverables dl={d.dl} open={a.open} /><Reports dl={d.dl} open={a.open} /></>;
 }
 
-const VIEWS = { overview: Overview, plan: PlanView, decisions: DecisionsView, deliverables: DeliverablesView };
+const VIEWS = { overview: Overview, work: WorkView, item: ItemView, decisions: DecisionsView, deliverables: DeliverablesView };
 const roots = new WeakMap<Element, Root>();
 export function renderView(el: Element, view: View, d: ViewData, a: Actions) {
   let root = roots.get(el);

@@ -20,7 +20,7 @@ export type AgentEvent =
 export interface Agent {
   send(text: string): void;
   stop(): void;                       // cancel the current turn
-  answer(permissionId: string, optionId: string): void;
+  answer(permissionId: string, optionId: string, feedback?: string): void;   // feedback: what to change in a plan
   close(): void;
 }
 
@@ -99,13 +99,15 @@ export class ClaudeAgent implements Agent {
   private write(m: unknown) { if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify(m) + '\n'); }
   send(text: string) { this.stopping = false; this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }); }
   stop() { this.stopping = true; this.write({ type: 'control_request', request_id: 'stop-' + ++this.seq, request: { subtype: 'interrupt' } }); }
-  answer(id: string, option: string) {
+  answer(id: string, option: string, feedback?: string) {
     const m = this.pending.get(id);
     if (!m) return;
     this.pending.delete(id);
     const setMode = (mode: string) => ({ updatedPermissions: [{ type: 'setMode', mode, destination: 'session' }] });
     const response = option === 'deny' ? { behavior: 'deny', message: 'The person declined this.' }
-      : option === 'keep' ? { behavior: 'deny', message: 'The person wants to keep planning. Wait for their feedback, then present the revised plan.' }
+      : option === 'keep' ? { behavior: 'deny', message: feedback
+        ? `The person wants changes to the plan:\n\n${feedback}\n\nRevise the plan accordingly and present it again with your plan tool.`
+        : 'The person wants to keep planning. Wait for their feedback, then present the revised plan.' }
       : option === 'go' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('acceptEdits') }
       : option === 'go-ask' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('default') }
       : { behavior: 'allow', updatedInput: m.request.input, ...(option === 'always' ? { updatedPermissions: m.request.permission_suggestions } : {}) };

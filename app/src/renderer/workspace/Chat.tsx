@@ -4,42 +4,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ChatState, Item } from '../../main/chat';
-import { Inline } from './Overview';
-
-// The agent's markdown, as elements and never as HTML: paragraphs, headings, lists, code blocks, and inline links, code and bold.
-function Md({ text, go }: { text: string; go: (href: string) => void }) {
-  const blocks: React.ReactNode[] = [];
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length;) {
-    const l = lines[i];
-    if (/^```/.test(l)) {
-      const body: string[] = [];
-      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) body.push(lines[i]);
-      i++;
-      blocks.push(<pre key={blocks.length}>{body.join('\n')}</pre>);
-    } else if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
-      const items: string[] = [], ordered = /^\s*\d/.test(l);
-      for (; i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i]); i++) items.push(lines[i].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
-      const L = ordered ? 'ol' : 'ul';
-      blocks.push(<L key={blocks.length}>{items.map((t, k) => <li key={k}><Inline text={t} go={go} /></li>)}</L>);
-    } else if (/^#{1,6}\s/.test(l)) {
-      blocks.push(<h4 key={blocks.length}><Inline text={l.replace(/^#+\s*/, '')} go={go} /></h4>); i++;
-    } else if (!l.trim()) i++;
-    else {
-      const para: string[] = [];
-      for (; i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*([-*+]|\d+[.)])\s+)/.test(lines[i]); i++) para.push(lines[i]);
-      blocks.push(<p key={blocks.length}>{para.map((t, k) => <span key={k}>{k > 0 && <br />}<Inline text={t} go={go} /></span>)}</p>);
-    }
-  }
-  return <>{blocks}</>;
-}
+import { Inline, Md } from './Overview';
 
 const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
-function Row({ it, go, answer }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void }) {
+function Row({ it, go, answer, plan }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void; plan?: string }) {
   switch (it.t) {
     case 'user': return <div className="cu">{it.text}</div>;
     case 'text': return <div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>;
-    case 'tool': return <div className={'ct ' + it.status} title={it.title}><span className="ic">{ICON[it.status]}</span><span className="tt">{it.title}</span></div>;
+    case 'tool': if (it.title === 'ExitPlanMode') return null;   // the plan card stands for it
+      return <div className={'ct ' + it.status} title={it.title}><span className="ic">{ICON[it.status]}</span><span className="tt">{it.title}</span></div>;
     case 'perm': return (
       <div className="cp">
         <div className="pt">Allow <b>{it.title}</b>?</div>
@@ -49,11 +22,11 @@ function Row({ it, go, answer }: { it: Item; go: (href: string) => void; answer:
       </div>);
     case 'plan': return (
       <div className="cplan">
-        <div className="lbl">The agent's plan</div>
-        <div className="ca"><Md text={it.text} go={go} /></div>
+        {plan ? <div className="lbl">The plan · <a href={plan} onClick={e => { e.preventDefault(); go(plan); }}>{plan}</a></div>
+          : <><div className="lbl">The agent's plan</div><div className="ca"><Md text={it.text} go={go} /></div></>}
         {it.answer ? <div className="pa">{it.answer}</div>
-          : <><div className="pb">{it.options.map(o => <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => answer(it.id, o.id)}>{o.label}</button>)}</div>
-            <div className="pd">Go ahead lets it make the changes without asking for each edit. To change the plan, choose Keep planning and write what you'd like different.</div></>}
+          : <><div className="pb">{it.options.filter(o => !plan || o.id !== 'keep').map(o => <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => answer(it.id, o.id)}>{o.label}</button>)}</div>
+            <div className="pd">Go ahead lets it make the changes without asking for each edit. To change the plan, write what you'd like different below.</div></>}
       </div>);
     case 'commit': return <div className="cc"><span className="ic">⎇</span><code>{it.sha}</code> {it.subject}</div>;
     case 'note': return <div className={'cn' + (it.error ? ' err' : '')}>{it.text}</div>;
@@ -74,7 +47,8 @@ function ChatPanel({ go }: { go: (href: string) => void }) {
   const c = s.conversation, chosen = agent || c?.agent || s.agents[0]?.id || '';
   const away = s.phone.state !== 'off';
   const canPhone = !!c?.session && !s.busy && !away && s.agents.find(a => a.id === c.agent)?.protocol === 'claude';
-  const send = () => { if (!text.trim() || s.busy || away) return; window.cp.chat.send(text); setText(''); };
+  const planWaits = !!c?.items.some(i => i.t === 'plan' && !i.answer);   // while a plan waits, what you write is feedback on it
+  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away) return; window.cp.chat.send(text); setText(''); };
   if (!s.agents.length) return (
     <div className="chat"><div className="chead"><b>Chat</b></div>
       <div className="cempty">No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.</div></div>);
@@ -89,8 +63,8 @@ function ChatPanel({ go }: { go: (href: string) => void }) {
         <button title="Start a new conversation" onClick={() => window.cp.chat.newConversation(chosen)}>New</button>
       </div>
       <div className="cbody">
-        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or start from an item in the plan. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
-        {c?.items.map((it, i) => <Row key={i} it={it} go={go} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
+        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
+        {c?.items.map((it, i) => <Row key={i} it={it} go={go} plan={c.plan} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {s.busy && !c?.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div>
@@ -99,7 +73,7 @@ function ChatPanel({ go }: { go: (href: string) => void }) {
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
       <div className="cfoot">
-        <textarea ref={box} value={text} rows={3} disabled={away} placeholder={away ? 'Bring the conversation back to write here' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={3} disabled={away} placeholder={away ? 'Bring the conversation back to write here' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}
@@ -107,7 +81,7 @@ function ChatPanel({ go }: { go: (href: string) => void }) {
             {s.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
           <span className="spacer" />
-          {s.busy ? <button onClick={() => window.cp.chat.stop()}>Stop</button> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
+          {s.busy && !planWaits ? <button onClick={() => window.cp.chat.stop()}>Stop</button> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
         </div>
       </div>
     </div>

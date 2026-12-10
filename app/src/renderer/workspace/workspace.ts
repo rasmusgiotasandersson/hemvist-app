@@ -873,12 +873,12 @@ $('#editor').addEventListener('click', e => {
   const path = decodeURIComponent(new URL(href, 'http://x/' + current.split('/').map(encodeURIComponent).join('/')).pathname.slice(1));
   openFile(path.split('#')[0]).catch(() => { $('#status').textContent = 'link target not found'; });
 });
-// The views, shown whenever no file is open: the overview (with the README below it), the plan, the decision log and
-// the deliverables. Each is drawn from the project's files and links to them; Overview.tsx draws them.
+// The views, shown whenever no file is open: the overview (with the README below it), the work (and each item's page),
+// the decision log and the deliverables. Each is drawn from the project's files and links to them; Overview.tsx draws them.
 const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const VIEW_NAMES = { overview: 'Overview', plan: 'Plan', decisions: 'Decisions', deliverables: 'Deliverables' };
-let readmeEditor = null, currentView = 'overview';
-function navSel(v) { document.querySelectorAll('#nav .nv').forEach(r => r.classList.toggle('sel', r.dataset.view === v)); }
+const VIEW_NAMES = { overview: 'Overview', work: 'Work', item: 'Work', decisions: 'Decisions', deliverables: 'Deliverables' };
+let readmeEditor = null, currentView = 'overview', currentItem = null;
+function navSel(v) { document.querySelectorAll('#nav .nv').forEach(r => r.classList.toggle('sel', r.dataset.view === (v === 'item' ? 'work' : v))); }
 // A link in a view opens its file; one with a scheme opens outside the app. Links in the root files are relative to the root.
 const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
   : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
@@ -892,8 +892,9 @@ async function showView(v = 'overview') {
   const [o, dl, plan, decisions] = await Promise.all(['/api/overview', '/api/deliverables', '/api/plan', '/api/decisions'].map(u => api(u).then(r => r.json())));
   if (currentView !== v || current) return;              // another view or a file was opened while this one loaded
   const now = plan.sections.find(s => s.name === 'Now')?.items.length;
-  $('#nv-plan-ct').textContent = now ? String(now) : '';
-  renderView($('#dash'), v, { o, dl, plan, decisions }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: startChat });
+  $('#nv-work-ct').textContent = now ? String(now) : '';
+  const read = f => api('/api/file?path=' + q(f)).then(r => r.ok ? r.text() : null).catch(() => null);
+  renderView($('#dash'), v, { o, dl, plan, decisions, item: currentItem }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, read });
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = v === 'overview' && ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
@@ -912,21 +913,23 @@ function setChat(open) {
   $('#chat').hidden = !open; $('#chatbtn').setAttribute('aria-pressed', String(open)); localStorage.setItem('chat-open', open ? '1' : '0');
   if (open) renderChat($('#chat'), go);
 }
-// Starting from a plan item: the panel opens with a first message about it, for the person to send or change.
-// Starting from a plan item opens a conversation of its own: conversations are many and cheap, since the project's
-// files are the memory, and one about a plan item ends by updating it (PROJECT.md, "Chat design"). The agent is
-// briefed out of sight and opens with its plan for the item.
-async function startChat(item) {
+// Opening a plan item shows its page, with the chat panel beside it on the item's own conversation: its latest one,
+// or a new one in which the agent, briefed out of sight, writes its plan for the item (PROJECT.md, "Chat design").
+const itemOf = c => c?.items.find(i => i.t === 'item')?.text;
+async function openItem(item) {
   const s = await window.cp.chat.state();
-  if (s?.busy && !confirm('The agent is still working in the current conversation. Stop it and start a new one for this item?')) return;
+  const strip = t => (t ?? '').replace(/\s*(?:·|→)\s*\[plan\]\(plans\/[^)\s]+\.md\)/, '').trim();
+  if (s?.busy && strip(itemOf(s.conversation)) !== strip(item) && !confirm('The agent is still working in another conversation. Stop it and open this item?')) return;
+  currentItem = item;
   setChat(true);
+  await showView('item');
   await window.cp.chat.startItem(item);
 }
 $('#chatbtn').onclick = () => setChat($('#chat').hidden);
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setChat($('#chat').hidden); } });
 setChat(localStorage.getItem('chat-open') === '1');
 document.querySelectorAll('#nav .nv').forEach(r => { r.onclick = () => showView(r.dataset.view); });
-const VIEW_KEYS = ['overview', 'plan', 'decisions', 'deliverables'];
+const VIEW_KEYS = ['overview', 'work', 'decisions', 'deliverables'];
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
   const v = VIEW_KEYS[Number(e.key) - 1];
@@ -937,7 +940,7 @@ function setFiles(open) { $('#files').hidden = !open; $('#filestoggle').textCont
 $('#filestoggle').onclick = () => setFiles($('#files').hidden);
 setFiles(localStorage.getItem('files-open') !== '0');
 
-// Jump: ⌘K (or ⌘P) finds a view, a file or a plan item by typing. While you type in a document, ⌘K makes a link
+// Jump: ⌘K (or ⌘P) finds a view, a file or a work item by typing. While you type in a document, ⌘K makes a link
 // instead, as in most editors; ⌘P still jumps.
 const allFiles = ns => ns.flatMap(n => n.dir ? allFiles(n.children) : [n.path]);
 let jumpItems = [], jumpSel = 0;
@@ -946,13 +949,13 @@ async function openJump() {
   const strip = t => t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').split(/\s+→\s+/)[0];
   jumpItems = [
     ...VIEW_KEYS.map((v, i) => ({ k: 'view', t: VIEW_NAMES[v], hint: '⌘' + (i + 1), run: () => showView(v) })),
-    ...plan.sections.flatMap(s => s.items.map(t => ({ k: s.name === 'Waiting on' ? 'waiting' : s.name.toLowerCase(), t: strip(t), run: () => showView('plan') }))),
+    ...plan.sections.flatMap(s => s.items.map(t => ({ k: s.name === 'Waiting on' ? 'waiting' : s.name.toLowerCase(), t: strip(t), run: () => openItem(t) }))),
     // Files in hidden folders (.git, .claude and the like) stay out; the kit's own files are still in the tree.
     ...allFiles(tree.children).filter(p => !p.split('/').slice(0, -1).some(d => d.startsWith('.'))).map(p => ({ k: 'file', t: p, run: () => openFile(p) })),
   ];
   jumpSel = 0; $('#jumpq').value = ''; $('#jump').hidden = false; drawJump(); $('#jumpq').focus();
 }
-// Every typed word must appear, in any order; views first, then plan items, then files, each kept in its order.
+// Every typed word must appear, in any order; views first, then work items, then files, each kept in its order.
 function jumpShown() {
   const words = $('#jumpq').value.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = jumpItems.filter(it => words.every(w => it.t.toLowerCase().includes(w) || it.k.includes(w)));
