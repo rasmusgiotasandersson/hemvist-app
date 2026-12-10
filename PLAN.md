@@ -13,7 +13,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- Decide whether each contributor's personal file is tracked in the repo or kept outside it (Rasmus; the agent brings the options and a recommendation). → [.hemvist/AGENTS.md, "How state and memory work"](.hemvist/AGENTS.md)
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
 - Remove the `~/soredia` link once nothing uses it (Rasmus).
 - Decide the agent protocol: ACP for agents generally, and Claude through the person's own `claude` program in its streaming mode, since Anthropic's terms leave that route open and not the adapter (Rasmus; the agent brings it). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
