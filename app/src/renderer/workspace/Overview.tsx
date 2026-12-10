@@ -15,15 +15,30 @@ const shortAgo = (t: number) => {   // t in milliseconds
 const KIND = { run: 'app', page: 'page', doc: 'document' } as const;
 
 function Deliverables({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void }) {
+  const main = dl.items.filter(d => !d.report);
   return (
     <div className="card"><h2>Deliverables</h2>
       {dl.error ? <div className="hint">{dl.error}</div>
-        : !dl.items.length ? <div className="hint">None declared yet. Apps, pages and documents the project produces are listed in <code>deliverables.toml</code>, and then open from here.</div>
-        : <div className="dlv">{dl.items.map(d => 'error' in d
+        : !main.length ? <div className="hint">None declared yet. The project's main outputs, such as an app or a site, are listed in <code>deliverables.toml</code>, and then open from here.</div>
+        : <div className="dlv">{main.map(d => 'error' in d
             ? <button key={d.index} className="bad" disabled><b>{d.name}</b><small>{d.error}</small></button>
             : <button key={d.index} title={'open' in d ? d.open : `Runs in ${d.cwd}: ${d.run}`} onClick={() => open(d)}>
                 <span className="kind">{KIND[d.kind]}</span><b>{d.name}</b>{d.description && <small>{d.description}</small>}
               </button>)}</div>}
+    </div>
+  );
+}
+
+// Reports: what the work produced along the way (analyses, proposals, boards). Findable, but below the main outputs.
+function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void }) {
+  const list = dl.items.filter(d => d.report);
+  if (!list.length) return null;
+  return (
+    <div className="card"><h2>Reports</h2>
+      <ul className="reports">{list.map(d => <li key={d.index}>{'error' in d
+        ? <span className="bad">{d.name}: {d.error}</span>
+        : <a href="#" title={'open' in d ? d.open : d.run} onClick={e => { e.preventDefault(); open(d); }}>{d.name}</a>}
+        {'description' in d && d.description && <small>{d.description}</small>}</li>)}</ul>
     </div>
   );
 }
@@ -107,16 +122,29 @@ function Inline({ text, go }: { text: string; go: (href: string) => void }) {
   return <>{parts}</>;
 }
 
+// One plan item as a card. The kit's line format is "What it is (who holds it). → link": the card shows what it is,
+// with who holds it and the link below; a line in any other shape is shown as written.
+function Item({ text, n, go }: { text: string; n: number; go: (href: string) => void }) {
+  const [main, link] = text.split(/\s+→\s+/, 2);
+  const m = /^(.*?)\s*\(([^()]*)\)\.?$/.exec(main);
+  const what = m ? m[1].replace(/[.:]$/, '') : main, who = m?.[2];
+  return (
+    <div className="item">
+      <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={what} go={go} /></div>
+      {(who || link) && <div className="meta">{who && <span className="who">{who}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div>}
+    </div>
+  );
+}
+
 // The project's PLAN.md as a board: Now, Next (in order), Waiting on and Later. The file stays the place to change it.
 function Board({ plan, go }: { plan: Plan; go: (href: string) => void }) {
   return (
     <div className="card plan"><div className="planhead"><h2>Plan</h2>{plan.exists && <button onClick={() => go('PLAN.md')}>Open PLAN.md</button>}</div>
       {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>
         : <div className="lanes">{plan.sections.map(s => {
-            const List = s.name === 'Next' ? 'ol' : 'ul';
             return <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
               <h3>{s.name}<span>{s.items.length || ''}</span></h3>
-              {s.items.length ? <List>{s.items.map((t, i) => <li key={i}><Inline text={t} go={go} /></li>)}</List> : <div className="hint">Nothing here.</div>}
+              {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} />)}</div> : <div className="hint">Nothing here.</div>}
             </section>;
           })}</div>}
     </div>
@@ -137,6 +165,7 @@ function Dashboard({ o, dl, plan, open, go }: { o: Summary; dl: Manifest; plan: 
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
       {o.isGit && <Activity o={o} />}
+      <Reports dl={dl} open={open} />
       <Kit />
     </>
   );

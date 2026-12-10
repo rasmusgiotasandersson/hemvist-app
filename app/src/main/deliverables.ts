@@ -10,11 +10,15 @@ import { displayName, type Registry } from './projects';
 
 export const MANIFEST = 'deliverables.toml';
 
+// A deliverable is one of the project's main outputs, the thing it exists to make, such as an app or a site. A report
+// (an analysis, a proposal, a board made along the way) is declared the same way under [[report]], and the overview
+// lists it lower down and smaller. Indexes run across both lists, deliverables first.
+type Base = { index: number; name: string; report: boolean };
 export type Deliverable =
-  | { index: number; name: string; error: string }
-  | { index: number; name: string; description: string; kind: 'run'; run: string; cwd: string; path: string; port?: number }
-  | { index: number; name: string; description: string; kind: 'doc'; open: string }
-  | { index: number; name: string; description: string; kind: 'page'; open: string };
+  | Base & { error: string }
+  | Base & { description: string; kind: 'run'; run: string; cwd: string; path: string; port?: number }
+  | Base & { description: string; kind: 'doc'; open: string }
+  | Base & { description: string; kind: 'page'; open: string };
 
 /* The format, in the project's root:
      [[deliverable]]
@@ -32,14 +36,15 @@ export function deliverables(root: string): { items: Deliverable[]; manifest: bo
   let data: any;
   try { data = parse(fs.readFileSync(f, 'utf8')); }
   catch (e: any) { return { items: [], manifest: true, error: `${MANIFEST} could not be read: ${String(e.message).split('\n')[0]}` }; }
-  const list = Array.isArray(data.deliverable) ? data.deliverable : [];
-  const items: Deliverable[] = list.map((d: any, index: number): Deliverable => {
+  const arr = (x: unknown) => Array.isArray(x) ? x : [];
+  const list = [...arr(data.deliverable).map(d => [d, false] as const), ...arr(data.report).map(d => [d, true] as const)];
+  const items: Deliverable[] = list.map(([d, report]: readonly [any, boolean], index: number): Deliverable => {
     const name = d && typeof d === 'object' && d.name ? String(d.name) : `entry ${index + 1}`;
-    if (!d || typeof d !== 'object' || !d.name || Boolean(d.run) === Boolean(d.open)) return { index, name, error: 'needs a name and exactly one of run or open' };
+    if (!d || typeof d !== 'object' || !d.name || Boolean(d.run) === Boolean(d.open)) return { index, name, report, error: 'needs a name and exactly one of run or open' };
     const description = String(d.description ?? '');
-    if (d.open) return /\.(md|markdown)$/i.test(String(d.open)) ? { index, name, description, kind: 'doc', open: String(d.open) } : { index, name, description, kind: 'page', open: String(d.open) };
-    if ('port' in d && !(Number.isInteger(d.port) && d.port > 0 && d.port < 65536)) return { index, name, error: 'port must be a number from 1 to 65535' };
-    return { index, name, description, kind: 'run', run: String(d.run), cwd: String(d.cwd ?? '.'), path: String(d.path ?? '/'), ...('port' in d ? { port: d.port } : {}) };
+    if (d.open) return /\.(md|markdown)$/i.test(String(d.open)) ? { index, name, report, description, kind: 'doc', open: String(d.open) } : { index, name, report, description, kind: 'page', open: String(d.open) };
+    if ('port' in d && !(Number.isInteger(d.port) && d.port > 0 && d.port < 65536)) return { index, name, report, error: 'port must be a number from 1 to 65535' };
+    return { index, name, report, description, kind: 'run', run: String(d.run), cwd: String(d.cwd ?? '.'), path: String(d.path ?? '/'), ...('port' in d ? { port: d.port } : {}) };
   });
   return { items, manifest: true };
 }
