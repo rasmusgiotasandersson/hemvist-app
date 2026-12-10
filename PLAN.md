@@ -7,14 +7,13 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. The agent chat panel, built on the protocol the prototype settles, starting conversations from plan items (agent, after Rasmus decides the protocol). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
+1. The agent chat panel: ACP for agents generally, Claude through the person's own `claude` program in its streaming mode, conversations started from plan items (agent). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
 2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under Rasmus's account (agent, with Rasmus's go). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
 - Remove the `~/soredia` link once nothing uses it (Rasmus).
-- Decide the agent protocol: ACP for agents generally, and Claude through the person's own `claude` program in its streaming mode, since Anthropic's terms leave that route open and not the adapter (Rasmus; the agent brings it). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
 - Decide where Hemvist's page lives: GitHub under Rasmus's account, or Rasmus's personal domain (Rasmus; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
 - Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 
