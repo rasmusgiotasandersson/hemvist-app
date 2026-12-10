@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Prototype one agent protocol for Claude Code and Codex, and recommend how the app talks to agents (agent, own session, branch `acp-prototype`). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
-
 ## Next
 
 1. The eager-execution toggle in the app's settings, written to the person's own `~/.config/hemvist/person.md` (agent). → [PROJECT.md, "A plan in every project"](PROJECT.md#direction-a-desktop-app)
@@ -14,10 +12,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
+- Install Codex and sign in, so its ACP adapter can be tried too (owner).
 - Decide how a project window hangs together: how to move between the overview, the plan, the decision log, deliverables, files and the chat (owner; the agent leads it, with options and a recommendation). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 - Restart the agent-protocol prototype session: it stopped with a failure on 10 December, before doing any work (owner).
 - Remove the `~/soredia` link once nothing uses it (owner).
-- Decide the agent protocol from the prototype's recommendation (owner; the agent brings it). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
+- Decide the agent protocol: the prototype worked with Claude Code, and the recommendation is ACP, with Claude Code's own streaming mode as the fallback if Anthropic's terms rule out its adapter (owner). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
 - Decide where Hemvist's page lives: GitHub under the owner's account, or the owner's personal domain (owner; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
 - Decide whether projects open in the same window or new ones (owner; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 
