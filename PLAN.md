@@ -7,7 +7,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. Check whether the Claude app's remote on a phone can reach the conversations Hemvist's chat panel starts, so one can carry on away from the laptop (agent). → [PROJECT.md, "On a phone"](PROJECT.md#direction-a-desktop-app)
+1. A **Continue on phone** button in the chat panel: reopen the conversation as an interactive Claude Code session with the remote on, so it carries on in the Claude phone app (agent). → [PROJECT.md, "On a phone"](PROJECT.md#direction-a-desktop-app)
 2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
