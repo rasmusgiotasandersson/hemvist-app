@@ -7,9 +7,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. The eager-execution toggle in the app's settings, written to the person's own `~/.config/hemvist/person.md` (agent). → [PROJECT.md, "A plan in every project"](PROJECT.md#direction-a-desktop-app)
-2. The agent chat panel, built on the protocol the prototype settles, starting conversations from plan items (agent, after Rasmus decides the protocol). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
-3. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under Rasmus's account (agent, with Rasmus's go). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. The agent chat panel, built on the protocol the prototype settles, starting conversations from plan items (agent, after Rasmus decides the protocol). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
+2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under Rasmus's account (agent, with Rasmus's go). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
