@@ -296,3 +296,4 @@
   .cbar { display:flex; align-items:center; gap:6px; } .cbar .spacer { flex:1; } .cbar button.primary { flex:none; }
   #overview .item .start { margin-top:6px; font-size:11.5px; padding:2px 8px; }
   .cphone { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--line); background:var(--bg); font-size:12.5px; } .cphone span { flex:1; } .cphone button.primary { flex:none; }
+  .citem { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:8px 10px; background:var(--bg); font-size:13px; } .citem .lbl { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }

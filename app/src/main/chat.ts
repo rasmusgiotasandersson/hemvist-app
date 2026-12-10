@@ -14,7 +14,8 @@ export type Item =
   | { t: 'tool'; id: string; title: string; status: 'running' | 'done' | 'failed' }
   | { t: 'perm'; id: string; title: string; detail: string; options: { id: string; label: string }[]; answer?: string }
   | { t: 'commit'; sha: string; subject: string }
-  | { t: 'note'; text: string; error?: boolean };
+  | { t: 'note'; text: string; error?: boolean }
+  | { t: 'item'; text: string };                     // the plan item a conversation was started from
 
 export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
@@ -28,6 +29,13 @@ const commitsSince = (dir: string, from: string) => {
       .split('\n').filter(Boolean).map(l => { const [sha, subject] = l.split('\x1f'); return { sha, subject }; }).reverse();
   } catch { return []; }
 };
+
+// The opening brief for a conversation started from a plan item: the agent reads what it needs, proposes, and waits.
+export const itemBrief = (item: string) => `This conversation is about one item in PLAN.md:
+
+${item}
+
+Read what you need to understand it (the documents it links to first), then reply with your plan for it: a few short points, what you will change and how you will check it, and anything you need decided. Ask for feedback or a go-ahead, and change nothing until you have it. When the work is done, update PLAN.md in the same commit.`;
 
 export class Store {
   constructor(private root: string) {}
@@ -86,7 +94,20 @@ export class Chat {
     this.c = this.store.list(this.dir).find(c => c.id === id) ?? this.c;
     this.push(this.state());
   }
-  send(text: string) {
+  // Starts a conversation of its own about a plan item. The agent gets a brief as its first message, not shown in
+  // the panel, and answers with its plan for the item; the person gives feedback or the go-ahead from there.
+  startItem(item: string) {
+    item = item.trim();
+    if (!item || this.phone.state !== 'off') return;
+    if (this.busy) this.closeAgent();
+    this.newConversation('');
+    const c = this.c;
+    if (!c) return;
+    c.items.push({ t: 'item', text: item });
+    c.title = item.replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
+    this.send(itemBrief(item), true);
+  }
+  send(text: string, hidden = false) {
     text = text.trim();
     if (!text || this.busy || this.phone.state !== 'off') return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
@@ -94,8 +115,8 @@ export class Chat {
     if (!c) return;
     const info = this.agents.find(a => a.id === c.agent);
     if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(true); }
-    if (!c.items.some(i => i.t === 'user')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
-    c.items.push({ t: 'user', text });
+    if (!c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
+    if (!hidden) c.items.push({ t: 'user', text });
     this.busy = true;
     this.before = head(this.dir);
     if (!this.agent) { const a: Agent = startAgent(info, this.dir, e => { if (this.agent === a) this.on(e); }, c.session); this.agent = a; }

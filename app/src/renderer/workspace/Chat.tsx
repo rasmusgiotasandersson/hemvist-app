@@ -49,18 +49,18 @@ function Row({ it, go, answer }: { it: Item; go: (href: string) => void; answer:
       </div>);
     case 'commit': return <div className="cc"><span className="ic">⎇</span><code>{it.sha}</code> {it.subject}</div>;
     case 'note': return <div className={'cn' + (it.error ? ' err' : '')}>{it.text}</div>;
+    case 'item': return <div className="citem"><span className="lbl">From the plan</span><Inline text={it.text.split(/\s+→\s+/)[0]} go={go} /></div>;
   }
 }
 
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
-function ChatPanel({ go, prefill }: { go: (href: string) => void; prefill: { text: string; n: number } }) {
+function ChatPanel({ go }: { go: (href: string) => void }) {
   const [s, setS] = useState<ChatState | null>(null);
   const [text, setText] = useState('');
   const [agent, setAgent] = useState('');
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { window.cp.chat.state().then(setS); return window.cp.chat.onState(x => setS(x as ChatState)); }, []);
-  useEffect(() => { if (prefill.n) { setText(prefill.text); box.current?.focus(); } }, [prefill.n]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [s?.conversation?.items.length, s?.conversation?.items.at(-1)]);
   if (!s) return null;
   const c = s.conversation, chosen = agent || c?.agent || s.agents[0]?.id || '';
@@ -106,9 +106,8 @@ function ChatPanel({ go, prefill }: { go: (href: string) => void; prefill: { tex
   );
 }
 
-let root: ReturnType<typeof createRoot> | null = null, n = 0;
-export function renderChat(el: Element, go: (href: string) => void, prefillText?: string) {
+let root: ReturnType<typeof createRoot> | null = null;
+export function renderChat(el: Element, go: (href: string) => void) {
   if (!root) root = createRoot(el);
-  if (prefillText !== undefined) n++;
-  root.render(<ChatPanel go={go} prefill={{ text: prefillText ?? '', n: prefillText !== undefined ? n : 0 }} />);
+  root.render(<ChatPanel go={go} />);
 }

@@ -914,14 +914,13 @@ function setChat(open) {
 }
 // Starting from a plan item: the panel opens with a first message about it, for the person to send or change.
 // Starting from a plan item opens a conversation of its own: conversations are many and cheap, since the project's
-// files are the memory, and one about a plan item ends by updating it (PROJECT.md, "Chat design"). The first
-// message is filled in for the person to send or change.
+// files are the memory, and one about a plan item ends by updating it (PROJECT.md, "Chat design"). The agent is
+// briefed out of sight and opens with its plan for the item.
 async function startChat(item) {
   const s = await window.cp.chat.state();
   if (s?.busy && !confirm('The agent is still working in the current conversation. Stop it and start a new one for this item?')) return;
-  await window.cp.chat.newConversation('');
   setChat(true);
-  renderChat($('#chat'), go, `Let's work on this item from PLAN.md: ${item}\n\nWhen it's done, update PLAN.md in the same commit.`);
+  await window.cp.chat.startItem(item);
 }
 $('#chatbtn').onclick = () => setChat($('#chat').hidden);
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setChat($('#chat').hidden); } });
