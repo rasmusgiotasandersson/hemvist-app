@@ -50,3 +50,18 @@ test('an agent the app closed reports no error for its exit', async () => {
   await new Promise(r => setTimeout(r, 300));
   expect(seen.filter(e => e.kind === 'error')).toEqual([]);
 });
+
+test('plan mode: the plan arrives as its own event, and Go ahead switches the agent to accepting edits', async () => {
+  const seen: AgentEvent[] = [];
+  await new Promise<void>((resolve, reject) => {
+    const a = new ClaudeAgent(os.tmpdir(), e => {
+      seen.push(e);
+      if (e.kind === 'plan') a.answer(e.id, 'go');
+      if (e.kind === 'done' || e.kind === 'error') { a.close(); resolve(); }
+    }, undefined, ['node', fixture('fake-claude.mjs')], 'plan');
+    a.send('make a plan');
+    setTimeout(() => reject(new Error('timed out: ' + JSON.stringify(seen))), 8000);
+  });
+  expect(seen.find(e => e.kind === 'plan')).toMatchObject({ plan: '1. Do it.' });
+  expect(seen.filter(e => e.kind === 'text').map(e => (e as any).text).join('')).toBe('allow acceptEdits');
+});

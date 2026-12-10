@@ -12,6 +12,7 @@ export type AgentEvent =
   | { kind: 'text-end' }                                             // the current block of text is complete
   | { kind: 'tool'; id: string; title: string; status: 'running' | 'done' | 'failed' }
   | { kind: 'permission'; id: string; title: string; detail: string; options: { id: string; label: string }[] }
+  | { kind: 'plan'; id: string; plan: string }                         // the agent asks to leave plan mode with this plan
   | { kind: 'session'; id: string }                                  // the agent's own id for resuming later
   | { kind: 'done'; stop: string }                                   // the turn is over: end_turn, cancelled, ...
   | { kind: 'error'; message: string };
@@ -24,6 +25,12 @@ export interface Agent {
 }
 
 export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[] }
+
+// How a conversation starts: asking before changes, or planning first (reading freely, changing nothing, then
+// presenting a plan for the go-ahead). Only Claude Code offers plan mode here; other agents get the brief alone.
+export type Mode = 'default' | 'plan';
+// The answers to a plan: go ahead with edits accepted, go ahead asking before each edit, or keep planning.
+export const PLAN_OPTIONS = [{ id: 'go', label: 'Go ahead' }, { id: 'go-ask', label: 'Go ahead, ask before edits' }, { id: 'keep', label: 'Keep planning' }];
 
 const has = (cmd: string) => { try { execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }); return true; } catch { return false; } };
 
@@ -58,9 +65,9 @@ export class ClaudeAgent implements Agent {
   private seq = 0;
   private closed = false;
   private stopping = false;
-  constructor(cwd: string, emit: (e: AgentEvent) => void, resume?: string, command = ['claude']) {
+  constructor(cwd: string, emit: (e: AgentEvent) => void, resume?: string, command = ['claude'], mode: Mode = 'default') {
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-      '--permission-mode', 'default', '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
+      '--permission-mode', mode, '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
     this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
@@ -81,6 +88,7 @@ export class ClaudeAgent implements Agent {
         endText();
         const id = 'p' + ++this.seq, r = m.request;
         this.pending.set(id, m);
+        if (r.tool_name === 'ExitPlanMode') { emit({ kind: 'plan', id, plan: String(r.input?.plan ?? '') }); return; }
         const options = [{ id: 'allow', label: 'Allow once' }];
         if (r.permission_suggestions?.length) options.push({ id: 'always', label: 'Always allow' });
         options.push({ id: 'deny', label: 'Deny' });
@@ -95,7 +103,11 @@ export class ClaudeAgent implements Agent {
     const m = this.pending.get(id);
     if (!m) return;
     this.pending.delete(id);
+    const setMode = (mode: string) => ({ updatedPermissions: [{ type: 'setMode', mode, destination: 'session' }] });
     const response = option === 'deny' ? { behavior: 'deny', message: 'The person declined this.' }
+      : option === 'keep' ? { behavior: 'deny', message: 'The person wants to keep planning. Wait for their feedback, then present the revised plan.' }
+      : option === 'go' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('acceptEdits') }
+      : option === 'go-ask' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('default') }
       : { behavior: 'allow', updatedInput: m.request.input, ...(option === 'always' ? { updatedPermissions: m.request.permission_suggestions } : {}) };
     this.write({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
   }
@@ -173,6 +185,6 @@ export class AcpAgent implements Agent {
   close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
-export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string): Agent {
-  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command) : new AcpAgent(cwd, emit, info.command, resume);
+export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default'): Agent {
+  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode) : new AcpAgent(cwd, emit, info.command, resume);
 }

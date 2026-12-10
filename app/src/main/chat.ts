@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { installedAgents, startAgent, type Agent, type AgentEvent, type AgentInfo } from './agents';
+import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 
 export type Item =
@@ -15,9 +15,10 @@ export type Item =
   | { t: 'perm'; id: string; title: string; detail: string; options: { id: string; label: string }[]; answer?: string }
   | { t: 'commit'; sha: string; subject: string }
   | { t: 'note'; text: string; error?: boolean }
-  | { t: 'item'; text: string };                     // the plan item a conversation was started from
+  | { t: 'item'; text: string }
+  | { t: 'plan'; id: string; text: string; options: { id: string; label: string }[]; answer?: string };   // a plan awaiting the go-ahead                     // the plan item a conversation was started from
 
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number }[]; busy: boolean; phone: Phone }
@@ -104,6 +105,7 @@ export class Chat {
     const c = this.c;
     if (!c) return;
     c.items.push({ t: 'item', text: item });
+    c.mode = 'plan';
     c.title = item.replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
     this.send(itemBrief(item), true);
   }
@@ -119,15 +121,16 @@ export class Chat {
     if (!hidden) c.items.push({ t: 'user', text });
     this.busy = true;
     this.before = head(this.dir);
-    if (!this.agent) { const a: Agent = startAgent(info, this.dir, e => { if (this.agent === a) this.on(e); }, c.session); this.agent = a; }
+    if (!this.agent) { const a: Agent = startAgent(info, this.dir, e => { if (this.agent === a) this.on(e); }, c.session, c.mode); this.agent = a; }
     this.agent.send(text);
     this.changed(true);
   }
   stop() { if (this.busy) this.agent?.stop(); }
   answer(id: string, option: string) {
-    const p = this.c?.items.find(i => i.t === 'perm' && i.id === id) as Extract<Item, { t: 'perm' }> | undefined;
+    const p = this.c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;
     if (!p || p.answer) return;
     p.answer = p.options.find(o => o.id === option)?.label ?? option;
+    if (p.t === 'plan' && option !== 'keep' && this.c) this.c.mode = 'default';   // a resumed agent no longer plans
     this.agent?.answer(id, option);
     this.changed(true);
   }
@@ -147,6 +150,7 @@ export class Chat {
         break;
       }
       case 'permission': c.items.push({ t: 'perm', id: e.id, title: e.title, detail: e.detail, options: e.options }); break;
+      case 'plan': c.items.push({ t: 'plan', id: e.id, text: e.plan, options: PLAN_OPTIONS }); break;
       case 'session': c.session = e.id; break;
       case 'error':
         c.items.push({ t: 'note', text: e.message, error: true });

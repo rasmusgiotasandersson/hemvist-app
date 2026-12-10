@@ -4,7 +4,13 @@ const out = m => process.stdout.write(JSON.stringify(m) + '\n');
 out({ type: 'system', subtype: 'init', session_id: 'sess-1' });
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const m = JSON.parse(line);
-  if (m.type === 'user') {
+  if (m.type === 'user' && /plan/.test(JSON.stringify(m))) {     // plan mode: ask to leave it with a plan
+    out({ type: 'control_request', request_id: 'r2', request: { subtype: 'can_use_tool', tool_name: 'ExitPlanMode', input: { plan: '1. Do it.' } } });
+  } else if (m.type === 'control_response' && m.response.request_id === 'r2') {   // say back what the answer was
+    const r = m.response.response;
+    out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: r.behavior + ' ' + (r.updatedPermissions?.[0]?.mode ?? '') } } });
+    out({ type: 'result', subtype: 'success' });
+  } else if (m.type === 'user') {
     out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Writ' } } });
     out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ing.' } } });
     out({ type: 'stream_event', event: { type: 'content_block_stop' } });

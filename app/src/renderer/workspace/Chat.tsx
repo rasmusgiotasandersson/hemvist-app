@@ -47,6 +47,14 @@ function Row({ it, go, answer }: { it: Item; go: (href: string) => void; answer:
         {it.answer ? <div className="pa">{it.answer}</div>
           : <div className="pb">{it.options.map(o => <button key={o.id} className={o.id === 'allow' || /allow/i.test(o.label) && !/always/i.test(o.label) ? 'primary' : ''} onClick={() => answer(it.id, o.id)}>{o.label}</button>)}</div>}
       </div>);
+    case 'plan': return (
+      <div className="cplan">
+        <div className="lbl">The agent's plan</div>
+        <div className="ca"><Md text={it.text} go={go} /></div>
+        {it.answer ? <div className="pa">{it.answer}</div>
+          : <><div className="pb">{it.options.map(o => <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => answer(it.id, o.id)}>{o.label}</button>)}</div>
+            <div className="pd">Go ahead lets it make the changes without asking for each edit. To change the plan, choose Keep planning and write what you'd like different.</div></>}
+      </div>);
     case 'commit': return <div className="cc"><span className="ic">⎇</span><code>{it.sha}</code> {it.subject}</div>;
     case 'note': return <div className={'cn' + (it.error ? ' err' : '')}>{it.text}</div>;
     case 'item': return <div className="citem"><span className="lbl">From the plan</span><Inline text={it.text.split(/\s+→\s+/)[0]} go={go} /></div>;
@@ -83,7 +91,7 @@ function ChatPanel({ go }: { go: (href: string) => void }) {
       <div className="cbody">
         {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or start from an item in the plan. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
         {c?.items.map((it, i) => <Row key={i} it={it} go={go} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
-        {s.busy && !c?.items.some(i => i.t === 'perm' && !i.answer) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
+        {s.busy && !c?.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div>
       {away && <div className="cphone">
