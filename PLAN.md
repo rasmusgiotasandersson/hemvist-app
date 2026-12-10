@@ -12,7 +12,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Waiting on
 
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
-- Remove the `~/soredia` link once nothing uses it (Rasmus).
 - Decide where Hemvist's page lives: GitHub under Rasmus's account, or Rasmus's personal domain (Rasmus; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
 - Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 
