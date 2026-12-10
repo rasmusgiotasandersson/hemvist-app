@@ -1,6 +1,6 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
-import { renderDashboard } from './Overview';
+import { renderView } from './Overview';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -659,7 +659,7 @@ function load(p, text) {
     readonly = getText() !== text.replace(/\n*$/, '\n');
     if (readonly && editing) { forceText = true; return load(p, text); }
   } else setText(text);
-  $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true; $('#overview').hidden = true; $('#home').classList.remove('sel');
+  $('#editor').hidden = plain; $('#codewrap').hidden = !plain; $('#empty').hidden = true; $('#overview').hidden = true; navSel(null);
   if (plain) setCodeLang(p, text);
   $('#front').hidden = !frontMatter; $('#front pre').textContent = frontMatter.replace(/\n+$/, '');
   $('#views').hidden = !md; $('#v-rich').classList.toggle('on', md && !plain); $('#v-plain').classList.toggle('on', md && plain);
@@ -686,7 +686,7 @@ let mtime = null;
 async function openFile(p) {
   await save(true); await flushCommits();
   const res = await fetch('/api/file?path=' + q(p));
-  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#overview').hidden = true; $('#home').classList.remove('sel'); $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
+  if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#overview').hidden = true; navSel(null); $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
   if (!res.ok) throw new Error(res.status);
   const text = await res.text();
   mtime = (await (await api('/api/stat?path=' + q(p))).json()).mtime;
@@ -800,7 +800,7 @@ function afterDelete(path) {
   if (current === path) {      // close the document without letting a pending autosave bring the file back
     clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null;
     $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = $('#conflict').hidden = $('#front').hidden = true;
-    showOverview(); $('#status').textContent = 'Deleted ' + path + '.';
+    showView('overview'); $('#status').textContent = 'Deleted ' + path + '.';
   }
   loadTree(true);
 }
@@ -872,24 +872,30 @@ $('#editor').addEventListener('click', e => {
   const path = decodeURIComponent(new URL(href, 'http://x/' + current.split('/').map(encodeURIComponent).join('/')).pathname.slice(1));
   openFile(path.split('#')[0]).catch(() => { $('#status').textContent = 'link target not found'; });
 });
-// The start page, shown whenever no file is open: what the project is, its activity from git, and its README below.
+// The views, shown whenever no file is open: the overview (with the README below it), the plan, the decision log and
+// the deliverables. Each is drawn from the project's files and links to them; Overview.tsx draws them.
 const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-let readmeEditor = null;
-async function showOverview() {
+const VIEW_NAMES = { overview: 'Overview', plan: 'Plan', decisions: 'Decisions', deliverables: 'Deliverables' };
+let readmeEditor = null, currentView = 'overview';
+function navSel(v) { document.querySelectorAll('#nav .nv').forEach(r => r.classList.toggle('sel', r.dataset.view === v)); }
+// A link in a view opens its file; one with a scheme opens outside the app. Links in the root files are relative to the root.
+const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
+  : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
+async function showView(v = 'overview') {
   await save(true); await flushCommits();
-  clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null;
+  clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null; currentView = v;
   for (const id of ['editor', 'codewrap', 'tools', 'views', 'conflict', 'front', 'empty']) $('#' + id).hidden = true;
-  $('#overview').hidden = false; $('#home').classList.add('sel');
-  $('#path').textContent = 'Overview'; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
+  $('#overview').hidden = false; navSel(v);
+  $('#path').textContent = VIEW_NAMES[v]; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
   history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);
-  const [o, dl, plan] = await Promise.all(['/api/overview', '/api/deliverables', '/api/plan'].map(u => api(u).then(r => r.json())));
-  // A link in the plan opens its file; one with a scheme opens outside the app. Plan links are relative to the root.
-  const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
-    : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
-  renderDashboard($('#dash'), o, dl, plan, d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go);
-  // The README (or PROJECT.md when there is none) below the dashboard, read-only; Open takes you to the file itself.
+  const [o, dl, plan, decisions] = await Promise.all(['/api/overview', '/api/deliverables', '/api/plan', '/api/decisions'].map(u => api(u).then(r => r.json())));
+  if (currentView !== v || current) return;              // another view or a file was opened while this one loaded
+  const now = plan.sections.find(s => s.name === 'Now')?.items.length;
+  $('#nv-plan-ct').textContent = now ? String(now) : '';
+  renderView($('#dash'), v, { o, dl, plan, decisions }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView });
+  // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
-  const doc = ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
+  const doc = v === 'overview' && ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
   $('#rlabel').hidden = !doc; $('#ov-readme').hidden = !doc;
   if (!doc) return;
   $('#rlabel').innerHTML = `<span>${escH(doc)}</span><button id="ov-open">Open</button>`;
@@ -899,7 +905,71 @@ async function showOverview() {
   if (!readmeEditor) readmeEditor = new Editor({ element: $('#ov-readme'), extensions: extensions(), editable: false });
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
-$('#home').onclick = () => showOverview();
+const showOverview = () => showView('overview');
+document.querySelectorAll('#nav .nv').forEach(r => { r.onclick = () => showView(r.dataset.view); });
+const VIEW_KEYS = ['overview', 'plan', 'decisions', 'deliverables'];
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+  const v = VIEW_KEYS[Number(e.key) - 1];
+  if (v) { e.preventDefault(); showView(v); }
+});
+// The files can be folded away; the choice is remembered in this browser.
+function setFiles(open) { $('#files').hidden = !open; $('#filestoggle').textContent = (open ? '▾' : '▸') + ' Files'; $('#filestoggle').setAttribute('aria-expanded', String(open)); localStorage.setItem('files-open', open ? '1' : '0'); }
+$('#filestoggle').onclick = () => setFiles($('#files').hidden);
+setFiles(localStorage.getItem('files-open') !== '0');
+
+// Jump: ⌘K (or ⌘P) finds a view, a file or a plan item by typing. While you type in a document, ⌘K makes a link
+// instead, as in most editors; ⌘P still jumps.
+const allFiles = ns => ns.flatMap(n => n.dir ? allFiles(n.children) : [n.path]);
+let jumpItems = [], jumpSel = 0;
+async function openJump() {
+  const [tree, plan] = await Promise.all([api('/api/tree').then(r => r.json()), api('/api/plan').then(r => r.json())]);
+  const strip = t => t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').split(/\s+→\s+/)[0];
+  jumpItems = [
+    ...VIEW_KEYS.map((v, i) => ({ k: 'view', t: VIEW_NAMES[v], hint: '⌘' + (i + 1), run: () => showView(v) })),
+    ...plan.sections.flatMap(s => s.items.map(t => ({ k: s.name === 'Waiting on' ? 'waiting' : s.name.toLowerCase(), t: strip(t), run: () => showView('plan') }))),
+    // Files in hidden folders (.git, .claude and the like) stay out; the kit's own files are still in the tree.
+    ...allFiles(tree.children).filter(p => !p.split('/').slice(0, -1).some(d => d.startsWith('.'))).map(p => ({ k: 'file', t: p, run: () => openFile(p) })),
+  ];
+  jumpSel = 0; $('#jumpq').value = ''; $('#jump').hidden = false; drawJump(); $('#jumpq').focus();
+}
+// Every typed word must appear, in any order; views first, then plan items, then files, each kept in its order.
+function jumpShown() {
+  const words = $('#jumpq').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = jumpItems.filter(it => words.every(w => it.t.toLowerCase().includes(w) || it.k.includes(w)));
+  // Among files, a shallower path comes first, so PLAN.md shows before a copy of it deep in a folder.
+  const depth = it => it.k === 'file' ? it.t.split('/').length : 0;
+  return hits.map((it, i) => [it, i]).sort((a, b) => depth(a[0]) - depth(b[0]) || a[1] - b[1]).map(x => x[0]).slice(0, 60);
+}
+function drawJump() {
+  const l = jumpShown(); jumpSel = Math.min(jumpSel, Math.max(0, l.length - 1));
+  $('#jumpl').innerHTML = '';
+  if (!l.length) { $('#jumpl').innerHTML = '<div class="none">Nothing matches.</div>'; return; }
+  l.forEach((it, i) => {
+    const d = document.createElement('div'); d.className = 'jr' + (i === jumpSel ? ' sel' : ''); d.setAttribute('role', 'option');
+    d.innerHTML = `<span class="k">${escH(it.k)}</span><span class="t">${escH(it.t)}</span>`;
+    d.onmousedown = e => { e.preventDefault(); closeJump(); it.run(); };
+    $('#jumpl').append(d);
+  });
+  $('#jumpl').children[jumpSel]?.scrollIntoView({ block: 'nearest' });
+}
+function closeJump() { $('#jump').hidden = true; }
+$('#jumpq').addEventListener('input', () => { jumpSel = 0; drawJump(); });
+$('#jumpq').addEventListener('keydown', e => {
+  const l = jumpShown();
+  if (e.key === 'Escape') closeJump();
+  else if (e.key === 'Enter' && l[jumpSel]) { closeJump(); l[jumpSel].run(); }
+  else if (e.key === 'ArrowDown') { jumpSel = Math.min(jumpSel + 1, l.length - 1); drawJump(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { jumpSel = Math.max(jumpSel - 1, 0); drawJump(); e.preventDefault(); }
+});
+$('#jump').addEventListener('mousedown', e => { if (e.target === $('#jump')) closeJump(); });
+$('#jumpbtn').onclick = () => openJump();
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  const linking = editing && !plain && !readonly && current && document.activeElement?.closest?.('#editor');
+  if (k === 'p' || (k === 'k' && !linking)) { e.preventDefault(); e.stopImmediatePropagation(); openJump(); }
+}, true);
 $('#ov-readme').addEventListener('click', e => {      // links in the README open their targets, as in a document
   const a = e.target.closest('a'); if (!a) return;
   e.preventDefault();
@@ -907,6 +977,5 @@ $('#ov-readme').addEventListener('click', e => {      // links in the README ope
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return window.open(href, '_blank');
   openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
 });
-api('/api/tree').then(r => r.json()).then(t => { $('#homename').textContent = t.name; });
 drawView();
 loadTree(true).then(() => { const h = decodeURIComponent(location.hash.slice(1)); if (h) openFile(h).catch(e => { console.error('could not open', h, e); showOverview(); }); else showOverview(); });

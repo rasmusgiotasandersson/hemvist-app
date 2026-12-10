@@ -1,4 +1,5 @@
-// The top of a project's overview: what the project is, its plan, its deliverables and its activity from git.
+// The project window's views, drawn from the project's files: the overview, the plan, the decision log and the
+// deliverables. Each view links to the file it shows, so the files stay the place things live.
 // The README below it, and switching between overview and files, stay in workspace.ts for now.
 import { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -6,6 +7,7 @@ import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
 import type { KitStatus } from '../../main/kitupdate';
 import type { Plan } from '../../main/plan';
+import type { Decisions } from '../../main/decisions';
 
 const shortAgo = (t: number) => {   // t in milliseconds
   const s = (Date.now() - t) / 1000;
@@ -127,53 +129,95 @@ function Inline({ text, go }: { text: string; go: (href: string) => void }) {
 function Item({ text, n, go }: { text: string; n: number; go: (href: string) => void }) {
   const [main, link] = text.split(/\s+→\s+/, 2);
   const m = /^(.*?)\s*\(([^()]*)\)\.?$/.exec(main);
-  const what = m ? m[1].replace(/[.:]$/, '') : main, who = m?.[2];
+  const what = m ? m[1].replace(/[.:]$/, '') : main;
+  const [who, note] = m ? m[2].split(/;\s*/, 2) : [];   // "Rasmus; the agent brings the options": the tag, then a note
   return (
     <div className="item">
       <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={what} go={go} /></div>
-      {(who || link) && <div className="meta">{who && <span className="who">{who}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div>}
+      {(who || link) && <div className="meta">{who && <span className="who">{who}</span>}{note && <span className="note">{note}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div>}
     </div>
   );
 }
 
 // The project's PLAN.md as a board: Now, Next (in order), Waiting on and Later. The file stays the place to change it.
 function Board({ plan, go }: { plan: Plan; go: (href: string) => void }) {
+  if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
   return (
-    <div className="card plan"><div className="planhead"><h2>Plan</h2>{plan.exists && <button onClick={() => go('PLAN.md')}>Open PLAN.md</button>}</div>
-      {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>
-        : <div className="lanes">{plan.sections.map(s => {
-            return <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
-              <h3>{s.name}<span>{s.items.length || ''}</span></h3>
-              {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} />)}</div> : <div className="hint">Nothing here.</div>}
-            </section>;
-          })}</div>}
-    </div>
+    <div className="lanes">{plan.sections.map(s =>
+      <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
+        <h3>{s.name}<span>{s.items.length || ''}</span></h3>
+        {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} />)}</div> : <div className="hint">Nothing here.</div>}
+      </section>)}</div>
   );
 }
 
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
+export type View = 'overview' | 'plan' | 'decisions' | 'deliverables';
+export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions }
+export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void }
 
-function Dashboard({ o, dl, plan, open, go }: { o: Summary; dl: Manifest; plan: Plan; open: (d: Deliverable) => void; go: (href: string) => void }) {
+// A view's heading, with the file it is drawn from one click away: every view is a view of files.
+function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
+  return <div className="vhead"><h1>{title}</h1>{children}{file && <button onClick={() => go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show {file}</button>}</div>;
+}
+
+// The overview: a short summary that leads into the full views. What the project is, what is being worked on now,
+// its main outputs, and its activity from git.
+function Overview({ d, a }: { d: ViewData; a: Actions }) {
+  const { o, dl, plan } = d;
+  const now = plan.sections.find(s => s.name === 'Now')?.items ?? [];
+  const waiting = plan.sections.find(s => s.name === 'Waiting on')?.items.length ?? 0;
   const tiles: [string | number, string][] = o.isGit ? [[o.commits!, 'commits'], [o.recent!, 'in the last 30 days'],
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
-      <Board plan={plan} go={go} />
-      <Deliverables dl={dl} open={open} />
+      <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('plan')}>The whole plan{waiting ? ` · ${waiting} waiting` : ''}</button></div>
+        {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet.</div>
+          : now.length ? <div className="items row-items">{now.map((t, i) => <Item key={i} text={t} n={0} go={a.go} />)}</div>
+          : <div className="hint">Nothing is being worked on right now.</div>}
+      </div>
+      <Deliverables dl={dl} open={a.open} />
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
       {o.isGit && <Activity o={o} />}
-      <Reports dl={dl} open={open} />
       <Kit />
     </>
   );
 }
 
+function PlanView({ d, a }: { d: ViewData; a: Actions }) {
+  return <><Head title="Plan" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} /></>;
+}
+
+// The decision log, newest first as the file keeps it: what was decided, who made the call, why, and where it lives.
+function DecisionsView({ d, a }: { d: ViewData; a: Actions }) {
+  const { exists, entries } = d.decisions;
+  return (
+    <><Head title="Decisions" file={exists ? 'DECISIONS.md' : undefined} go={a.go} />
+      {!exists ? <div className="hint">No <code>DECISIONS.md</code> yet. It logs the calls that shape the project: when, who made each, what was decided and why.</div>
+        : !entries.length ? <div className="hint">No decisions logged yet.</div>
+        : <div className="decisions">{entries.map((e, i) => (
+            <div key={i} className="decision">
+              {e.date && <div className="dmeta"><span className="date">{e.date}</span><span className="who">{e.who}</span></div>}
+              <div className="what"><Inline text={e.what} go={a.go} /></div>
+              {e.why && <div className="why"><b>Why</b> <Inline text={e.why} go={a.go} /></div>}
+              {e.where && <div className="where"><Inline text={e.where} go={a.go} /></div>}
+            </div>))}</div>}
+    </>
+  );
+}
+
+function DeliverablesView({ d, a }: { d: ViewData; a: Actions }) {
+  return <><Head title="Deliverables" file={d.dl.manifest ? 'deliverables.toml' : undefined} go={a.go} /><Deliverables dl={d.dl} open={a.open} /><Reports dl={d.dl} open={a.open} /></>;
+}
+
+const VIEWS = { overview: Overview, plan: PlanView, decisions: DecisionsView, deliverables: DeliverablesView };
 const roots = new WeakMap<Element, Root>();
-export function renderDashboard(el: Element, o: Summary, dl: Manifest, plan: Plan, open: (d: Deliverable) => void, go: (href: string) => void) {
+export function renderView(el: Element, view: View, d: ViewData, a: Actions) {
   let root = roots.get(el);
   if (!root) { root = createRoot(el); roots.set(el, root); }
-  root.render(<Dashboard o={o} dl={dl} plan={plan} open={open} go={go} />);
+  const V = VIEWS[view];
+  root.render(<V d={d} a={a} />);
 }

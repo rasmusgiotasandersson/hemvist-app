@@ -1,12 +1,21 @@
 // The workspace's static markup; workspace.ts wires it up.
 export default `<div id="side">
+  <nav id="nav" aria-label="Views">
+    <button id="jumpbtn" title="Jump to a view, file or plan item (⌘K)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span>Jump to…</span><kbd>⌘K</kbd></button>
+    <div id="home" class="row nv" data-view="overview" title="The project's overview (⌘1)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 7 8 2.5 13.5 7v6.5h-3.5v-4h-4v4H2.5z"/></svg><span class="nm">Overview</span><kbd>⌘1</kbd></div>
+    <div class="row nv" data-view="plan" title="The plan, from PLAN.md (⌘2)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="7" rx="1"/><rect x="10.5" y="2.5" width="3.5" height="9" rx="1"/></svg><span class="nm">Plan</span><span class="ct" id="nv-plan-ct"></span><kbd>⌘2</kbd></div>
+    <div class="row nv" data-view="decisions" title="The decision log, from DECISIONS.md (⌘3)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2.5v11M4 13.5h8M3 5.5h10M3 5.5 1.5 9.5h3zM13 5.5l-1.5 4h3z"/></svg><span class="nm">Decisions</span><kbd>⌘3</kbd></div>
+    <div class="row nv" data-view="deliverables" title="Deliverables and reports, from deliverables.toml (⌘4)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11z"/><path d="M2.5 5 8 7.5 13.5 5M8 7.5v6"/></svg><span class="nm">Deliverables</span><kbd>⌘4</kbd></div>
+  </nav>
+  <div id="fileshead"><button id="filestoggle" aria-expanded="true" title="Show or hide the files">▾ Files</button></div>
+  <div id="files">
   <div id="bar">
     <button class="primary" id="note">+ Note</button>
     <button id="newfile" title="New file at a path">File</button>
     <button id="newdir" title="New folder">Folder</button>
   </div>
-  <div id="home" class="row" title="The project's overview"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2.5 7 8 2.5 13.5 7v6.5h-3.5v-4h-4v4H2.5z"/></svg><span class="nm" id="homename"></span></div>
   <div id="tree"></div>
+  </div>
 </div>
 <div id="main">
   <div id="head">
@@ -49,4 +58,5 @@ export default `<div id="side">
   <div id="dbtns"><button id="d-cancel">Cancel</button><button id="d-delete" class="danger">Delete</button></div>
 </div></div>
 <div id="ctxmenu" hidden role="menu"><button id="ctx-delete" role="menuitem">Delete…</button></div>
+<div id="jump" hidden><div id="jumpbox" role="dialog" aria-modal="true" aria-label="Jump to"><input id="jumpq" placeholder="Jump to a view, file or plan item…" autocomplete="off" spellcheck="false"><div id="jumpl" role="listbox"></div></div></div>
 <div id="pick" hidden><div id="pickbox"><input id="pickq" placeholder="Link to a document…" autocomplete="off"><div id="pickl"></div></div></div>`;
