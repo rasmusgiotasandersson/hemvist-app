@@ -83,11 +83,11 @@ export class Chat {
     if (!c) return;
     const info = this.agents.find(a => a.id === c.agent);
     if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(true); }
-    if (!c.items.length) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
+    if (!c.items.some(i => i.t === 'user')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
     c.items.push({ t: 'user', text });
     this.busy = true;
     this.before = head(this.dir);
-    if (!this.agent) this.agent = startAgent(info, this.dir, e => this.on(e), c.session);
+    if (!this.agent) { const a: Agent = startAgent(info, this.dir, e => { if (this.agent === a) this.on(e); }, c.session); this.agent = a; }
     this.agent.send(text);
     this.changed(true);
   }

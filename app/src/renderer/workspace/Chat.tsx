@@ -28,7 +28,7 @@ function Md({ text, go }: { text: string; go: (href: string) => void }) {
     else {
       const para: string[] = [];
       for (; i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*([-*+]|\d+[.)])\s+)/.test(lines[i]); i++) para.push(lines[i]);
-      blocks.push(<p key={blocks.length}><Inline text={para.join(' ')} go={go} /></p>);
+      blocks.push(<p key={blocks.length}>{para.map((t, k) => <span key={k}>{k > 0 && <br />}<Inline text={t} go={go} /></span>)}</p>);
     }
   }
   return <>{blocks}</>;

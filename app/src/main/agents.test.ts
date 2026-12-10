@@ -41,3 +41,12 @@ test('an ACP agent: session, text, a tool call, the agent\'s own permission opti
   expect(ev).toContainEqual({ kind: 'tool', id: 'c1', title: '', status: 'done' });
   expect(ev.at(-1)).toEqual({ kind: 'done', stop: 'end_turn' });
 });
+
+test('an agent the app closed reports no error for its exit', async () => {
+  const seen: AgentEvent[] = [];
+  const a = new ClaudeAgent(os.tmpdir(), e => seen.push(e), undefined, ['node', fixture('fake-claude.mjs')]);
+  await new Promise(r => setTimeout(r, 300));
+  a.close();
+  await new Promise(r => setTimeout(r, 300));
+  expect(seen.filter(e => e.kind === 'error')).toEqual([]);
+});

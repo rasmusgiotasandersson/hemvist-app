@@ -56,6 +56,8 @@ export class ClaudeAgent implements Agent {
   private pending = new Map<string, any>();      // permission id -> the request, until answered
   private textOpen = false;
   private seq = 0;
+  private closed = false;
+  private stopping = false;
   constructor(cwd: string, emit: (e: AgentEvent) => void, resume?: string, command = ['claude']) {
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
       '--permission-mode', 'default', '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
@@ -63,7 +65,7 @@ export class ClaudeAgent implements Agent {
     let err = '';
     this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
     this.child.on('error', e => emit({ kind: 'error', message: `Could not start Claude Code: ${e.message}` }));
-    this.child.on('exit', code => { if (code) emit({ kind: 'error', message: `Claude Code stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
+    this.child.on('exit', code => { if (code && !this.closed) emit({ kind: 'error', message: `Claude Code stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
     const endText = () => { if (this.textOpen) { this.textOpen = false; emit({ kind: 'text-end' }); } };
     lines(this.child, m => {
       if (m.type === 'system' && m.subtype === 'init' && m.session_id) emit({ kind: 'session', id: m.session_id });
@@ -83,12 +85,12 @@ export class ClaudeAgent implements Agent {
         if (r.permission_suggestions?.length) options.push({ id: 'always', label: 'Always allow' });
         options.push({ id: 'deny', label: 'Deny' });
         emit({ kind: 'permission', id, title: toolTitle(r.display_name ?? r.tool_name, r.input), detail: r.description ?? r.decision_reason ?? '', options });
-      } else if (m.type === 'result') { endText(); emit({ kind: 'done', stop: m.subtype === 'success' ? 'end_turn' : m.subtype }); }
+      } else if (m.type === 'result') { endText(); const stop = this.stopping ? 'cancelled' : m.subtype === 'success' ? 'end_turn' : m.subtype; this.stopping = false; emit({ kind: 'done', stop }); }
     });
   }
   private write(m: unknown) { if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify(m) + '\n'); }
-  send(text: string) { this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }); }
-  stop() { this.write({ type: 'control_request', request_id: 'stop-' + ++this.seq, request: { subtype: 'interrupt' } }); }
+  send(text: string) { this.stopping = false; this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }); }
+  stop() { this.stopping = true; this.write({ type: 'control_request', request_id: 'stop-' + ++this.seq, request: { subtype: 'interrupt' } }); }
   answer(id: string, option: string) {
     const m = this.pending.get(id);
     if (!m) return;
@@ -97,7 +99,7 @@ export class ClaudeAgent implements Agent {
       : { behavior: 'allow', updatedInput: m.request.input, ...(option === 'always' ? { updatedPermissions: m.request.permission_suggestions } : {}) };
     this.write({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
   }
-  close() { this.child.stdin?.end(); this.child.kill(); }
+  close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
 // An agent that speaks ACP: JSON-RPC over stdio. Tried with the Claude ACP adapter in scratch/acp-prototype/.
@@ -108,12 +110,13 @@ export class AcpAgent implements Agent {
   private pending = new Map<string, number>();   // permission id -> the JSON-RPC id to answer
   private session: Promise<string>;
   private textOpen = false;
+  private closed = false;
   constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string) {
     this.child = spawn(command[0], command.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
     this.child.on('error', e => emit({ kind: 'error', message: `Could not start the agent: ${e.message}` }));
-    this.child.on('exit', code => { if (code) emit({ kind: 'error', message: `The agent stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
+    this.child.on('exit', code => { if (code && !this.closed) emit({ kind: 'error', message: `The agent stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
     lines(this.child, m => this.receive(m));
     this.session = (async () => {
       const init = await this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
@@ -167,7 +170,7 @@ export class AcpAgent implements Agent {
     this.pending.delete(id);
     this.write({ id: rpc, result: { outcome: { outcome: 'selected', optionId: option } } });
   }
-  close() { this.child.stdin?.end(); this.child.kill(); }
+  close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
 export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string): Agent {
