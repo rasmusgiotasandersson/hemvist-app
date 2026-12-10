@@ -114,5 +114,5 @@ The owner's response: A feels least right. The marks of B and C both appeal, tho
 
 ## Open
 
-- Registering hemvist.ai, the owner's.
+- Where Hemvist's page lives: on GitHub (the `hemvist` account is taken, so under the owner's) or on the owner's personal domain. hemvist.ai is not being registered for now; it costs more than a hobby project warrants.
 
