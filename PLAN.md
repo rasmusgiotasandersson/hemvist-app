@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Apply the Grove brand to the app: colours for light and dark mode, mark C as the icon, monospace for facts (agent, own session, branch `grove-app-style`). → [brand/brand.md](brand/brand.md)
 - Prototype one agent protocol for Claude Code and Codex, and recommend how the app talks to agents (agent, own session, branch `acp-prototype`). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
 
 ## Next

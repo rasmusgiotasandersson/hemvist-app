@@ -35,7 +35,10 @@ const IMG = 'hemvist-img';
 const imageKeys = new Map<string, string>();                  // key -> project folder
 protocol.registerSchemesAsPrivileged([{ scheme: IMG, privileges: { standard: true, secure: true } }]);
 
-const frame = () => ({ titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 }, backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0d14' : '#ebe9e4' });
+// The app's icon is mark C (resources/icon.svg, rendered to icon.png); macOS takes it for the Dock, other systems per window.
+const ICON = path.join(APP_ROOT, 'resources', 'icon.png');
+// The window's colour before its page paints: Grove's frame, birch by day and the lake at night.
+const frame = () => ({ titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 14 }, icon: ICON, backgroundColor: nativeTheme.shouldUseDarkColors ? '#111a1f' : '#f2f2ec' });
 const webPreferences = { preload: path.join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true };
 function load(win: BrowserWindow, page: string, query: Record<string, string> = {}) {
   const dev = process.env.ELECTRON_RENDERER_URL;
@@ -65,7 +68,7 @@ function openProject(dir: string) {
 // Deliverables get windows of their own, in a separate session, so their pages share nothing with the app's.
 const ui = {
   window(title: string) {
-    const win = new BrowserWindow({ width: 1280, height: 860, title, backgroundColor: '#0a0d14',
+    const win = new BrowserWindow({ width: 1280, height: 860, title, icon: ICON, backgroundColor: '#111a1f',
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: 'persist:deliverables' } });
     win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
     win.on('page-title-updated', e => e.preventDefault());
@@ -128,6 +131,7 @@ ipcMain.handle('project:deliverable', async (e, index: number) => {     // an in
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'darwin') app.dock?.setIcon(ICON);
   registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
   runner = new Runner(registry, ui);
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
