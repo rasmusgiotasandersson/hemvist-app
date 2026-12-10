@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- The project window's navigation: one sidebar with the views on top (Overview, Plan, Decisions, Deliverables) and the files below, ⌘K to jump to any view, file or plan item, and ⌘1 onwards for the views (agent). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 
 ## Next
 
