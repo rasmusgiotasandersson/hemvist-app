@@ -14,6 +14,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
+- Decide how a project window hangs together: how to move between the overview, the plan, the decision log, deliverables, files and the chat (owner; the agent leads it, with options and a recommendation). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app)
 - Restart the agent-protocol prototype session: it stopped with a failure on 10 December, before doing any work (owner).
 - Remove the `~/soredia` link once nothing uses it (owner).
 - Decide the agent protocol from the prototype's recommendation (owner; the agent brings it). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
