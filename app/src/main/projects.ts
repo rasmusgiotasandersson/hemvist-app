@@ -92,6 +92,22 @@ export function readPin(dir: string): { url: string | null; commit: string | nul
 }
 
 // The first paragraph of PROJECT.md that is prose (not a heading, list, table, quote, code or comment), without markup.
+// What a project is called on screen: the heading of its PROJECT.md when it has one of its own, else its folder name
+// written as a title ("my-app" becomes "My App"). Folder names are for the file system.
+const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'vs', 'with']);
+export function titleCase(folder: string): string {
+  const words = folder.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_.-]+/).filter(Boolean);
+  return words.map((w, i) => w !== w.toLowerCase() ? w
+    : i > 0 && i < words.length - 1 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)).join(' ');
+}
+export function displayName(dir: string): string {
+  try {
+    const h = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8').match(/^#\s+(.+)$/m)?.[1].trim();
+    if (h && h !== 'PROJECT.md') return h;
+  } catch {}
+  return titleCase(path.basename(dir));
+}
+
 export function summaryLine(dir: string): string | null {
   let text: string;
   try { text = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8'); } catch { return null; }
@@ -115,11 +131,7 @@ const DAY = 864e5;
 // What the home view and a project's overview show about it, all read from git and the folder.
 export async function summary(dir: string, now = Date.now()): Promise<Summary> {
   const name = path.basename(dir);
-  const s: Summary = { dir, name, title: name, summary: summaryLine(dir), pin: readPin(dir), oldKit: oldKit(dir), isGit: false };
-  try {
-    const h = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8').match(/^#\s+(.+)$/m)?.[1].trim();
-    if (h && h !== 'PROJECT.md') s.title = h;
-  } catch {}
+  const s: Summary = { dir, name, title: displayName(dir), summary: summaryLine(dir), pin: readPin(dir), oldKit: oldKit(dir), isGit: false };
   const log = await git(dir, ['log', `--format=%ct${SEP}%s${SEP}%(trailers:key=Co-Authored-By,valueonly,separator=;)`]);
   if (log === null) return s;
   s.isGit = true;

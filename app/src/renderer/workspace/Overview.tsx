@@ -96,7 +96,7 @@ function Dashboard({ o, dl, open }: { o: Summary; dl: Manifest; open: (d: Delive
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
-      <h1>{o.name}</h1>
+      <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
       <Deliverables dl={dl} open={open} />
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>

@@ -6,7 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { parse } from 'smol-toml';
-import type { Registry } from './projects';
+import { displayName, type Registry } from './projects';
 
 export const MANIFEST = 'deliverables.toml';
 
@@ -88,7 +88,7 @@ export class Runner {
     const have = this.open.get(key);
     if (have && !have.w.destroyed()) return have.w.focus();
     const inside = (p: string) => p === dir || p.startsWith(dir + path.sep);
-    const title = `${d.name} — ${path.basename(dir)}`;
+    const title = `${d.name} — ${displayName(dir)}`;
     if (d.kind === 'page') {
       const file = path.resolve(dir, d.open);
       if (!inside(file)) throw new Error(`${d.open} is outside the project`);

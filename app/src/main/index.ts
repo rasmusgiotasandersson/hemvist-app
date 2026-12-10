@@ -3,7 +3,7 @@ import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } fro
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { discover, isProject, Registry, summary } from './projects';
+import { discover, displayName, isProject, Registry, summary } from './projects';
 import { handle, image } from './workspace';
 import { deliverables, Runner } from './deliverables';
 import { Kit } from './kit';
@@ -52,7 +52,7 @@ function openHome() {
 function openProject(dir: string) {
   const have = projectWindows.get(dir);
   if (have && !have.isDestroyed()) return have.focus();
-  const win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, title: path.basename(dir), ...frame(), webPreferences });
+  const win = new BrowserWindow({ width: 1280, height: 860, minWidth: 720, minHeight: 480, title: displayName(dir), ...frame(), webPreferences });
   projectWindows.set(dir, win);
   const key = crypto.randomBytes(16).toString('hex');
   imageKeys.set(key, dir);
@@ -88,7 +88,7 @@ ipcMain.handle('projects:add', async () => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory'], message: 'Choose a project folder' });
   if (r.canceled || !r.filePaths[0]) return null;
   const dir = r.filePaths[0];
-  if (!isProject(dir)) return { error: `${path.basename(dir)} is not a project: it has no .hemvist/ kit.` };
+  if (!isProject(dir)) return { error: `${displayName(dir)} is not a project: it has no .hemvist/ kit.` };
   registry.add(dir);
   return { dir };
 });

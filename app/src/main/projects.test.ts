@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { discover, oldKit, Registry, summary, summaryLine } from './projects';
+import { discover, oldKit, Registry, summary, summaryLine, titleCase } from './projects';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
 
@@ -60,4 +60,12 @@ test('summary line is the first prose paragraph of PROJECT.md, without markup', 
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'PROJECT.md'), '# PROJECT.md\n\n## What\n\n- a list\n\n**Seating** helps with [plans](x.md) and `code`.\nSecond line.\n\nLater.\n');
   assert.strictEqual(summaryLine(dir), 'Seating helps with plans and code. Second line.');
+});
+
+test('a folder name is shown as a title', () => {
+  assert.strictEqual(titleCase('my-app'), 'My App');
+  assert.strictEqual(titleCase('my_project'), 'My Project');
+  assert.strictEqual(titleCase('state-of-the-art'), 'State of the Art');
+  assert.strictEqual(titleCase('myGPTNotes'), 'My GPTNotes');
+  assert.strictEqual(titleCase('hemvist'), 'Hemvist');
 });
