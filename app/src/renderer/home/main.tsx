@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useState } from 'react';
 import type { Summary } from '../../main/projects';
 import TitleBar from '../TitleBar';
+import Mark from '../Mark';
 import { ago, repoName, tilde } from '../format';
 import '../app.css';
 import './home.css';
@@ -100,7 +101,7 @@ function Home() {
   return (
     <>
       <TitleBar>
-        <span className="title">Hemvist</span>
+        <span className="wm"><Mark /><span className="title">Hemvist</span></span>
         <span className="spacer" />
         <button title="Look for projects under your home folder" onClick={async () => {
           const fresh: string[] = await window.cp.scan();

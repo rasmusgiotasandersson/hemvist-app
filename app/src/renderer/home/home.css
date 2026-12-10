@@ -1,14 +1,15 @@
 main { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .head { display: flex; align-items: baseline; gap: 12px; margin: 0 auto 18px; max-width: 1180px; }
-.head h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.head h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -.02em; }
+.head .muted { font-family: var(--mono); font-size: 13px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; max-width: 1180px; margin: 0 auto; }
 .card { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 8px; min-height: 172px; }
 .card:hover { border-color: var(--accent); }
-.card h2 { font-size: 16px; margin: 0; font-weight: 620; line-height: 1.3; padding-right: 48px; }
-.card .path { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card h2 { font-size: 16px; margin: 0; font-weight: 620; letter-spacing: -.01em; line-height: 1.3; padding-right: 48px; }
+.card .path { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .last { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: 2.9em; }
-.card .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: auto; }
+.card .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 11.5px var(--mono); color: var(--muted); margin-top: auto; }
 .card .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 .chip.warn { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
@@ -25,7 +26,7 @@ main { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .dlgbox h3 { margin: 0; font-size: 17px; }
 .dlgbox label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 560; }
 .dlgbox input { font: inherit; font-weight: 400; color: inherit; background: var(--side, var(--bg)); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; min-width: 0; }
-.dlgbox input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dlgbox input:focus { outline: 2px solid var(--link); outline-offset: -1px; }
 .dlgbox .row { display: flex; gap: 8px; } .dlgbox .row input { flex: 1; }
 .dlgbox small { font-weight: 400; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .dlgbox .err { margin: 0; color: var(--warn); font-size: 13px; white-space: pre-wrap; }
