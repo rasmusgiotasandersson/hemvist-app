@@ -1,6 +1,7 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
 import { renderView } from './Overview';
+import { renderChat } from './Chat';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -892,7 +893,7 @@ async function showView(v = 'overview') {
   if (currentView !== v || current) return;              // another view or a file was opened while this one loaded
   const now = plan.sections.find(s => s.name === 'Now')?.items.length;
   $('#nv-plan-ct').textContent = now ? String(now) : '';
-  renderView($('#dash'), v, { o, dl, plan, decisions }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView });
+  renderView($('#dash'), v, { o, dl, plan, decisions }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: startChat });
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = v === 'overview' && ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
@@ -906,6 +907,19 @@ async function showView(v = 'overview') {
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
 const showOverview = () => showView('overview');
+// The chat panel stays open across views and files; ⌘J or the Chat button shows and hides it, remembered in this browser.
+function setChat(open) {
+  $('#chat').hidden = !open; $('#chatbtn').setAttribute('aria-pressed', String(open)); localStorage.setItem('chat-open', open ? '1' : '0');
+  if (open) renderChat($('#chat'), go);
+}
+// Starting from a plan item: the panel opens with a first message about it, for the person to send or change.
+function startChat(item) {
+  setChat(true);
+  renderChat($('#chat'), go, `Let's work on this item from PLAN.md: ${item}`);
+}
+$('#chatbtn').onclick = () => setChat($('#chat').hidden);
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setChat($('#chat').hidden); } });
+setChat(localStorage.getItem('chat-open') === '1');
 document.querySelectorAll('#nav .nv').forEach(r => { r.onclick = () => showView(r.dataset.view); });
 const VIEW_KEYS = ['overview', 'plan', 'decisions', 'deliverables'];
 document.addEventListener('keydown', e => {

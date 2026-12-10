@@ -10,6 +10,7 @@ import { Kit } from './kit';
 import { kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
 import { readSettings, setEager } from './person';
+import { Chat, Store } from './chat';
 import fs from 'node:fs';
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
@@ -29,6 +30,8 @@ else {
 const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
 const kit = new Kit(APP_ROOT);
 let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
+let chatStore: Store;
+const chats = new Map<string, Chat>();                        // project folder -> its chat, while its window is open
 const projectWindows = new Map<string, BrowserWindow>();      // project folder -> its window
 // Images in documents load from hemvist-img://<key>/<path>. Each open project gets a random key, so a page can reach
 // only the images of its own project, and only while its window is open.
@@ -61,7 +64,7 @@ function openProject(dir: string) {
   const key = crypto.randomBytes(16).toString('hex');
   imageKeys.set(key, dir);
   load(win, 'project.html', { dir });
-  win.on('closed', () => { projectWindows.delete(dir); imageKeys.delete(key); runner.closeProject(dir); });
+  win.on('closed', () => { projectWindows.delete(dir); imageKeys.delete(key); runner.closeProject(dir); chats.get(dir)?.close(); chats.delete(dir); });
   // Links that leave the project (docs, GitHub) open in the person's browser, not inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
@@ -127,6 +130,24 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
 // The project's kit against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:kit', e => { const d = byWindow(e); return d ? kitStatus(d) : null; });
 ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
+// The chat panel: a project window talks only to its own project's chat, and the chat pushes its state back.
+function chatFor(e: Electron.IpcMainInvokeEvent) {
+  const dir = byWindow(e);
+  if (!dir) return null;
+  let c = chats.get(dir);
+  if (!c) {
+    const wc = e.sender;
+    c = new Chat(dir, chatStore, s => { if (!wc.isDestroyed()) wc.send('chat:state', s); });
+    chats.set(dir, c);
+  }
+  return c;
+}
+ipcMain.handle('chat:state', e => chatFor(e)?.state() ?? null);
+ipcMain.handle('chat:new', (e, agent: string) => chatFor(e)?.newConversation(String(agent)));
+ipcMain.handle('chat:open', (e, id: string) => chatFor(e)?.open(String(id)));
+ipcMain.handle('chat:send', (e, text: string) => chatFor(e)?.send(String(text)));
+ipcMain.handle('chat:stop', e => chatFor(e)?.stop());
+ipcMain.handle('chat:answer', (e, id: string, option: string) => chatFor(e)?.answer(String(id), String(option)));
 ipcMain.handle('project:deliverable', async (e, index: number) => {     // an index into the project's own manifest, never a command
   const dir = byWindow(e);
   if (!dir) return;
@@ -139,6 +160,7 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.setIcon(ICON);
   registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
   runner = new Runner(registry, ui);
+  chatStore = new Store(path.join(app.getPath('userData'), 'conversations'));
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
     registry.adopt(discover());
     registry.data.scanned = true;
@@ -156,4 +178,4 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHome(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { runner?.stopAll(); kit.stop(); });
+app.on('before-quit', () => { runner?.stopAll(); kit.stop(); for (const c of chats.values()) c.close(); });

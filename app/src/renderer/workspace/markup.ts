@@ -22,6 +22,7 @@ export default `<div id="side">
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
     <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden>Revert</button><button id="cancel" hidden title="Undo everything since you pressed Edit, and stop editing">Cancel</button><button id="done" hidden title="Stop editing and keep your changes (Esc)">Done</button>
+    <button id="chatbtn" title="Talk to an agent about this project (⌘J)" aria-pressed="false">Chat</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
     <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
@@ -48,6 +49,7 @@ export default `<div id="side">
   <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
   <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
+<div id="chat" hidden></div>
 <div id="fdialog" hidden><div id="fbox" role="dialog" aria-modal="true" aria-labelledby="ftitle">
   <div id="ftitle"></div><p id="fbody"></p>
   <div id="fchoose"><button id="f-edit">Edit the formula</button><button id="f-off">Turn off the formula</button><button id="f-cancel">Cancel</button></div>

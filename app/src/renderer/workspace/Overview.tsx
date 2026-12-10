@@ -108,7 +108,7 @@ function Kit() {
 }
 
 // Inline markdown in a plan item: links (which open their file), code and bold. Built as elements, never as HTML.
-function Inline({ text, go }: { text: string; go: (href: string) => void }) {
+export function Inline({ text, go }: { text: string; go: (href: string) => void }) {
   const parts: React.ReactNode[] = [];
   const re = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
   let last = 0, m: RegExpExecArray | null;
@@ -126,7 +126,7 @@ function Inline({ text, go }: { text: string; go: (href: string) => void }) {
 
 // One plan item as a card. The kit's line format is "What it is (who holds it). → link": the card shows what it is,
 // with who holds it and the link below; a line in any other shape is shown as written.
-function Item({ text, n, go }: { text: string; n: number; go: (href: string) => void }) {
+function Item({ text, n, go, chat }: { text: string; n: number; go: (href: string) => void; chat?: (item: string) => void }) {
   const [main, link] = text.split(/\s+→\s+/, 2);
   const m = /^(.*?)\s*\(([^()]*)\)\.?$/.exec(main);
   const what = m ? m[1].replace(/[.:]$/, '') : main;
@@ -135,18 +135,19 @@ function Item({ text, n, go }: { text: string; n: number; go: (href: string) => 
     <div className="item">
       <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={what} go={go} /></div>
       {(who || link) && <div className="meta">{who && <span className="who">{who}</span>}{note && <span className="note">{note}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div>}
+      {chat && <button className="start" title="Open the chat with a first message about this item" onClick={() => chat(text.split(/\s+→\s+/)[0])}>Start in chat</button>}
     </div>
   );
 }
 
 // The project's PLAN.md as a board: Now, Next (in order), Waiting on and Later. The file stays the place to change it.
-function Board({ plan, go }: { plan: Plan; go: (href: string) => void }) {
+function Board({ plan, go, chat }: { plan: Plan; go: (href: string) => void; chat?: (item: string) => void }) {
   if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
   return (
     <div className="lanes">{plan.sections.map(s =>
       <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
         <h3>{s.name}<span>{s.items.length || ''}</span></h3>
-        {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} />)}</div> : <div className="hint">Nothing here.</div>}
+        {s.items.length ? <div className="items">{s.items.map((t, i) => <Item key={i} text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} chat={s.name === 'Later' ? undefined : chat} />)}</div> : <div className="hint">Nothing here.</div>}
       </section>)}</div>
   );
 }
@@ -154,7 +155,7 @@ function Board({ plan, go }: { plan: Plan; go: (href: string) => void }) {
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
 export type View = 'overview' | 'plan' | 'decisions' | 'deliverables';
 export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions }
-export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void }
+export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void }
 
 // A view's heading, with the file it is drawn from one click away: every view is a view of files.
 function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
@@ -175,7 +176,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
       {o.summary && <p className="sum">{o.summary}</p>}
       <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('plan')}>The whole plan{waiting ? ` · ${waiting} waiting` : ''}</button></div>
         {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet.</div>
-          : now.length ? <div className="items row-items">{now.map((t, i) => <Item key={i} text={t} n={0} go={a.go} />)}</div>
+          : now.length ? <div className="items row-items">{now.map((t, i) => <Item key={i} text={t} n={0} go={a.go} chat={a.chat} />)}</div>
           : <div className="hint">Nothing is being worked on right now.</div>}
       </div>
       <Deliverables dl={dl} open={a.open} />
@@ -188,7 +189,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
 }
 
 function PlanView({ d, a }: { d: ViewData; a: Actions }) {
-  return <><Head title="Plan" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} /></>;
+  return <><Head title="Plan" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} /></>;
 }
 
 // The decision log, newest first as the file keeps it: what was decided, who made the call, why, and where it lives.

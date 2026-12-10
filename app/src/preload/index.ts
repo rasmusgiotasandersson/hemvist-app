@@ -22,6 +22,15 @@ const api = {
   deliverable: call('project:deliverable'),
   kit: call('project:kit'),
   kitUpdate: call('project:kit-update'),
+  chat: {
+    state: call('chat:state'),
+    newConversation: call('chat:new'),
+    open: call('chat:open'),
+    send: call('chat:send'),
+    stop: call('chat:stop'),
+    answer: call('chat:answer'),
+    onState: (f: (s: unknown) => void) => { const h = (_: unknown, s: unknown) => f(s); ipcRenderer.on('chat:state', h); return () => { ipcRenderer.removeListener('chat:state', h); }; },
+  },
   platform: process.platform,
 };
 contextBridge.exposeInMainWorld('cp', api);

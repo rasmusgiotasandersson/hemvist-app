@@ -1,0 +1,18 @@
+// Stands in for `claude` in its streaming mode, for tests: one turn with text, a tool call that asks permission, and a result.
+import readline from 'node:readline';
+const out = m => process.stdout.write(JSON.stringify(m) + '\n');
+out({ type: 'system', subtype: 'init', session_id: 'sess-1' });
+readline.createInterface({ input: process.stdin }).on('line', line => {
+  const m = JSON.parse(line);
+  if (m.type === 'user') {
+    out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Writ' } } });
+    out({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'ing.' } } });
+    out({ type: 'stream_event', event: { type: 'content_block_stop' } });
+    out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Write', input: { file_path: 'a.txt' } }] } });
+    out({ type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: 'a.txt' } } });
+  } else if (m.type === 'control_response') {
+    const allowed = m.response.response.behavior === 'allow';
+    out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', is_error: !allowed }] } });
+    out({ type: 'result', subtype: 'success' });
+  }
+});

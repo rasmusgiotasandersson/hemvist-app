@@ -1,0 +1,175 @@
+// The agents a conversation can run, each behind one interface the chat panel uses. Claude runs as the person's own
+// `claude` program, unmodified, in its streaming mode: Anthropic's terms leave that open on the person's own sign-in,
+// and not its Agent SDK adapter (see PROJECT.md, "Open for the app"). Other agents speak the Agent Client Protocol
+// (ACP) over stdio. The app never shows a vendor's sign-in and never reads a token: each agent uses the sign-in the
+// person made in that agent's own program.
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import readline from 'node:readline';
+
+// What an agent reports, already in the shape the panel draws.
+export type AgentEvent =
+  | { kind: 'text'; text: string }                                   // more of the agent's reply
+  | { kind: 'text-end' }                                             // the current block of text is complete
+  | { kind: 'tool'; id: string; title: string; status: 'running' | 'done' | 'failed' }
+  | { kind: 'permission'; id: string; title: string; detail: string; options: { id: string; label: string }[] }
+  | { kind: 'session'; id: string }                                  // the agent's own id for resuming later
+  | { kind: 'done'; stop: string }                                   // the turn is over: end_turn, cancelled, ...
+  | { kind: 'error'; message: string };
+
+export interface Agent {
+  send(text: string): void;
+  stop(): void;                       // cancel the current turn
+  answer(permissionId: string, optionId: string): void;
+  close(): void;
+}
+
+export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[] }
+
+const has = (cmd: string) => { try { execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }); return true; } catch { return false; } };
+
+// The agents installed on this computer, found the way a terminal would find them.
+export function installedAgents(): AgentInfo[] {
+  const list: AgentInfo[] = [];
+  if (has('claude')) list.push({ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] });
+  if (has('codex')) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', '@agentclientprotocol/codex-acp'] });
+  if (has('gemini')) list.push({ id: 'gemini', name: 'Gemini CLI', protocol: 'acp', command: ['gemini', '--experimental-acp'] });
+  return list;
+}
+
+// A short title for a tool call: its name and the one argument that says what it touches.
+export function toolTitle(name: string, input: any): string {
+  const arg = input?.file_path ?? input?.path ?? input?.command ?? input?.pattern ?? input?.url ?? input?.query ?? input?.description;
+  const short = typeof arg === 'string' ? arg.replace(/\s+/g, ' ').slice(0, 120) : '';
+  return short ? `${name} ${short}` : name;
+}
+
+function lines(child: ChildProcess, on: (msg: any) => void) {
+  readline.createInterface({ input: child.stdout! }).on('line', line => {
+    let m: any; try { m = JSON.parse(line); } catch { return; }
+    on(m);
+  });
+}
+
+// Claude Code in its streaming mode: messages in and out as JSON lines, permission requests over the same pipe.
+export class ClaudeAgent implements Agent {
+  private child: ChildProcess;
+  private pending = new Map<string, any>();      // permission id -> the request, until answered
+  private textOpen = false;
+  private seq = 0;
+  constructor(cwd: string, emit: (e: AgentEvent) => void, resume?: string, command = ['claude']) {
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+      '--permission-mode', 'default', '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
+    this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let err = '';
+    this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
+    this.child.on('error', e => emit({ kind: 'error', message: `Could not start Claude Code: ${e.message}` }));
+    this.child.on('exit', code => { if (code) emit({ kind: 'error', message: `Claude Code stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
+    const endText = () => { if (this.textOpen) { this.textOpen = false; emit({ kind: 'text-end' }); } };
+    lines(this.child, m => {
+      if (m.type === 'system' && m.subtype === 'init' && m.session_id) emit({ kind: 'session', id: m.session_id });
+      else if (m.type === 'stream_event') {
+        const ev = m.event;
+        if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { this.textOpen = true; emit({ kind: 'text', text: ev.delta.text }); }
+        else if (ev?.type === 'content_block_stop') endText();
+      } else if (m.type === 'assistant') {
+        for (const b of m.message?.content ?? []) if (b.type === 'tool_use') { endText(); emit({ kind: 'tool', id: b.id, title: toolTitle(b.name, b.input), status: 'running' }); }
+      } else if (m.type === 'user') {
+        for (const b of m.message?.content ?? []) if (b.type === 'tool_result') emit({ kind: 'tool', id: b.tool_use_id, title: '', status: b.is_error ? 'failed' : 'done' });
+      } else if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
+        endText();
+        const id = 'p' + ++this.seq, r = m.request;
+        this.pending.set(id, m);
+        const options = [{ id: 'allow', label: 'Allow once' }];
+        if (r.permission_suggestions?.length) options.push({ id: 'always', label: 'Always allow' });
+        options.push({ id: 'deny', label: 'Deny' });
+        emit({ kind: 'permission', id, title: toolTitle(r.display_name ?? r.tool_name, r.input), detail: r.description ?? r.decision_reason ?? '', options });
+      } else if (m.type === 'result') { endText(); emit({ kind: 'done', stop: m.subtype === 'success' ? 'end_turn' : m.subtype }); }
+    });
+  }
+  private write(m: unknown) { if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify(m) + '\n'); }
+  send(text: string) { this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }); }
+  stop() { this.write({ type: 'control_request', request_id: 'stop-' + ++this.seq, request: { subtype: 'interrupt' } }); }
+  answer(id: string, option: string) {
+    const m = this.pending.get(id);
+    if (!m) return;
+    this.pending.delete(id);
+    const response = option === 'deny' ? { behavior: 'deny', message: 'The person declined this.' }
+      : { behavior: 'allow', updatedInput: m.request.input, ...(option === 'always' ? { updatedPermissions: m.request.permission_suggestions } : {}) };
+    this.write({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
+  }
+  close() { this.child.stdin?.end(); this.child.kill(); }
+}
+
+// An agent that speaks ACP: JSON-RPC over stdio. Tried with the Claude ACP adapter in scratch/acp-prototype/.
+export class AcpAgent implements Agent {
+  private child: ChildProcess;
+  private nextId = 1;
+  private waiting = new Map<number, (r: any) => void>();
+  private pending = new Map<string, number>();   // permission id -> the JSON-RPC id to answer
+  private session: Promise<string>;
+  private textOpen = false;
+  constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string) {
+    this.child = spawn(command[0], command.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let err = '';
+    this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
+    this.child.on('error', e => emit({ kind: 'error', message: `Could not start the agent: ${e.message}` }));
+    this.child.on('exit', code => { if (code) emit({ kind: 'error', message: `The agent stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
+    lines(this.child, m => this.receive(m));
+    this.session = (async () => {
+      const init = await this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
+      if (resume && init?.agentCapabilities?.loadSession) { await this.request('session/load', { sessionId: resume, cwd, mcpServers: [] }); return resume; }
+      const s = await this.request('session/new', { cwd, mcpServers: [] });
+      emit({ kind: 'session', id: s.sessionId });
+      return s.sessionId as string;
+    })();
+    this.session.catch(e => emit({ kind: 'error', message: `The agent did not start a session: ${e?.message ?? e}` }));
+  }
+  private write(m: unknown) { if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m as object }) + '\n'); }
+  private request(method: string, params: unknown): Promise<any> {
+    return new Promise((ok, fail) => {
+      const id = this.nextId++;
+      this.waiting.set(id, r => r.error ? fail(new Error(r.error.message)) : ok(r.result));
+      this.write({ id, method, params });
+    });
+  }
+  private endText() { if (this.textOpen) { this.textOpen = false; this.emit({ kind: 'text-end' }); } }
+  private receive(m: any) {
+    if (m.id !== undefined && !m.method) { this.waiting.get(m.id)?.(m); this.waiting.delete(m.id); return; }
+    if (m.method === 'session/update') {
+      const u = m.params.update;
+      if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') { this.textOpen = true; this.emit({ kind: 'text', text: u.content.text }); }
+      else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
+        this.endText();
+        const status = u.status === 'completed' ? 'done' : u.status === 'failed' ? 'failed' : 'running';
+        this.emit({ kind: 'tool', id: u.toolCallId, title: u.title ?? '', status });
+      }
+      return;
+    }
+    if (m.method === 'session/request_permission') {
+      this.endText();
+      const id = 'p' + m.id;
+      this.pending.set(id, m.id);
+      this.emit({ kind: 'permission', id, title: m.params.toolCall?.title ?? 'The agent asks to go on', detail: '',
+        options: m.params.options.map((o: any) => ({ id: o.optionId, label: o.name })) });
+      return;
+    }
+    if (m.id !== undefined) this.write({ id: m.id, error: { code: -32601, message: 'not offered by this client' } });
+  }
+  send(text: string) {
+    this.session.then(sessionId => this.request('session/prompt', { sessionId, prompt: [{ type: 'text', text }] }))
+      .then(r => { this.endText(); this.emit({ kind: 'done', stop: r?.stopReason ?? 'end_turn' }); })
+      .catch(e => this.emit({ kind: 'error', message: String(e?.message ?? e) }));
+  }
+  stop() { this.session.then(sessionId => this.write({ method: 'session/cancel', params: { sessionId } })); }
+  answer(id: string, option: string) {
+    const rpc = this.pending.get(id);
+    if (rpc === undefined) return;
+    this.pending.delete(id);
+    this.write({ id: rpc, result: { outcome: { outcome: 'selected', optionId: option } } });
+  }
+  close() { this.child.stdin?.end(); this.child.kill(); }
+}
+
+export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string): Agent {
+  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command) : new AcpAgent(cwd, emit, info.command, resume);
+}
