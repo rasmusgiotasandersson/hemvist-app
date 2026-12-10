@@ -9,6 +9,7 @@ import { deliverables, Runner } from './deliverables';
 import { Kit } from './kit';
 import { kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
+import { readSettings, setEager } from './person';
 import fs from 'node:fs';
 
 // Apps started from Finder get a minimal PATH; add the usual places uv and git live.
@@ -112,6 +113,10 @@ ipcMain.handle('projects:remove', (_, dir: string) => registry.remove(dir));
 ipcMain.handle('projects:open', (_, dir: string) => { if (known(dir)) openProject(dir); });
 ipcMain.handle('projects:reveal', (_, dir: string) => { if (known(dir)) shell.showItemInFolder(dir); });
 ipcMain.handle('app:home', () => openHome());
+// The person's own settings, in their file outside every repo; only the home window's settings panel changes them.
+ipcMain.handle('person:settings', () => readSettings());
+ipcMain.handle('person:eager', (_, on: boolean) => setEager(on === true));
+ipcMain.handle('person:reveal', () => { const s = readSettings(); if (s.exists) shell.showItemInFolder(s.file); });
 ipcMain.handle('project:images', e => { const d = byWindow(e); const k = [...imageKeys].find(([, v]) => v === d)?.[0]; return k ? `${IMG}://${k}/` : null; });
 ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summary(d) : null; });
 // The workspace's requests, answered for the project of the window that asks.

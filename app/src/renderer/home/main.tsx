@@ -90,10 +90,34 @@ function NewProject({ close, done }: { close: () => void; done: () => void }) {
   );
 }
 
+// Settings: the person's own, kept in their file outside every repo, so they follow them into every project and never
+// into a teammate's. Agents read the same file.
+type Settings = { eager: boolean; file: string; exists: boolean };
+function SettingsPanel({ close }: { close: () => void }) {
+  const [s, setS] = useState<Settings | null>(null);
+  useEffect(() => { window.cp.settings().then(setS); }, []);
+  return (
+    <div className="dlg" onMouseDown={e => { if (e.target === e.currentTarget) close(); }} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+      <div className="dlgbox" role="dialog" aria-modal="true" aria-label="Settings">
+        <h3>Settings</h3>
+        {s && <>
+          <label className="toggle"><input type="checkbox" autoFocus checked={s.eager} onChange={e => window.cp.setEager(e.target.checked).then(setS)} />
+            <span><b>Eager execution</b><small>{s.eager
+              ? 'On: when an agent finishes a piece of work, it takes up the next one in the plan by itself. Faster, and it spends more of your tokens.'
+              : 'Off: when an agent finishes a piece of work, it proposes the next one and offers to run independent pieces in parallel, and waits for your go.'}</small></span></label>
+          <small>Kept in <code>{tilde(s.file)}</code>, your own file outside every repo. Agents read it at the start of a session, so the setting follows you into every project and never into a teammate's.{s.exists && <> <button type="button" className="link" onClick={() => window.cp.revealSettings()}>Show in Finder</button></>}</small>
+        </>}
+        <div className="btns"><button type="button" onClick={close}>Done</button></div>
+      </div>
+    </div>
+  );
+}
+
 function Home() {
   const [list, setList] = useState<Summary[] | null>(null);
   const [note, setNote] = useState('');
   const [creating, setCreating] = useState(false);
+  const [settings, setSettings] = useState(false);
   const refresh = useCallback(() => {
     window.cp.list().then((l: Summary[]) => setList([...l].sort((a, b) => (b.last?.t ?? 0) - (a.last?.t ?? 0))));
   }, []);
@@ -113,9 +137,11 @@ function Home() {
           setNote(r?.error ?? '');
           refresh();
         }}>Add folder…</button>
+        <button title="Your own settings, for every project" onClick={() => setSettings(true)}>Settings</button>
         <button className="primary" onClick={() => setCreating(true)}>New project</button>
       </TitleBar>
       {creating && <NewProject close={() => setCreating(false)} done={refresh} />}
+      {settings && <SettingsPanel close={() => setSettings(false)} />}
       <main>
         <div className="head"><h1>Projects</h1><span className="muted">{list?.length || ''}</span></div>
         {note && <div className="note">{note}</div>}

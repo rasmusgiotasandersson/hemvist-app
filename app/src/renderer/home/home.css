@@ -32,3 +32,8 @@ main { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .dlgbox .err { margin: 0; color: var(--warn); font-size: 13px; white-space: pre-wrap; }
 .dlgbox .btns { display: flex; justify-content: flex-end; gap: 8px; }
 .dlgbox button { font-weight: 400; } .dlgbox button:disabled { opacity: .55; }
+.dlgbox .toggle { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; }
+.dlgbox .toggle input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+.dlgbox .toggle span { display: flex; flex-direction: column; gap: 3px; } .dlgbox .toggle b { font-weight: 600; }
+.dlgbox code { font: 12px var(--mono); }
+.dlgbox button.link { border: none; background: none; padding: 0; color: var(--link); font-size: 12px; cursor: pointer; } .dlgbox button.link:hover { text-decoration: underline; }
