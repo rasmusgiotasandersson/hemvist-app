@@ -69,10 +69,13 @@ export class Chat {
     this.timer = setTimeout(() => { this.timer = null; this.push(this.state()); }, now ? 0 : 40);
   }
   private closeAgent() { this.agent?.close(); this.agent = null; this.busy = false; }
+  // A fresh conversation, with the agent asked for, else the one the current conversation uses. An empty current
+  // conversation is reused rather than left behind.
   newConversation(agent: string) {
     this.fromPhone();
+    const info = this.agents.find(a => a.id === agent) ?? this.agents.find(a => a.id === this.c?.agent) ?? this.agents[0];
+    if (this.c && !this.c.items.length && info && this.c.agent === info.id) return this.changed(true);
     this.closeAgent();
-    const info = this.agents.find(a => a.id === agent) ?? this.agents[0];
     this.c = info ? { id: crypto.randomUUID(), agent: info.id, title: 'New conversation', created: Date.now(), updated: Date.now(), items: [] } : null;
     this.changed(true);
   }
