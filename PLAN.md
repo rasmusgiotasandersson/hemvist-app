@@ -15,7 +15,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- Trust this repository in Claude Desktop, so the two sessions above can start; each shows a Trust repository button (owner).
+- Restart the agent-protocol prototype session: it stopped with a failure on 10 December, before doing any work (owner).
 - Remove the `~/soredia` link once nothing uses it (owner).
 - Decide the agent protocol from the prototype's recommendation (owner; the agent brings it). → [PROJECT.md, "Open for the app"](PROJECT.md#direction-a-desktop-app)
 - Decide where Hemvist's page lives: GitHub under the owner's account, or the owner's personal domain (owner; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
