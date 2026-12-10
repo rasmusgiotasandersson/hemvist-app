@@ -7,7 +7,9 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. Save every conversation as markdown in `transcripts/conversations/`, git-ignored unless the person's settings commit it, with the kit rule on reading transcripts (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app)
+2. Full chat mode: the ask box at the top of the overview, chat covering everything but the sidebar, the Conversations view, and item pages split into plan and conversation (agent). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
+3. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
