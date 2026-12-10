@@ -120,6 +120,18 @@
   #overview .rlabel { max-width:var(--page-max); margin:22px auto -14px; padding:0 4px; display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
   #overview .rlabel button { padding:2px 9px; font-size:12px; }
   #ov-readme .ProseMirror { min-height:0; }
+  #overview .planhead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; } #overview .planhead button { font-size:12px; padding:3px 9px; }
+  #overview .lanes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
+  @media (max-width: 1100px) { #overview .lanes { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { #overview .lanes { grid-template-columns:1fr; } }
+  #overview .lane { background:var(--side); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  #overview .lane.now { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent-soft); }
+  #overview .lane h3 { display:flex; justify-content:space-between; font-size:12px; font-weight:650; margin:0 0 8px; } #overview .lane h3 span { color:var(--muted); font-weight:500; font-variant-numeric:tabular-nums; }
+  #overview .lane ul, #overview .lane ol { margin:0; padding:0 0 0 18px; display:flex; flex-direction:column; gap:7px; font-size:12.5px; line-height:1.45; }
+  #overview .lane ul { list-style:none; padding-left:0; } #overview .lane ul li { padding-left:10px; border-left:2px solid var(--line); }
+  #overview .lane li::marker { color:var(--muted); font-variant-numeric:tabular-nums; }
+  #overview .lane a { color:var(--accent); text-decoration:none; } #overview .lane a:hover { text-decoration:underline; }
+  #overview .lane code { font:11.5px ui-monospace, "SF Mono", Menlo, monospace; background:var(--code); padding:0 3px; border-radius:4px; overflow-wrap:break-word; }
   #overview .dlv { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
   #overview .dlv button { text-align:left; padding:10px 12px; border-radius:10px; display:flex; flex-direction:column; gap:3px; background:var(--side); }
   #overview .dlv button:hover { border-color:var(--accent); } #overview .dlv b { font-weight:620; } #overview .dlv small { color:var(--muted); font-size:12px; line-height:1.4; }

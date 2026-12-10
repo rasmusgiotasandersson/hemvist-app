@@ -882,8 +882,11 @@ async function showOverview() {
   $('#overview').hidden = false; $('#home').classList.add('sel');
   $('#path').textContent = 'Overview'; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
   history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);
-  const [o, dl] = await Promise.all([api('/api/overview').then(r => r.json()), api('/api/deliverables').then(r => r.json())]);
-  renderDashboard($('#dash'), o, dl, d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index));
+  const [o, dl, plan] = await Promise.all(['/api/overview', '/api/deliverables', '/api/plan'].map(u => api(u).then(r => r.json())));
+  // A link in the plan opens its file; one with a scheme opens outside the app. Plan links are relative to the root.
+  const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
+    : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
+  renderDashboard($('#dash'), o, dl, plan, d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go);
   // The README (or PROJECT.md when there is none) below the dashboard, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));

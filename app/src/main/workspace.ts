@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import type { Kit } from './kit';
 import { summary } from './projects';
 import { deliverables } from './deliverables';
+import { plan } from './plan';
 
 export interface Reply { status: number; body: string; type: string }
 
@@ -151,6 +152,7 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         return json(200, { name: path.basename(root), children: tree(fs.realpathSync(root), fs.realpathSync(root)) });
       case 'GET /api/overview': return json(200, await summary(root));
       case 'GET /api/deliverables': return json(200, deliverables(root));
+      case 'GET /api/plan': return json(200, plan(root));
       case 'GET /api/file': return text(readText(safe(root, q.path)));
       case 'GET /api/stat': return json(200, { mtime: mtime(safe(root, q.path)) });
       case 'POST /api/eval': return json(200, await kit.call('eval', { text: body ?? '' }));

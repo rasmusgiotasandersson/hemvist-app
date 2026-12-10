@@ -1,10 +1,11 @@
-// The top of a project's overview: what the project is, its deliverables and its activity from git.
+// The top of a project's overview: what the project is, its plan, its deliverables and its activity from git.
 // The README below it, and switching between overview and files, stay in workspace.ts for now.
 import { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
 import type { KitStatus } from '../../main/kitupdate';
+import type { Plan } from '../../main/plan';
 
 const shortAgo = (t: number) => {   // t in milliseconds
   const s = (Date.now() - t) / 1000;
@@ -89,15 +90,49 @@ function Kit() {
   );
 }
 
+// Inline markdown in a plan item: links (which open their file), code and bold. Built as elements, never as HTML.
+function Inline({ text, go }: { text: string; go: (href: string) => void }) {
+  const parts: React.ReactNode[] = [];
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    const k = parts.length, href = m[2];
+    if (m[1] !== undefined) parts.push(<a key={k} href={href} title={href} onClick={e => { e.preventDefault(); go(href); }}><Inline text={m[1]} go={go} /></a>);
+    else if (m[3] !== undefined) parts.push(<code key={k}>{m[3]}</code>);
+    else parts.push(<b key={k}>{m[4]}</b>);
+    last = re.lastIndex;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
+// The project's PLAN.md as a board: Now, Next (in order), Waiting on and Later. The file stays the place to change it.
+function Board({ plan, go }: { plan: Plan; go: (href: string) => void }) {
+  return (
+    <div className="card plan"><div className="planhead"><h2>Plan</h2>{plan.exists && <button onClick={() => go('PLAN.md')}>Open PLAN.md</button>}</div>
+      {!plan.exists ? <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>
+        : <div className="lanes">{plan.sections.map(s => {
+            const List = s.name === 'Next' ? 'ol' : 'ul';
+            return <section key={s.name} className={'lane ' + s.name.toLowerCase().replace(/\s+/g, '-')}>
+              <h3>{s.name}<span>{s.items.length || ''}</span></h3>
+              {s.items.length ? <List>{s.items.map((t, i) => <li key={i}><Inline text={t} go={go} /></li>)}</List> : <div className="hint">Nothing here.</div>}
+            </section>;
+          })}</div>}
+    </div>
+  );
+}
+
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
 
-function Dashboard({ o, dl, open }: { o: Summary; dl: Manifest; open: (d: Deliverable) => void }) {
+function Dashboard({ o, dl, plan, open, go }: { o: Summary; dl: Manifest; plan: Plan; open: (d: Deliverable) => void; go: (href: string) => void }) {
   const tiles: [string | number, string][] = o.isGit ? [[o.commits!, 'commits'], [o.recent!, 'in the last 30 days'],
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
+      <Board plan={plan} go={go} />
       <Deliverables dl={dl} open={open} />
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
@@ -108,8 +143,8 @@ function Dashboard({ o, dl, open }: { o: Summary; dl: Manifest; open: (d: Delive
 }
 
 const roots = new WeakMap<Element, Root>();
-export function renderDashboard(el: Element, o: Summary, dl: Manifest, open: (d: Deliverable) => void) {
+export function renderDashboard(el: Element, o: Summary, dl: Manifest, plan: Plan, open: (d: Deliverable) => void, go: (href: string) => void) {
   let root = roots.get(el);
   if (!root) { root = createRoot(el); roots.set(el, root); }
-  root.render(<Dashboard o={o} dl={dl} open={open} />);
+  root.render(<Dashboard o={o} dl={dl} plan={plan} open={open} go={go} />);
 }
