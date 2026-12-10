@@ -64,7 +64,9 @@ function ChatPanel({ go, prefill }: { go: (href: string) => void; prefill: { tex
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [s?.conversation?.items.length, s?.conversation?.items.at(-1)]);
   if (!s) return null;
   const c = s.conversation, chosen = agent || c?.agent || s.agents[0]?.id || '';
-  const send = () => { if (!text.trim() || s.busy) return; window.cp.chat.send(text); setText(''); };
+  const away = s.phone.state !== 'off';
+  const canPhone = !!c?.session && !s.busy && !away && s.agents.find(a => a.id === c.agent)?.protocol === 'claude';
+  const send = () => { if (!text.trim() || s.busy || away) return; window.cp.chat.send(text); setText(''); };
   if (!s.agents.length) return (
     <div className="chat"><div className="chead"><b>Chat</b></div>
       <div className="cempty">No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.</div></div>);
@@ -75,6 +77,7 @@ function ChatPanel({ go, prefill }: { go: (href: string) => void; prefill: { tex
           {!c && <option value="">New conversation</option>}
           {s.list.map(x => <option key={x.id} value={x.id}>{x.title} · {ago(x.updated)}</option>)}
         </select>
+        {canPhone && <button title="Carry on in the Claude app on your phone, with this conversation's memory" onClick={() => window.cp.chat.toPhone()}>Continue on phone</button>}
         <button title="Start a new conversation" onClick={() => window.cp.chat.newConversation(chosen)}>New</button>
       </div>
       <div className="cbody">
@@ -83,8 +86,12 @@ function ChatPanel({ go, prefill }: { go: (href: string) => void; prefill: { tex
         {s.busy && !c?.items.some(i => i.t === 'perm' && !i.answer) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div>
+      {away && <div className="cphone">
+        <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
+        <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
+      </div>}
       <div className="cfoot">
-        <textarea ref={box} value={text} rows={3} placeholder={s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={3} disabled={away} placeholder={away ? 'Bring the conversation back to write here' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}

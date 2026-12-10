@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installedAgents, startAgent, type Agent, type AgentEvent, type AgentInfo } from './agents';
+import { PhoneSession, saidSince, sessionFile } from './phone';
 
 export type Item =
   | { t: 'user'; text: string }
@@ -16,7 +17,9 @@ export type Item =
   | { t: 'note'; text: string; error?: boolean };
 
 export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; items: Item[] }
-export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number }[]; busy: boolean }
+// The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
+export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
+export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number }[]; busy: boolean; phone: Phone }
 
 const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, stdio: 'pipe' }).toString().trim(); } catch { return null; } };
 const commitsSince = (dir: string, from: string) => {
@@ -50,11 +53,14 @@ export class Chat {
   private before: string | null = null;            // HEAD when the turn started, to show the commits it made
   private timer: NodeJS.Timeout | null = null;
   private agents = installedAgents();
-  constructor(private dir: string, private store: Store, private push: (s: ChatState) => void) {
+  private phone: Phone = { state: 'off' };
+  private phoneSession: PhoneSession | null = null;
+  private phoneSince = 0;
+  constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir)) {
     this.c = store.list(dir)[0] ?? null;
   }
   state(): ChatState {
-    return { agents: this.agents, conversation: this.c, busy: this.busy,
+    return { agents: this.agents, conversation: this.c, busy: this.busy, phone: this.phone,
       list: this.store.list(this.dir).map(c => ({ id: c.id, title: c.title, agent: c.agent, updated: c.updated })) };
   }
   private changed(now = false) {
@@ -64,6 +70,7 @@ export class Chat {
   }
   private closeAgent() { this.agent?.close(); this.agent = null; this.busy = false; }
   newConversation(agent: string) {
+    this.fromPhone();
     this.closeAgent();
     const info = this.agents.find(a => a.id === agent) ?? this.agents[0];
     this.c = info ? { id: crypto.randomUUID(), agent: info.id, title: 'New conversation', created: Date.now(), updated: Date.now(), items: [] } : null;
@@ -71,13 +78,14 @@ export class Chat {
   }
   open(id: string) {
     if (this.c?.id === id) return;
+    this.fromPhone();
     this.closeAgent();
     this.c = this.store.list(this.dir).find(c => c.id === id) ?? this.c;
     this.push(this.state());
   }
   send(text: string) {
     text = text.trim();
-    if (!text || this.busy) return;
+    if (!text || this.busy || this.phone.state !== 'off') return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
     const c = this.c;
     if (!c) return;
@@ -129,5 +137,44 @@ export class Chat {
     }
     this.changed(e.kind !== 'text');
   }
-  close() { this.closeAgent(); }
+  // Hands the conversation to the phone: the panel's own agent stops, so only one program works in the session.
+  toPhone() {
+    const c = this.c;
+    if (!c?.session || this.busy || this.phone.state !== 'off' || this.agents.find(a => a.id === c.agent)?.protocol !== 'claude') return;
+    this.closeAgent();
+    this.phone = { state: 'starting' };
+    this.phoneSince = Date.now();
+    const name = `${this.project} · ${c.title}`.replace(/\s+/g, ' ').slice(0, 60);
+    const ps = new PhoneSession(this.dir, c.session, name, e => {
+      if (this.phoneSession !== ps) return;
+      if (e.kind === 'live') {
+        this.phone = { state: 'live', url: e.url };
+        c.items.push({ t: 'note', text: `On your phone: open "${name}" under Code in the Claude app. The laptop has to stay awake with this window open. Bring it back here when you're done.` });
+      } else if (e.kind === 'failed') {
+        this.phoneSession = null; this.phone = { state: 'off' };
+        c.items.push({ t: 'note', text: e.message, error: true });
+      } else this.fromPhone(true);
+      this.changed(true);
+    }, this.agents.find(a => a.id === 'claude')?.command[0]);
+    this.phoneSession = ps;
+    this.changed(true);
+  }
+  // Takes the conversation back: what was said on the phone is shown here, and the next message carries on from it.
+  fromPhone(ended = false) {
+    if (this.phone.state === 'off') return;
+    const ps = this.phoneSession;
+    this.phoneSession = null;
+    const wasLive = this.phone.state === 'live';
+    this.phone = { state: 'off' };
+    ps?.close();
+    const c = this.c;
+    if (!c) return;
+    const file = c.session ? sessionFile(c.session) : null;
+    const said = file ? saidSince(file, this.phoneSince) : [];
+    if (said.length) c.items.push({ t: 'note', text: 'From the phone:' });
+    for (const x of said) c.items.push(x.who === 'user' ? { t: 'user', text: x.text } : { t: 'text', text: x.text });
+    if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
+    this.changed(true);
+  }
+  close() { this.fromPhone(); this.closeAgent(); }
 }

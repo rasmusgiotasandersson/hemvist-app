@@ -137,7 +137,7 @@ function chatFor(e: Electron.IpcMainInvokeEvent) {
   let c = chats.get(dir);
   if (!c) {
     const wc = e.sender;
-    c = new Chat(dir, chatStore, s => { if (!wc.isDestroyed()) wc.send('chat:state', s); });
+    c = new Chat(dir, chatStore, s => { if (!wc.isDestroyed()) wc.send('chat:state', s); }, displayName(dir));
     chats.set(dir, c);
   }
   return c;
@@ -147,6 +147,8 @@ ipcMain.handle('chat:new', (e, agent: string) => chatFor(e)?.newConversation(Str
 ipcMain.handle('chat:open', (e, id: string) => chatFor(e)?.open(String(id)));
 ipcMain.handle('chat:send', (e, text: string) => chatFor(e)?.send(String(text)));
 ipcMain.handle('chat:stop', e => chatFor(e)?.stop());
+ipcMain.handle('chat:to-phone', e => chatFor(e)?.toPhone());
+ipcMain.handle('chat:from-phone', e => chatFor(e)?.fromPhone());
 ipcMain.handle('chat:answer', (e, id: string, option: string) => chatFor(e)?.answer(String(id), String(option)));
 ipcMain.handle('project:deliverable', async (e, index: number) => {     // an index into the project's own manifest, never a command
   const dir = byWindow(e);
