@@ -7,8 +7,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. The agent chat panel: ACP for agents generally, Claude through the person's own `claude` program in its streaming mode, conversations started from plan items (agent). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
-2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under Rasmus's account (agent, with Rasmus's go). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under Rasmus's account (agent, with Rasmus's go). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
