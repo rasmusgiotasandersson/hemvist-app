@@ -69,7 +69,7 @@ function whenServing(port: number, child: ChildProcess, ms = 180000): Promise<vo
 }
 
 const page = (title: string, body: string) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><title>${title}</title>
-  <body style="font:14px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#777;background:#0a0d14">
+  <body style="font:14px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#b0a893;background:#111a1f">
   <pre style="white-space:pre-wrap;max-width:80ch;font:inherit;text-align:center">${body.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)}</pre>`);
 
 // What the runner needs from Electron, passed in so this file stays testable without it.
