@@ -20,6 +20,8 @@ const api = {
   images: call('project:images'),
   api: call('project:api'),
   deliverable: call('project:deliverable'),
+  running: call('project:running') as () => Promise<number[]>,
+  stopDeliverable: call('project:deliverable-stop'),
   kit: call('project:kit'),
   kitUpdate: call('project:kit-update'),
   chat: {

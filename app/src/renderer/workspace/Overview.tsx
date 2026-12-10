@@ -19,17 +19,35 @@ const shortAgo = (t: number) => {   // t in milliseconds
 };
 const KIND = { run: 'app', page: 'page', doc: 'document' } as const;
 
+// Which deliverables are running as apps of their own. They outlive Hemvist and close on their own, so it is asked again
+// every few seconds while the list is in view.
+function useRunning() {
+  const [running, setRunning] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    const ask = () => window.cp.running().then(r => { if (live) setRunning(r); });
+    ask();
+    const t = setInterval(ask, 2000);
+    return () => { live = false; clearInterval(t); };
+  }, []);
+  return running;
+}
+
 function Deliverables({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void }) {
   const main = dl.items.filter(d => !d.report);
+  const running = useRunning();
   return (
     <div className="card"><h2>Deliverables</h2>
       {dl.error ? <div className="hint">{dl.error}</div>
         : !main.length ? <div className="hint">None declared yet. The project's main outputs, such as an app or a site, are listed in <code>deliverables.toml</code>, and then open from here.</div>
         : <div className="dlv">{main.map(d => 'error' in d
             ? <button key={d.index} className="bad" disabled><b>{d.name}</b><small>{d.error}</small></button>
-            : <button key={d.index} title={'open' in d ? d.open : `Runs in ${d.cwd}: ${d.run}`} onClick={() => open(d)}>
-                <span className="kind">{KIND[d.kind]}</span><b>{d.name}</b>{d.description && <small>{d.description}</small>}
-              </button>)}</div>}
+            : <div key={d.index} className="it">
+                <button title={'open' in d ? d.open : `Runs in ${d.cwd}: ${d.run}`} onClick={() => open(d)}>
+                  <span className="kind">{KIND[d.kind]}{running.includes(d.index) && <span className="on"> · running</span>}</span><b>{d.name}</b>{d.description && <small>{d.description}</small>}
+                </button>
+                {running.includes(d.index) && <button className="stop" title={`Close ${d.name}'s window and stop what it runs`} onClick={() => window.cp.stopDeliverable(d.index)}>Stop</button>}
+              </div>)}</div>}
     </div>
   );
 }

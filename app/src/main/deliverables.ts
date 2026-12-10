@@ -1,10 +1,12 @@
-// A project's deliverables: what its deliverables.toml declares, and running them in windows of their own. A served
-// deliverable's command starts when its window opens, on a port it keeps between runs, and stops (with everything it
-// started) when the window closes.
+// A project's deliverables: what its deliverables.toml declares, and running each as an app of its own. Hemvist
+// launches a separate process per deliverable (standalone.ts), which opens its window, starts its command on a port it
+// keeps between runs, and stops the command (with everything it started) when its window closes. Quitting or restarting
+// Hemvist leaves it running; Hemvist finds it again by the record it leaves in Hemvist's data folder.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { parse } from 'smol-toml';
 import { displayName, type Registry } from './projects';
 
@@ -60,7 +62,7 @@ const isFree = (port: number): Promise<boolean> => new Promise(resolve => {
 });
 
 // Resolves once something answers on the port; rejects if the process ends first or it takes too long.
-function whenServing(port: number, child: ChildProcess, ms = 180000): Promise<void> {
+export function whenServing(port: number, child: ChildProcess, ms = 180000): Promise<void> {
   return new Promise((resolve, reject) => {
     const until = Date.now() + ms;
     child.once('exit', code => reject(new Error(`it stopped before serving (exit code ${code})`)));
@@ -73,60 +75,77 @@ function whenServing(port: number, child: ChildProcess, ms = 180000): Promise<vo
   });
 }
 
-const page = (title: string, body: string) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<!doctype html><title>${title}</title>
-  <body style="font:14px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#b0a893;background:#111a1f">
-  <pre style="white-space:pre-wrap;max-width:80ch;font:inherit;text-align:center">${body.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)}</pre>`);
+// What a deliverable's own process is told when Hemvist launches it, passed on its command line after FLAG.
+export const FLAG = '--hemvist-deliverable=';
+export type Spec = {
+  name: string; title: string; dir: string; index: number;
+  data: string;          // its own data folder, which is also what keeps it to one copy
+  record: string;        // the file it writes while it runs, so Hemvist can find it after a restart
+  legacy?: string;       // where deliverables kept their browser storage when they ran inside Hemvist, copied in once
+  icon?: string;
+  show: { focus: true } | { file: string } | { url: string } | { run: string; cwd: string; port: number; path: string };
+};
+// What a running deliverable's process writes to its record.
+export type Running = { pid: number; dir: string; index: number; port?: number };
 
 // What the runner needs from Electron, passed in so this file stays testable without it.
 export interface Ui {
-  window(title: string): { win: any; loadURL(u: string): void; loadFile(f: string): void; onClosed(f: () => void): void; focus(): void; destroyed(): boolean; close(): void };
+  launch(spec: Spec): void;
   confirm(message: string, detail: string): Promise<boolean>;
 }
 
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
+
 export class Runner {
-  private open = new Map<string, { w: ReturnType<Ui['window']>; child?: ChildProcess }>();   // "dir#index" -> its window
-  constructor(private registry: Registry, private ui: Ui) {}
+  // home is Hemvist's own data folder: deliverables/<id> holds each one's data, running/<id>.json each running one's record.
+  constructor(private registry: Registry, private ui: Ui, private home: string, private icon?: string) {}
+
+  private id = (dir: string, index: number) => crypto.createHash('sha256').update(`${dir}#${index}`).digest('hex').slice(0, 16);
+  private recordFile = (id: string) => path.join(this.home, 'running', `${id}.json`);
+
+  // The deliverables of a project whose process is still running. Records left by one that ended without cleaning up go.
+  running(dir?: string): Running[] {
+    const folder = path.join(this.home, 'running');
+    if (!fs.existsSync(folder)) return [];
+    const out: Running[] = [];
+    for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.json'))) {
+      let r: Running;
+      try { r = JSON.parse(fs.readFileSync(path.join(folder, f), 'utf8')); } catch { continue; }   // being written right now
+      if (!Number.isInteger(r.pid) || !alive(r.pid)) { fs.rmSync(path.join(folder, f), { force: true }); continue; }
+      if (dir === undefined || r.dir === dir) out.push(r);
+    }
+    return out;
+  }
 
   async openOne(dir: string, d: Deliverable) {
     if ('error' in d || d.kind === 'doc') return;
-    const key = `${dir}#${d.index}`;
-    const have = this.open.get(key);
-    if (have && !have.w.destroyed()) return have.w.focus();
+    const id = this.id(dir, d.index);
+    const spec = (show: Spec['show']): Spec => ({ name: d.name, title: `${d.name} — ${displayName(dir)}`, dir, index: d.index, show, icon: this.icon,
+      data: path.join(this.home, 'deliverables', id), record: this.recordFile(id), legacy: path.join(this.home, 'Partitions', 'deliverables') });
+    // One that is already running comes to the front: launching it again only wakes the copy that runs.
+    if (this.running(dir).some(r => r.index === d.index)) return this.ui.launch(spec({ focus: true }));
     const inside = (p: string) => p === dir || p.startsWith(dir + path.sep);
-    const title = `${d.name} — ${displayName(dir)}`;
     if (d.kind === 'page') {
       const file = path.resolve(dir, d.open);
       if (!inside(file)) throw new Error(`${d.open} is outside the project`);
-      return this.track(key, this.ui.window(title)).loadFile(file);
+      return this.ui.launch(spec({ file }));
     }
     // A server with a fixed port that is already running (started by hand, say) is opened, not started twice.
-    if (d.port && !(await isFree(d.port))) return this.track(key, this.ui.window(title)).loadURL(`http://127.0.0.1:${d.port}${d.path}`);
+    if (d.port && !(await isFree(d.port))) return this.ui.launch(spec({ url: `http://127.0.0.1:${d.port}${d.path}` }));
     if (!(await this.approved(dir, d))) return;
     // The same port every time, so the page keeps its address, and with it anything it stored in the browser.
+    const key = `${dir}#${d.index}`;
     const ports = this.registry.data.ports ??= {};
     const port = d.port || await freePort(ports[key] || 0);
     if (!d.port && ports[key] !== port) { ports[key] = port; this.registry.save(); }
-    const cmd = d.run.replaceAll('{port}', String(port));
     const cwd = path.resolve(dir, d.cwd);
     if (!inside(cwd)) throw new Error(`${d.cwd} is outside the project`);
-    const child = spawn(cmd, { cwd, shell: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(port), BROWSER: 'none' } });
-    let log = '';
-    child.stdout!.on('data', b => { log = (log + b).slice(-8000); });
-    child.stderr!.on('data', b => { log = (log + b).slice(-8000); });
-    const w = this.track(key, this.ui.window(title), child);
-    w.loadURL(page(d.name, `Starting ${d.name}…\n\n${cmd}`));
-    try {
-      await whenServing(port, child);
-      if (!w.destroyed()) w.loadURL(`http://127.0.0.1:${port}${d.path}`);
-    } catch (e: any) {
-      if (!w.destroyed()) w.loadURL(page(d.name, `${d.name} did not start: ${e.message}\n\n${cmd}\n\n${log.slice(-3000)}`));
-    }
+    this.ui.launch(spec({ run: d.run.replaceAll('{port}', String(port)), cwd, port, path: d.path }));
   }
 
-  private track(key: string, w: ReturnType<Ui['window']>, child?: ChildProcess) {
-    this.open.set(key, { w, child });
-    w.onClosed(() => { this.open.delete(key); stop(child); });
-    return w;
+  // Stopping one closes its window, and its process stops its command on the way out.
+  stop(dir: string, index: number) {
+    for (const r of this.running(dir)) if (r.index === index) try { process.kill(r.pid, 'SIGTERM'); } catch {}
   }
 
   // A project's command runs only after the person allowed that exact command for that project, once.
@@ -140,12 +159,10 @@ export class Runner {
     this.registry.save();
     return true;
   }
-
-  closeProject(dir: string) { for (const [key, e] of this.open) if (key.startsWith(dir + '#') && !e.w.destroyed()) e.w.close(); }
-  stopAll() { for (const e of this.open.values()) stop(e.child); }
 }
 
-function stop(child?: ChildProcess) {
+// Stops a command and everything it started: it runs as its own process group, npm, vite and the rest.
+export function stopGroup(child?: ChildProcess) {
   if (!child || child.exitCode !== null || !child.pid) return;
-  try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} }   // the whole group: npm, vite and the rest
+  try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} }
 }
