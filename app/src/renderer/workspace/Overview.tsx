@@ -130,7 +130,9 @@ function Item({ text, n, go, chat }: { text: string; n: number; go: (href: strin
   const [main, link] = text.split(/\s+→\s+/, 2);
   const m = /^(.*?)\s*\(([^()]*)\)\.?$/.exec(main);
   const what = m ? m[1].replace(/[.:]$/, '') : main;
-  const [who, note] = m ? m[2].split(/;\s*/, 2) : [];   // "Rasmus; the agent brings the options": the tag, then a note
+  // "Rasmus; the agent brings the options" or "agent, after Rasmus signs in": the holder as the tag, the rest as a note.
+  const split = m ? /^([^;,]*)[;,]\s*(.*)$/.exec(m[2]) : null;
+  const [who, note] = split ? [split[1], split[2]] : m ? [m[2], undefined] : [];
   return (
     <div className="item">
       <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={what} go={go} /></div>
