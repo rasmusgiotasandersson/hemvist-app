@@ -15,10 +15,14 @@ import fs from 'node:fs';
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
 // HEMVIST_DATA points the app at another data folder (for tests), so they never touch the person's own list.
 if (process.env.HEMVIST_DATA) app.setPath('userData', process.env.HEMVIST_DATA);
-// The app was called Soredia: its data folder, the project list included, moves to the new name once.
+// The app was called Soredia: its data folder, the project list included, moves to the new name once. Electron may
+// already have made an empty folder under the new name by now, so the test is whether that one holds the app's own data.
 else {
   const now = app.getPath('userData'), before = path.join(app.getPath('appData'), 'Soredia');
-  if (!fs.existsSync(now) && fs.existsSync(before)) fs.renameSync(before, now);
+  if (fs.existsSync(before) && !fs.existsSync(path.join(now, 'projects.json'))) {
+    fs.rmSync(now, { recursive: true, force: true });
+    fs.renameSync(before, now);
+  }
 }
 
 const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
