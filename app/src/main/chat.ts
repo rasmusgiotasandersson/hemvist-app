@@ -97,9 +97,12 @@ export class Chat {
   }
   // Starts a conversation of its own about a plan item. The agent gets a brief as its first message, not shown in
   // the panel, and answers with its plan for the item; the person gives feedback or the go-ahead from there.
+  // An item that already has a conversation reopens its latest one, so its plan and answers carry on.
   startItem(item: string) {
     item = item.trim();
     if (!item || this.phone.state !== 'off') return;
+    const had = this.store.list(this.dir).find(c => c.items.some(i => i.t === 'item' && i.text === item));
+    if (had) return this.open(had.id);
     if (this.busy) this.closeAgent();
     this.newConversation('');
     const c = this.c;
