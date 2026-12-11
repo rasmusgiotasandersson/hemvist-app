@@ -5,7 +5,8 @@ export default `<div id="side">
     <div id="home" class="row nv" data-view="overview" title="The project's overview (⌘1)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 7 8 2.5 13.5 7v6.5h-3.5v-4h-4v4H2.5z"/></svg><span class="nm">Overview</span><kbd>⌘1</kbd></div>
     <div class="row nv" data-view="work" title="The work: PLAN.md as a board, each item with its own page (⌘2)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="2" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="7" rx="1"/><rect x="10.5" y="2.5" width="3.5" height="9" rx="1"/></svg><span class="nm">Work</span><span class="ct" id="nv-work-ct"></span><kbd>⌘2</kbd></div>
     <div class="row nv" data-view="decisions" title="The decision log, from DECISIONS.md (⌘3)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2.5v11M4 13.5h8M3 5.5h10M3 5.5 1.5 9.5h3zM13 5.5l-1.5 4h3z"/></svg><span class="nm">Decisions</span><kbd>⌘3</kbd></div>
-    <div class="row nv" data-view="deliverables" title="Deliverables and reports, from deliverables.toml (⌘4)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11z"/><path d="M2.5 5 8 7.5 13.5 5M8 7.5v6"/></svg><span class="nm">Deliverables</span><kbd>⌘4</kbd></div>
+    <div class="row nv" data-view="chat" title="Conversations with agents, in full chat mode (⌘4, or ⌘J to open and close)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg><span class="nm">Conversations</span><span class="ct" id="nv-chat-ct"></span><kbd>⌘4</kbd></div>
+    <div class="row nv" data-view="deliverables" title="Deliverables and reports, from deliverables.toml (⌘5)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 5 8 2.5 13.5 5v6L8 13.5 2.5 11z"/><path d="M2.5 5 8 7.5 13.5 5M8 7.5v6"/></svg><span class="nm">Deliverables</span><kbd>⌘5</kbd></div>
   </nav>
   <div id="fileshead"><button id="filestoggle" aria-expanded="true" title="Show or hide the files">▾ Files</button></div>
   <div id="files">
@@ -22,7 +23,7 @@ export default `<div id="side">
     <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
     <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden>Revert</button><button id="cancel" hidden title="Undo everything since you pressed Edit, and stop editing">Cancel</button><button id="done" hidden title="Stop editing and keep your changes (Esc)">Done</button>
-    <button id="chatbtn" title="Talk to an agent about this project (⌘J)" aria-pressed="false">Chat</button>
+    <button id="chatbtn" title="Talk to an agent about this project, in full chat mode (⌘J)">Chat</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
     <div class="seg" id="theme" role="group" aria-label="Colour theme"><button id="t-light" title="Light mode">☀ Light</button><button id="t-dark" title="Dark mode">☾ Dark</button></div>
     <div class="seg" id="views" hidden><button id="v-rich" title="Rendered view">Rich</button><button id="v-plain" title="The markdown itself">Text</button></div>
@@ -49,7 +50,7 @@ export default `<div id="side">
   <div id="codewrap" hidden><pre id="codehl" aria-hidden="true"><code></code></pre><textarea id="plain" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
   <div class="handle" id="hl" title="Drag to resize the page; double-click to reset" hidden></div><div class="handle" id="hr" title="Drag to resize the page; double-click to reset" hidden></div><div id="wlabel" hidden></div>
 </div>
-<div id="chat" hidden></div>
+<div id="fullchat" hidden></div>
 <div id="fdialog" hidden><div id="fbox" role="dialog" aria-modal="true" aria-labelledby="ftitle">
   <div id="ftitle"></div><p id="fbody"></p>
   <div id="fchoose"><button id="f-edit">Edit the formula</button><button id="f-off">Turn off the formula</button><button id="f-cancel">Cancel</button></div>

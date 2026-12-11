@@ -1,7 +1,7 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
 import { renderView } from './Overview';
-import { renderChat } from './Chat';
+import { renderFullChat } from './Chat';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -685,6 +685,7 @@ window.workspaceRoundTrip = text => {
 };
 let mtime = null;
 async function openFile(p) {
+  leaveChat();
   await save(true); await flushCommits();
   const res = await fetch('/api/file?path=' + q(p));
   if (res.status === 415) { current = null; $('#editor').hidden = $('#codewrap').hidden = $('#tools').hidden = $('#views').hidden = true; editing = false; $('#edit').hidden = $('#editing').hidden = $('#revert').hidden = $('#done').hidden = true; $('#overview').hidden = true; navSel(null); $('#empty').hidden = false; $('#empty').textContent = p + ' is not a text file.'; $('#path').textContent = p; return; }
@@ -876,17 +877,19 @@ $('#editor').addEventListener('click', e => {
 // The views, shown whenever no file is open: the overview (with the README below it), the work (and each item's page),
 // the decision log and the deliverables. Each is drawn from the project's files and links to them; Overview.tsx draws them.
 const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const VIEW_NAMES = { overview: 'Overview', work: 'Work', item: 'Work', decisions: 'Decisions', deliverables: 'Deliverables' };
+const VIEW_NAMES = { overview: 'Overview', work: 'Work', item: 'Work', decisions: 'Decisions', chat: 'Conversations', deliverables: 'Deliverables' };
 let readmeEditor = null, currentView = 'overview', currentItem = null;
 function navSel(v) { document.querySelectorAll('#nav .nv').forEach(r => r.classList.toggle('sel', r.dataset.view === (v === 'item' ? 'work' : v))); }
 // A link in a view opens its file; one with a scheme opens outside the app. Links in the root files are relative to the root.
 const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
   : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
 async function showView(v = 'overview') {
+  if (v === 'chat') return showChat();
+  leaveChat(); lastView = v;
   await save(true); await flushCommits();
   clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null; currentView = v;
   for (const id of ['editor', 'codewrap', 'tools', 'views', 'conflict', 'front', 'empty']) $('#' + id).hidden = true;
-  $('#overview').hidden = false; navSel(v);
+  $('#overview').hidden = false; if (v !== 'item') $('#overview').classList.remove('split'); navSel(v);
   $('#path').textContent = VIEW_NAMES[v]; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
   history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);
   const [o, dl, plan, decisions] = await Promise.all(['/api/overview', '/api/deliverables', '/api/plan', '/api/decisions'].map(u => api(u).then(r => r.json())));
@@ -894,7 +897,8 @@ async function showView(v = 'overview') {
   const now = plan.sections.find(s => s.name === 'Now')?.items.length;
   $('#nv-work-ct').textContent = now ? String(now) : '';
   const read = f => api('/api/file?path=' + q(f)).then(r => r.ok ? r.text() : null).catch(() => null);
-  renderView($('#dash'), v, { o, dl, plan, decisions, item: currentItem }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, read });
+  $('#overview').classList.toggle('split', v === 'item');   // set with the content, so the view before never shows split
+  renderView($('#dash'), v, { o, dl, plan, decisions, item: currentItem }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read });
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = v === 'overview' && ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));
@@ -908,28 +912,46 @@ async function showView(v = 'overview') {
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
 const showOverview = () => showView('overview');
-// The chat panel stays open across views and files; ⌘J or the Chat button shows and hides it, remembered in this browser.
-function setChat(open) {
-  $('#chat').hidden = !open; $('#chatbtn').setAttribute('aria-pressed', String(open)); localStorage.setItem('chat-open', open ? '1' : '0');
-  if (open) renderChat($('#chat'), go);
+// Full chat mode covers everything but the sidebar: the conversations beside the open one (Chat.tsx). The Chat button,
+// ⌘J, ⌘4 or the Conversations row open it; Close, Esc or ⌘J return to the view or file you were on, and opening a file
+// or another view leaves it.
+let inChat = false, lastView = 'overview', lastFile = null, chatFocus = 0;
+async function showChat() {
+  if (!inChat) { lastFile = current; await save(true); await flushCommits(); }
+  inChat = true; chatFocus++;
+  $('#main').hidden = true; $('#fullchat').hidden = false; navSel('chat');
+  renderFullChat($('#fullchat'), go, closeChat, chatFocus);
 }
-// Opening a plan item shows its page, with the chat panel beside it on the item's own conversation: its latest one,
-// or a new one in which the agent, briefed out of sight, writes its plan for the item (PROJECT.md, "Chat design").
+function leaveChat() { if (!inChat) return; inChat = false; $('#fullchat').hidden = true; $('#main').hidden = false; }
+function closeChat() {
+  if (!inChat) return;
+  if (lastFile) { const f = lastFile; leaveChat(); openFile(f).catch(() => showView(lastView)); }
+  else showView(lastView);
+}
+// The ask box on the overview: a new conversation with what was written as its first message, in full chat mode.
+async function ask(text, agent) {
+  const s = await window.cp.chat.state();
+  if (s?.busy && !confirm('The agent is still working in another conversation. Stop it and ask this instead?')) return;
+  await window.cp.chat.newConversation(agent);
+  await window.cp.chat.send(text);
+  showChat();
+}
+// Opening a plan item shows its page, with the item's own conversation in its right half: its latest one, or a new
+// one in which the agent, briefed out of sight, writes its plan for the item (PROJECT.md, "Chat design").
 const itemOf = c => c?.items.find(i => i.t === 'item')?.text;
 async function openItem(item) {
   const s = await window.cp.chat.state();
   const strip = t => (t ?? '').replace(/\s*(?:·|→)\s*\[plan\]\(plans\/[^)\s]+\.md\)/, '').trim();
   if (s?.busy && strip(itemOf(s.conversation)) !== strip(item) && !confirm('The agent is still working in another conversation. Stop it and open this item?')) return;
   currentItem = item;
-  setChat(true);
   await showView('item');
   await window.cp.chat.startItem(item);
 }
-$('#chatbtn').onclick = () => setChat($('#chat').hidden);
-document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); setChat($('#chat').hidden); } });
-setChat(localStorage.getItem('chat-open') === '1');
+$('#chatbtn').onclick = () => showChat();
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); inChat ? closeChat() : showChat(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && inChat && $('#jump').hidden && !e.defaultPrevented) closeChat(); });
 document.querySelectorAll('#nav .nv').forEach(r => { r.onclick = () => showView(r.dataset.view); });
-const VIEW_KEYS = ['overview', 'work', 'decisions', 'deliverables'];
+const VIEW_KEYS = ['overview', 'work', 'decisions', 'chat', 'deliverables'];
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
   const v = VIEW_KEYS[Number(e.key) - 1];

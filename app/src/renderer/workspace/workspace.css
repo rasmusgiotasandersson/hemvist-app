@@ -123,7 +123,7 @@
   #ov-readme .ProseMirror { min-height:0; }
   #overview .planhead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; } #overview .planhead button { font-size:12px; padding:3px 9px; }
   #overview .lanes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
-  /* Columns by the room the board has, not the window: the sidebar and the chat panel take their share first. */
+  /* Columns by the room the board has, not the window: the sidebar takes its share first. */
   #overview { container-type:inline-size; }
   @container (max-width: 880px) { #overview .lanes { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
   @container (max-width: 480px) { #overview .lanes { grid-template-columns:1fr; } }
@@ -267,15 +267,26 @@
   #pickl { max-height:300px; overflow:auto; padding:6px; }
   #pickl .row.sel { background:var(--accent); color:var(--on-accent); }
 
-  /* The chat panel, on the right of the window. */
-  #chat { width:400px; flex:none; display:flex; flex-direction:column; border-left:1px solid var(--line); background:var(--side); min-height:0; }
-  #chat[hidden] { display:none; }
-  #chatbtn[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
-  .chat { display:flex; flex-direction:column; height:100%; min-height:0; }
+  /* Full chat mode: everything but the sidebar. The conversations in a narrow column, the open one beside them. */
+  #main[hidden], #fullchat[hidden] { display:none; }
+  #fullchat { flex:1; min-width:0; display:flex; background:var(--desk); }
+  .fullchat { flex:1; min-width:0; display:flex; min-height:0; }
+  .clist { width:250px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); background:var(--side); min-height:0; }
+  .clhead { display:flex; align-items:center; gap:8px; padding:8px 10px 8px 14px; min-height:46px; border-bottom:1px solid var(--line); } .clhead b { flex:1; }
+  .clrows { flex:1; overflow:auto; padding:6px; display:flex; flex-direction:column; gap:2px; }
+  .clrow { display:flex; flex-direction:column; gap:1px; padding:6px 9px; border-radius:7px; cursor:pointer; min-width:0; }
+  .clrow:hover { background:var(--hover); } .clrow.sel { background:var(--accent); color:var(--on-accent); }
+  .clrow .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; } .clrow .m { font-size:11.5px; color:var(--muted); } .clrow.sel .m { color:inherit; opacity:.8; }
+  .cmain { flex:1; min-width:0; display:flex; flex-direction:column; min-height:0; }
+  .cmain .chead { background:var(--bg); padding:8px 20px; }
+  .ctitle { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .thread { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .cmain .cin { max-width:780px; width:100%; margin:0 auto; }
+  .cmain .cbody { padding:20px; } .cmain .cfoot { padding:10px 20px 14px; background:var(--bg); }
+  .cin { display:flex; flex-direction:column; gap:8px; }
   .chead { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); min-height:46px; align-items:center; }
-  .chead select { flex:1; min-width:0; }
-  .chat select { font:inherit; font-size:12.5px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); }
-  .cbody { flex:1; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:8px; font-size:13.5px; line-height:1.5; }
+  .thread select, .askbox select { font:inherit; font-size:12.5px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); }
+  .cbody { flex:1; overflow:auto; padding:12px; font-size:13.5px; line-height:1.5; }
   .cempty { color:var(--muted); font-size:13px; padding:12px; line-height:1.5; }
   .cu { align-self:flex-end; max-width:88%; background:var(--accent); color:var(--on-accent); padding:7px 11px; border-radius:12px 12px 3px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .ca { overflow-wrap:anywhere; } .ca p { margin:0 0 6px; } .ca ul, .ca ol { margin:0 0 6px; padding-left:20px; } .ca h4 { margin:8px 0 4px; font-size:13.5px; }
@@ -299,12 +310,18 @@
   #overview .item.opens { cursor:pointer; transition:border-color .12s, box-shadow .12s; }
   #overview .item.opens:hover { border-color:var(--accent); box-shadow:0 2px 6px rgba(0,0,0,.08); }
   .cplan .lbl a { color:var(--accent); text-decoration:none; text-transform:none; letter-spacing:0; font-family:var(--mono); }
-  /* A work item's page: the item, its go-ahead, and its plan as a document. */
-  #overview .itempage { max-width:760px; margin:0 auto; padding:0 20px 40px; }
-  #overview .itempage .vhead { margin-bottom:14px; } #overview .itempage .vhead .grow { flex:1; }
+  /* A work item's page, in two halves: the item, its go-ahead and its plan as a document; and its conversation. */
+  #overview.split { overflow:hidden; display:flex; flex-direction:column; }
+  #overview.split .dash { max-width:none; margin:0; padding:0; flex:1; min-height:0; display:flex; }
+  #overview .itempage { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+  #overview .itempage .ileft { overflow:auto; padding:24px 28px 40px; }
+  #overview .itempage .iright { display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); background:var(--side); }
+  #overview .itempage .iright .cbody { padding:16px; } #overview .itempage .iright .cfoot { padding:10px 16px 14px; }
+  @container (max-width: 760px) { #overview .itempage { grid-template-columns:1fr; grid-template-rows:auto minmax(320px, 1fr); overflow:auto; } #overview .itempage .iright { border-left:none; border-top:1px solid var(--line); } }
+  #overview .itempage .vhead { margin-bottom:14px; } #overview .itempage .vhead button { white-space:nowrap; } #overview .itempage .vhead .grow { flex:1; }
   #overview .itempage h1 { font-size:22px; line-height:1.3; margin:0 0 8px; }
-  #overview .itempage > .meta { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; color:var(--muted); margin-bottom:16px; }
-  #overview .itempage > .meta .who { padding:0 8px; border-radius:999px; background:var(--side); border:1px solid var(--line); }
+  #overview .itempage .ileft > .meta { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12.5px; color:var(--muted); margin-bottom:16px; }
+  #overview .itempage .ileft > .meta .who { padding:0 8px; border-radius:999px; background:var(--side); border:1px solid var(--line); }
   #overview .itempage a { color:var(--accent); text-decoration:none; } #overview .itempage a:hover { text-decoration:underline; }
   #overview .itempage .go { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; margin-bottom:16px; border:1px solid var(--accent); border-radius:9px; background:var(--bg); font-size:13px; }
   #overview .itempage .go span { flex:1 1 260px; color:var(--muted); } #overview .itempage .go button { flex:none; font-size:12.5px; padding:4px 12px; }
@@ -317,3 +334,11 @@
   .cphone { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid var(--line); background:var(--bg); font-size:12.5px; } .cphone span { flex:1; } .cphone button.primary { flex:none; }
   .citem { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:8px 10px; background:var(--bg); font-size:13px; } .citem .lbl { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
   .cplan { border:1px solid var(--accent); border-radius:9px; padding:10px 12px; background:var(--bg); display:flex; flex-direction:column; gap:8px; } .cplan .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } .cplan .pb { display:flex; gap:6px; flex-wrap:wrap; } .cplan .pb button { font-size:12.5px; padding:4px 10px; } .cplan .pb button.primary { flex:none; } .cplan .pd, .cplan .pa { font-size:12px; color:var(--muted); }
+
+  /* The ask box at the top of the overview, like a search bar: what you write opens full chat mode. */
+  #overview .askbox { display:flex; align-items:center; gap:8px; margin:0 0 22px; padding:6px 6px 6px 14px; min-height:46px; background:var(--bg); border:1px solid var(--line); border-radius:12px; box-shadow:var(--page-shadow); }
+  #overview .askbox:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), var(--page-shadow); }
+  #overview .askbox svg { width:17px; height:17px; flex:none; color:var(--muted); }
+  #overview .askbox input { flex:1; min-width:0; font:inherit; font-size:15px; border:none; outline:none; background:transparent; color:var(--fg); padding:6px 0; }
+  #overview .askbox button { flex:none; padding:6px 16px; }
+  #overview .askbox.none { color:var(--muted); font-size:13px; line-height:1.5; padding:12px 14px; box-shadow:none; }

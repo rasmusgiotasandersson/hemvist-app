@@ -8,9 +8,10 @@ import type { Deliverable } from '../../main/deliverables';
 import type { KitStatus } from '../../main/kitupdate';
 import type { Plan } from '../../main/plan';
 import type { Decisions } from '../../main/decisions';
-import type { ChatState, Item as ChatItem } from '../../main/chat';
+import type { Item as ChatItem } from '../../main/chat';
 type PlanCard = Extract<ChatItem, { t: 'plan' }>;
 import { planLink, withoutPlanLink } from '../../main/planlink';
+import { AskBox, Thread, useChat } from './Chat';
 
 const shortAgo = (t: number) => {   // t in milliseconds
   const s = (Date.now() - t) / 1000;
@@ -212,9 +213,9 @@ function Board({ plan, go, chat }: { plan: Plan; go: (href: string) => void; cha
 }
 
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
-export type View = 'overview' | 'work' | 'item' | 'decisions' | 'deliverables';
+export type View = 'overview' | 'work' | 'item' | 'decisions' | 'deliverables' | 'chat';
 export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions; item?: string }
-export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; read: (file: string) => Promise<string | null> }
+export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; ask: (text: string, agent: string) => void; read: (file: string) => Promise<string | null> }
 
 // A view's heading, with the file it is drawn from one click away: every view is a view of files.
 function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
@@ -231,6 +232,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
+      <AskBox ask={a.ask} openChat={() => a.view('chat')} />
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
       <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('work')}>All work{waiting ? ` · ${waiting} waiting` : ''}</button></div>
@@ -251,13 +253,12 @@ function WorkView({ d, a }: { d: ViewData; a: Actions }) {
   return <><Head title="Work" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} /></>;
 }
 
-// A plan item's own page: the item, its plan as the agent last presented it (kept in plans/<item>.md), and the
-// go-ahead. The item's conversation is in the chat panel beside it, where feedback on the plan is written.
+// A plan item's own page, in two halves: on the left the item, its plan as the agent last presented it (kept in
+// plans/<item>.md) and the go-ahead; on the right the item's conversation, where feedback on the plan is written.
 function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const item = d.item ?? '';
-  const [s, setS] = useState<ChatState | null>(null);
+  const s = useChat();
   const [text, setText] = useState<string | null>(null);
-  useEffect(() => { window.cp.chat.state().then(x => setS(x as ChatState)); return window.cp.chat.onState(x => setS(x as ChatState)); }, []);
   const c = s?.conversation, linked = planLink(item), key = withoutPlanLink(item);
   const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
   const file = (mine && c!.plan) || linked;
@@ -268,9 +269,9 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const asks = mine ? c!.items.find((i): i is Extract<ChatItem, { t: 'perm' }> => i.t === 'perm' && !i.answer) : undefined;
   const busy = mine && s!.busy;
   return (
-    <div className="itempage">
+    <div className="itempage"><div className="ileft">
       <div className="vhead"><button onClick={() => a.view('work')} title="Back to the board">← Work</button><span className="grow" />
-        {file && text !== null && <button onClick={() => a.go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show {file}</button>}</div>
+        {file && text !== null && <button onClick={() => a.go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show the plan file</button>}</div>
       <h1><Inline text={parseItem(key).what} go={a.go} /></h1>
       <Meta text={key} go={a.go} />
       {asks ? <div className="go">
@@ -278,7 +279,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
           {asks.options.map(o => <button key={o.id} className={o.id === 'allow' ? 'primary' : ''} onClick={() => window.cp.chat.answer(asks.id, o.id)}>{o.label}</button>)}
         </div>
         : waiting ? <div className="go">
-          <span>The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the chat.</span>
+          <span>The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the conversation.</span>
           {waiting.options.filter(o => o.id !== 'keep').map(o =>
             <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => window.cp.chat.answer(waiting.id, o.id)}>{o.label}</button>)}
         </div>
@@ -287,6 +288,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
         : <div className="hint">{busy ? 'The agent is reading up on this item and writing its plan…'
           : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
           : 'Opening the item’s conversation…'}</div>}
+    </div>
+    <div className="iright">{mine ? <Thread s={s!} go={a.go} onPage /> : <div className="cempty">Opening the item’s conversation…</div>}</div>
     </div>
   );
 }
@@ -315,7 +318,7 @@ function DeliverablesView({ d, a }: { d: ViewData; a: Actions }) {
 
 const VIEWS = { overview: Overview, work: WorkView, item: ItemView, decisions: DecisionsView, deliverables: DeliverablesView };
 const roots = new WeakMap<Element, Root>();
-export function renderView(el: Element, view: View, d: ViewData, a: Actions) {
+export function renderView(el: Element, view: Exclude<View, 'chat'>, d: ViewData, a: Actions) {
   let root = roots.get(el);
   if (!root) { root = createRoot(el); roots.set(el, root); }
   const V = VIEWS[view];
