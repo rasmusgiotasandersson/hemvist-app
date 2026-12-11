@@ -13,6 +13,8 @@ npm start
 
 `npm start` builds the app and runs the build; `npm run dev` runs it with the pages reloading as you edit them. `npm test` runs the unit tests and `npm run typecheck` checks the types.
 
+`npm run release` builds Hemvist as an app of its own, `Hemvist.app`, and installs it in `~/Applications`, replacing an earlier one (macOS only for now, unsigned, for this computer). That is the copy to use every day: it changes only when you run `release` again, so work on Hemvist never restarts the Hemvist you work in. The copy run from source (`npm run dev`, `npm start`) keeps its data in a folder of its own, `Hemvist Dev` beside the everyday `Hemvist` in the app data folder, starting from a copy of the everyday project list, so restarting it leaves the everyday app's conversations and running deliverables alone.
+
 ## How it is put together
 
 It is TypeScript, built with electron-vite; the pages use React, and everything they need is bundled, so the app works offline.

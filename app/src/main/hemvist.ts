@@ -19,6 +19,16 @@ import fs from 'node:fs';
 process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
 // HEMVIST_DATA points the app at another data folder (for tests), so they never touch the person's own list.
 if (process.env.HEMVIST_DATA) app.setPath('userData', process.env.HEMVIST_DATA);
+// The copy being developed (npm run dev) keeps its own data folder, so restarting it never touches the conversations
+// and running deliverables of the everyday copy (npm run release). It starts with a copy of the everyday project list.
+else if (!app.isPackaged) {
+  const everyday = app.getPath('userData'), dev = path.join(app.getPath('appData'), 'Hemvist Dev');
+  if (!fs.existsSync(path.join(dev, 'projects.json')) && fs.existsSync(path.join(everyday, 'projects.json'))) {
+    fs.mkdirSync(dev, { recursive: true });
+    fs.copyFileSync(path.join(everyday, 'projects.json'), path.join(dev, 'projects.json'));
+  }
+  app.setPath('userData', dev);
+}
 // The app was called Soredia: its data folder, the project list included, moves to the new name once. Electron may
 // already have made an empty folder under the new name by now, so the test is whether that one holds the app's own data.
 else {
