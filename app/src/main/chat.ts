@@ -1,6 +1,7 @@
-// Conversations with agents, per project, as many running at once as the person likes. Transcripts live in the app's
-// data folder, outside the repo: what matters from a conversation is written into the project's own documents and
-// DECISIONS.md, while the transcript itself is noise a teammate never needs (PROJECT.md, "Chat design").
+// Conversations with agents, per project, as many running at once as the person likes. Each one's working state lives
+// in the app's data folder; its transcript, as markdown, lives in the project's transcripts/conversations/ (transcript.ts),
+// git-ignored unless the person's settings commit it. What matters from a conversation is still written into the
+// project's own documents and DECISIONS.md (PROJECT.md, "Chat design" and "Transcripts are plain text in the project").
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +10,8 @@ import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent,
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finishedFromLog, parsePlan } from './plan';
+import { commitsTranscripts } from './person';
+import { commitTranscript, excludeTranscripts, hasContent, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
@@ -22,7 +25,8 @@ export type Item =
   | { t: 'plan'; id: string; text: string; options: { id: string; label: string }[]; answer?: string };   // a plan awaiting the go-ahead                     // the plan item a conversation was started from
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; items: Item[] }
+// `transcript` is the conversation's markdown in the project, named once and kept.
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; transcript?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -107,6 +111,11 @@ export class Chat {
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
               private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
     this.c = store.list(dir)[0] ?? null;
+    // Transcripts: kept out of git unless the person's settings commit them, and written for conversations that
+    // have none yet (from before transcripts, or written while the project was closed).
+    try { excludeTranscripts(dir, !commitsTranscripts(dir)); } catch { /* the person's file is unreadable: leave git's ignore list alone */ }
+    const taken = new Set<string>();
+    for (const c of store.list(dir)) if (!c.transcript && hasContent(c)) { c.transcript = transcriptName(dir, c, taken); taken.add(c.transcript); store.save(dir, c); this.record(c); }
     fs.watchFile(this.planFile, { interval: 1500, persistent: false }, this.onPlan);
     this.reconcile();
   }
@@ -137,7 +146,7 @@ export class Chat {
       c.items.push({ t: 'note', text: f
         ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha} ${f.subject}), so its plan no longer waits for your go-ahead.`
         : 'This item is no longer in PLAN.md, so its plan no longer waits for your go-ahead.' });
-      c.updated = Date.now(); this.store.save(this.dir, c); changed = true;
+      c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); changed = true;
     }
     return changed;
   }
@@ -155,8 +164,31 @@ export class Chat {
       phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
       list: this.store.list(this.dir).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
   }
+  private person: string | null = null;
+  // Writes the conversation's transcript, naming it the first time it has something said in it.
+  private record(c: Conversation) {
+    if (!hasContent(c) || !fs.existsSync(this.dir)) return;
+    if (!c.transcript) { c.transcript = transcriptName(this.dir, c); this.store.save(this.dir, c); }
+    if (this.person === null) { try { this.person = execFileSync('git', ['config', 'user.name'], { cwd: this.dir, stdio: 'pipe' }).toString().trim(); } catch { this.person = ''; } }
+    try { writeTranscript(this.dir, c, this.person, this.agents.find(a => a.id === c.agent)?.name ?? c.agent); } catch { /* a transcript that cannot be written never stops the conversation */ }
+  }
+  // Leaving a conversation (opening another, starting one, closing the window) commits its transcript when the
+  // person's settings say transcripts are committed: one commit per stretch of conversation, never one per message.
+  private leave(c: Conversation | null) {
+    if (!c?.transcript) return;
+    let commit = false;
+    try { commit = commitsTranscripts(this.dir); } catch { return; }
+    try { excludeTranscripts(this.dir, !commit); } catch { /* as above */ }
+    if (!commit) return;
+    const id = c.id, title = c.title;
+    void commitTranscript(this.dir, c.transcript, title).then(err => {
+      if (!err) return;
+      const x = this.get(id);
+      if (x) { x.items.push({ t: 'note', text: `The transcript was not committed: ${err}`, error: true }); this.store.save(this.dir, x); this.push(this.state()); }
+    });
+  }
   private changed(c: Conversation | null = this.c, now = false) {
-    if (c) { c.updated = Date.now(); this.store.save(this.dir, c); }
+    if (c) { c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); }
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.timer = null; this.push(this.state()); }, now ? 0 : 40);
   }
@@ -178,11 +210,13 @@ export class Chat {
   newConversation(agent: string) {
     const info = this.agents.find(a => a.id === agent) ?? this.agents.find(a => a.id === this.c?.agent) ?? this.agents[0];
     if (this.c && !this.c.items.length && info && this.c.agent === info.id) return this.changed(this.c, true);
+    this.leave(this.c);
     this.c = info ? { id: crypto.randomUUID(), agent: info.id, title: 'New conversation', created: Date.now(), updated: Date.now(), items: [] } : null;
     this.changed(this.c, true);
   }
   open(id: string) {
     if (this.c?.id === id) return;
+    this.leave(this.c);
     this.c = this.get(id) ?? this.c;
     this.push(this.state());
   }
@@ -351,5 +385,5 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { fs.unwatchFile(this.planFile, this.onPlan); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
+  close() { fs.unwatchFile(this.planFile, this.onPlan); this.leave(this.c); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
 }

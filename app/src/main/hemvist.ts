@@ -11,7 +11,7 @@ import { deliverables, FLAG, Runner, type Spec } from './deliverables';
 import { Kit } from './kit';
 import { kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
-import { readSettings, setEager } from './person';
+import { readSettings, setCommitTranscripts, setEager } from './person';
 import { Chat, Store } from './chat';
 import fs from 'node:fs';
 
@@ -118,6 +118,7 @@ ipcMain.handle('app:home', () => openHome());
 // The person's own settings, in their file outside every repo; only the home window's settings panel changes them.
 ipcMain.handle('person:settings', () => readSettings());
 ipcMain.handle('person:eager', (_, on: boolean) => setEager(on === true));
+ipcMain.handle('person:transcripts', (_, on: boolean) => setCommitTranscripts(on === true));
 ipcMain.handle('person:reveal', () => { const s = readSettings(); if (s.exists) shell.showItemInFolder(s.file); });
 ipcMain.handle('project:images', e => { const d = byWindow(e); const k = [...imageKeys].find(([, v]) => v === d)?.[0]; return k ? `${IMG}://${k}/` : null; });
 ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summary(d) : null; });

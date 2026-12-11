@@ -19,11 +19,32 @@ const LINE = (on: boolean) => `- Eager execution: ${on ? 'on' : 'off'}. ${on
   ? 'When a piece of work is done, take up the next one yourself and say so.'
   : 'Propose the next piece of work and offer parallel sessions for independent pieces; start on my go.'}\n`;
 
-export interface Settings { eager: boolean; file: string; exists: boolean }
+// transcripts: whether conversations' markdown transcripts are committed, and the projects that do the opposite.
+export interface Settings { eager: boolean; transcripts: { commit: boolean; except: string[] }; file: string; exists: boolean }
 
 export function readSettings(file = personFile()): Settings {
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
-  return { eager: (text ? EAGER.exec(text)?.[2].toLowerCase() : 'off') === 'on', file, exists: text !== null };
+  const t = text ? TRANSCRIPTS.exec(text) : null;
+  const except = (t?.[3] ?? '').split(',').map(x => x.trim().replace(/\.$/, '')).filter(Boolean)
+    .map(x => path.resolve(x.replace(/^~(?=$|\/)/, os.homedir())));
+  return { eager: (text ? EAGER.exec(text)?.[2].toLowerCase() : 'off') === 'on',
+    transcripts: { commit: t?.[2].toLowerCase() === 'on', except }, file, exists: text !== null };
+}
+
+// "- Commit transcripts: off." keeps transcripts/ on this computer (git-ignored); "on" commits them for a team that
+// shares them. ", except <project>, <project>" names projects that do the opposite.
+const TRANSCRIPTS = /^(\s*[-*+]\s*Commit transcripts:\s*)(on|off)\b(?:,?\s*except\s+([^\n]*))?/im;
+const TLINE = (on: boolean) => `- Commit transcripts: ${on ? 'on' : 'off'}. Whether the app commits each conversation's transcript in transcripts/conversations/; add ", except <project folder>, ..." for projects that do the opposite.\n`;
+export const commitsTranscripts = (dir: string, s = readSettings()) => s.transcripts.commit !== s.transcripts.except.includes(path.resolve(dir));
+export function setCommitTranscripts(on: boolean, file = personFile()): Settings {
+  let text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : NEW_FILE;
+  const word = /^(\s*[-*+]\s*Commit transcripts:\s*)(on|off)\b/im;   // only the word changes; any except list stays
+  if (word.test(text)) text = text.replace(word, (_, lead) => lead + (on ? 'on' : 'off'));
+  else if (/^##\s+Settings\s*$/im.test(text)) text = text.replace(/^(##\s+Settings\s*\n+(?:[-*+].*\n)*)/im, `$1${TLINE(on)}`);
+  else text = text.replace(/\n*$/, '\n\n## Settings\n\n') + TLINE(on);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return readSettings(file);
 }
 
 export function setEager(on: boolean, file = personFile()): Settings {

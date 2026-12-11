@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Save every conversation as markdown in `transcripts/conversations/`, git-ignored unless the person's settings commit it, with the kit rule on reading transcripts (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/save-every-conversation-as-markdown-in-transcripts.md)
 
 ## Next
 
