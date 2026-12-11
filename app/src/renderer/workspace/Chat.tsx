@@ -1,7 +1,7 @@
 // Conversations with agents. The Conversations view covers the project window beside the sidebar: the conversations,
 // newest first, in a narrow column, and the open one beside them. An item's page shows its own conversation in its right half
-// (Overview.tsx). Both draw the same thread: your messages, the agent's reply as it streams, its tool calls folded to
-// one line, its permission requests as buttons, and the commits the turn made. The agent runs in the main process
+// (Overview.tsx). Both draw the same thread: your messages, the agent's reply as it streams, each run of tool calls
+// folded to one line that counts them (click to see each), its permission requests as buttons, and the commits the turn made. The agent runs in the main process
 // (agents.ts); there is one conversation open at a time per project window (chat.ts).
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -27,8 +27,7 @@ function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) =>
   switch (it.t) {
     case 'user': return <div className="cu">{it.text}</div>;
     case 'text': return <div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>;
-    case 'tool': if (it.title === 'ExitPlanMode') return null;   // the plan card stands for it
-      return <div className={'ct ' + it.status} title={it.title}><span className="ic">{ICON[it.status]}</span><span className="tt">{it.title}</span></div>;
+    case 'tool': return <Tools calls={[it]} />;
     case 'perm': return (
       <div className="cp">
         <div className="pt">Allow <b>{it.title}</b>?</div>
@@ -51,6 +50,37 @@ function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) =>
   }
 }
 
+type Tool = Extract<Item, { t: 'tool' }>;
+// A run of tool calls between two other items, as one line: how many, how many failed, and whether one is still running.
+// The calls themselves are listed only when it is opened.
+function Tools({ calls }: { calls: Tool[] }) {
+  const [open, setOpen] = useState(false);
+  const failed = calls.filter(c => c.status === 'failed').length;
+  const status = calls.some(c => c.status === 'running') ? 'running' : failed ? 'failed' : 'done';
+  const n = calls.length;
+  return (
+    <div className="ctools">
+      <button className={'ct sum ' + status} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="ic">{ICON[status]}</span>
+        <span className="tt">{n} tool call{n === 1 ? '' : 's'}{failed ? ` · ${failed} failed` : ''}</span>
+        <span className="chev">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && calls.map(c => <div key={c.id} className={'ct ' + c.status} title={c.title}><span className="ic">{ICON[c.status]}</span><span className="tt">{c.title}</span></div>)}
+    </div>);
+}
+
+// The thread's items with each run of tool calls gathered into one entry (the plan's ExitPlanMode left out: the plan card stands for it).
+function rows(items: Item[]) {
+  const out: (Item | Tool[])[] = [];
+  for (const it of items) {
+    if (it.t !== 'tool') { out.push(it); continue; }
+    if (it.title === 'ExitPlanMode') continue;
+    const last = out.at(-1);
+    if (Array.isArray(last)) last.push(it); else out.push([it]);
+  }
+  return out;
+}
+
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const NO_AGENT = 'No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.';
 
@@ -71,7 +101,8 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
     <div className="thread">
       <div className="cbody"><div className="cin">
         {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
-        {c?.items.map((it, i) => <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
+        {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
+          : <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div></div>

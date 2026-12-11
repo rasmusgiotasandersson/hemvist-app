@@ -298,6 +298,9 @@
   @keyframes blink { 50% { opacity:0; } }
   .ct { display:flex; gap:8px; align-items:baseline; font:12px var(--mono); color:var(--muted); padding:2px 8px; border-left:2px solid var(--line); }
   .ct .tt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ct.failed { color:var(--warn, #c0563b); } .ct.done .ic { color:var(--accent); }
+  .ctools { display:flex; flex-direction:column; gap:1px; } .ctools .ct:not(.sum) { margin-left:14px; }
+  button.ct.sum { border:none; border-left:2px solid var(--line); background:transparent; text-align:left; cursor:pointer; align-self:flex-start; border-radius:0 5px 5px 0; }
+  button.ct.sum:hover { background:var(--hover); color:var(--fg); } .ct.sum .chev { font-size:10px; }
   .ct.running .ic { display:inline-block; animation:spin 1.2s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
   .cp { border:1px solid var(--accent); border-radius:9px; padding:10px 12px; background:var(--bg); display:flex; flex-direction:column; gap:6px; }
   .cp .pt { overflow-wrap:anywhere; } .cp .pd { font-size:12px; color:var(--muted); } .cp .pb { display:flex; gap:6px; flex-wrap:wrap; } .cp .pb button { font-size:12.5px; padding:4px 10px; } .cp .pb button.primary { flex:none; }
