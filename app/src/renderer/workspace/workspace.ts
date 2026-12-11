@@ -1,7 +1,7 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
 import { renderView } from './Overview';
-import { renderFullChat, working } from './Chat';
+import { renderConversations, working } from './Chat';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -912,23 +912,23 @@ async function showView(v = 'overview') {
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
 const showOverview = () => showView('overview');
-// Full chat mode covers everything but the sidebar: the conversations beside the open one (Chat.tsx). The Chat button,
-// ⌘J, ⌘4 or the Conversations row open it; Close, Esc or ⌘J return to the view or file you were on, and opening a file
+// The Conversations view covers everything but the sidebar: the conversations beside the open one (Chat.tsx). ⌘4, ⌘J
+// or its row in the sidebar open it; Close, Esc or ⌘J return to the view or file you were on, and opening a file
 // or another view leaves it.
 let inChat = false, lastView = 'overview', lastFile = null, chatFocus = 0;
 async function showChat() {
   if (!inChat) { lastFile = current; await save(true); await flushCommits(); }
   inChat = true; chatFocus++;
-  $('#main').hidden = true; $('#fullchat').hidden = false; navSel('chat');
-  renderFullChat($('#fullchat'), go, closeChat, chatFocus);
+  $('#main').hidden = true; $('#convos').hidden = false; navSel('chat');
+  renderConversations($('#convos'), go, closeChat, chatFocus);
 }
-function leaveChat() { if (!inChat) return; inChat = false; $('#fullchat').hidden = true; $('#main').hidden = false; }
+function leaveChat() { if (!inChat) return; inChat = false; $('#convos').hidden = true; $('#main').hidden = false; }
 function closeChat() {
   if (!inChat) return;
   if (lastFile) { const f = lastFile; leaveChat(); openFile(f).catch(() => showView(lastView)); }
   else showView(lastView);
 }
-// The ask box on the overview: a new conversation with what was written as its first message, in full chat mode.
+// The ask box on the overview: a new conversation with what was written as its first message, opened in the Conversations view.
 async function ask(text, agent) {
   const s = await window.cp.chat.state();
   if (working(s) && !confirm('The agent is still working in another conversation. Stop it and ask this instead?')) return;
@@ -947,7 +947,6 @@ async function openItem(item) {
   await showView('item');
   await window.cp.chat.startItem(item);
 }
-$('#chatbtn').onclick = () => showChat();
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); inChat ? closeChat() : showChat(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && inChat && $('#jump').hidden && !e.defaultPrevented) closeChat(); });
 document.querySelectorAll('#nav .nv').forEach(r => { r.onclick = () => showView(r.dataset.view); });

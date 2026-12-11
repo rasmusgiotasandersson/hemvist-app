@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Full chat mode: the ask box at the top of the overview, chat covering everything but the sidebar, the Conversations view, and item pages split into plan and conversation (agent; built, Rasmus to try and critique). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/full-chat-mode.md)
+- Conversations: the ask box at the top of the overview, the Conversations view covering everything but the sidebar, and item pages split into plan and conversation (agent; built, Rasmus to try and critique). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/conversations.md)
 
 ## Next
 

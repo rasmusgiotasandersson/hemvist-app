@@ -267,10 +267,10 @@
   #pickl { max-height:300px; overflow:auto; padding:6px; }
   #pickl .row.sel { background:var(--accent); color:var(--on-accent); }
 
-  /* Full chat mode: everything but the sidebar. The conversations in a narrow column, the open one beside them. */
-  #main[hidden], #fullchat[hidden] { display:none; }
-  #fullchat { flex:1; min-width:0; display:flex; background:var(--desk); }
-  .fullchat { flex:1; min-width:0; display:flex; min-height:0; }
+  /* The Conversations view: everything but the sidebar. The conversations in a narrow column, the open one beside them. */
+  #main[hidden], #convos[hidden] { display:none; }
+  #convos { flex:1; min-width:0; display:flex; background:var(--desk); }
+  .convos { flex:1; min-width:0; display:flex; min-height:0; }
   .clist { width:250px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--line); background:var(--side); min-height:0; }
   .clhead { display:flex; align-items:center; gap:8px; padding:8px 10px 8px 14px; min-height:46px; border-bottom:1px solid var(--line); } .clhead b { flex:1; }
   .clrows { flex:1; overflow:auto; padding:6px; display:flex; flex-direction:column; gap:2px; }
@@ -335,7 +335,7 @@
   .citem { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:8px 10px; background:var(--bg); font-size:13px; } .citem .lbl { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }
   .cplan { border:1px solid var(--accent); border-radius:9px; padding:10px 12px; background:var(--bg); display:flex; flex-direction:column; gap:8px; } .cplan .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; } .cplan .pb { display:flex; gap:6px; flex-wrap:wrap; } .cplan .pb button { font-size:12.5px; padding:4px 10px; } .cplan .pb button.primary { flex:none; } .cplan .pd, .cplan .pa { font-size:12px; color:var(--muted); }
 
-  /* The ask box at the top of the overview, like a search bar: what you write opens full chat mode. */
+  /* The ask box at the top of the overview, like a search bar: what you write opens in the Conversations view. */
   #overview .askbox { display:flex; align-items:center; gap:8px; margin:0 0 22px; padding:6px 6px 6px 14px; min-height:46px; background:var(--bg); border:1px solid var(--line); border-radius:12px; box-shadow:var(--page-shadow); }
   #overview .askbox:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), var(--page-shadow); }
   #overview .askbox svg { width:17px; height:17px; flex:none; color:var(--muted); }

@@ -1,5 +1,5 @@
-// Conversations with agents. Full chat mode covers the project window beside the sidebar: the conversations, newest
-// first, in a narrow column, and the open one beside them. An item's page shows its own conversation in its right half
+// Conversations with agents. The Conversations view covers the project window beside the sidebar: the conversations,
+// newest first, in a narrow column, and the open one beside them. An item's page shows its own conversation in its right half
 // (Overview.tsx). Both draw the same thread: your messages, the agent's reply as it streams, its tool calls folded to
 // one line, its permission requests as buttons, and the commits the turn made. The agent runs in the main process
 // (agents.ts); there is one conversation open at a time per project window (chat.ts).
@@ -53,7 +53,7 @@ function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) =>
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const NO_AGENT = 'No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.';
 
-// One conversation: its messages and the box to write in. Used in full chat mode and on an item's page.
+// One conversation: its messages and the box to write in. Used in the Conversations view and on an item's page.
 export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: string) => void; onPage?: boolean; focus?: number }) {
   const [text, setText] = useState('');
   const [agent, setAgent] = useState('');
@@ -94,8 +94,8 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   );
 }
 
-// Full chat mode: the conversations, newest first, beside the open one. Close (or Esc, or ⌘J) returns to where you were.
-function FullChat({ go, close, focus }: { go: (href: string) => void; close: () => void; focus: number }) {
+// The Conversations view: the conversations, newest first, beside the open one. Close (or Esc, or ⌘J) returns to where you were.
+function ConversationsView({ go, close, focus }: { go: (href: string) => void; close: () => void; focus: number }) {
   const s = useChat();
   if (!s) return null;
   const c = s.conversation;
@@ -110,7 +110,7 @@ function FullChat({ go, close, focus }: { go: (href: string) => void; close: () 
     window.cp.chat.newConversation(c?.agent ?? '');
   };
   return (
-    <div className="fullchat">
+    <div className="convos">
       <div className="clist">
         <div className="clhead"><b>Conversations</b><button title="Start a new conversation" onClick={fresh}>New</button></div>
         <div className="clrows">
@@ -133,7 +133,7 @@ function FullChat({ go, close, focus }: { go: (href: string) => void; close: () 
   );
 }
 
-// The ask box at the top of the overview: what you write starts a new conversation and opens full chat mode on it.
+// The ask box at the top of the overview: what you write starts a new conversation and opens it in the Conversations view.
 export function AskBox({ ask, openChat }: { ask: (text: string, agent: string) => void; openChat: () => void }) {
   const s = useChat();
   const [text, setText] = useState('');
@@ -158,7 +158,7 @@ export function AskBox({ ask, openChat }: { ask: (text: string, agent: string) =
 }
 
 let root: ReturnType<typeof createRoot> | null = null;
-export function renderFullChat(el: Element, go: (href: string) => void, close: () => void, focus: number) {
+export function renderConversations(el: Element, go: (href: string) => void, close: () => void, focus: number) {
   if (!root) root = createRoot(el);
-  root.render(<FullChat go={go} close={close} focus={focus} />);
+  root.render(<ConversationsView go={go} close={close} focus={focus} />);
 }
