@@ -288,6 +288,8 @@
   .chead { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); min-height:46px; align-items:center; }
   .thread select, .askbox select { font:inherit; font-size:12.5px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); }
   .cbody { flex:1; overflow:auto; padding:12px; font-size:13.5px; line-height:1.5; }
+  /* The app's chrome isn't selectable (app.css); what agents and people write is, to copy from. */
+  .cbody, #overview .itempage .ileft { user-select:text; } .cbody button, #overview .itempage .ileft button { user-select:none; }
   .cempty { color:var(--muted); font-size:13px; padding:12px; line-height:1.5; }
   .cu { align-self:flex-end; max-width:88%; background:var(--accent); color:var(--on-accent); padding:7px 11px; border-radius:12px 12px 3px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .ca { overflow-wrap:anywhere; } .ca p { margin:0 0 6px; } .ca ul, .ca ol { margin:0 0 6px; padding-left:20px; } .ca h4 { margin:8px 0 4px; font-size:13.5px; }
