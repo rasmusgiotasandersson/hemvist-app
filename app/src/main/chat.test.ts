@@ -88,3 +88,25 @@ test("a permission left from an agent that is gone is not waiting for you; a pla
   const states = Object.fromEntries(new Chat(dir, store, () => {}).state().list.map(x => [x.id, x.state]));
   expect(states).toEqual({ 'old-perm': 'idle', plan: 'waiting' });
 });
+
+test('work done outside the app: a reworded item keeps its conversation; one that left the board stops waiting', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const waiting = (id: string, item: string, plan?: string): Conversation => ({ id, agent: 'claude', title: id, created: 1, updated: 1, plan,
+    items: [{ t: 'item', text: item }, { t: 'plan', id: 'p1', text: 'The plan.', options: [{ id: 'go', label: 'Go ahead' }] }] });
+  store.save(dir, waiting('reworded', 'Make the board editable in place (agent).'));
+  store.save(dir, waiting('linked', 'Old wording entirely (agent).', 'plans/linked.md'));
+  store.save(dir, waiting('gone', 'Ship the release (agent).'));
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- Make the board editable in place, cards too (agent).\n- Something new (Rasmus). → [plan](plans/linked.md)\n');
+  const chat = new Chat(dir, store, () => {});
+  const get = (id: string) => store.list(dir).find(c => c.id === id)!;
+  expect(get('reworded').items[0]).toEqual({ t: 'item', text: 'Make the board editable in place, cards too (agent).' });
+  expect(get('linked').items[0]).toEqual({ t: 'item', text: 'Something new (Rasmus).' });
+  expect(chat.state().list.find(x => x.id === 'reworded')?.state).toBe('waiting');
+  const gone = get('gone');
+  expect(gone.items[1]).toMatchObject({ t: 'plan', answer: 'No longer on the board' });
+  expect(gone.items[2]).toMatchObject({ t: 'note', text: 'This item is no longer in PLAN.md, so its plan no longer waits for your go-ahead.' });
+  expect(chat.state().list.find(x => x.id === 'gone')?.state).toBe('idle');
+  expect(chat.reconcile()).toBe(false);          // a second look changes nothing
+  chat.close();
+});

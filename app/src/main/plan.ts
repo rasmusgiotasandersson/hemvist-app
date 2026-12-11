@@ -3,7 +3,8 @@
 // (its intro, sub-lists, a section the kit does not name) is left to the file itself, which the board links to.
 import fs from 'node:fs';
 import path from 'node:path';
-import { withoutPlanLink } from './planlink';
+import { alike, itemKey, reword } from './planlink';
+export { alike, itemKey };
 
 export const SECTIONS = ['Now', 'Next', 'Waiting on', 'Later'] as const;
 export interface Section { name: string; items: string[] }   // each item as written, inline markdown included
@@ -40,8 +41,6 @@ export function plan(root: string): Plan {
 export type SectionName = typeof SECTIONS[number];
 const ITEM = /^(?:[-*+]|\d+[.)])\s+(.*)$/;
 const HEADING = /^#{1,2}\s/;
-// An item's identity: its text without its plan link, spacing evened out, so a card can be found again.
-export const itemKey = (t: string) => withoutPlanLink(t.replace(/\s+/g, ' ').trim());
 
 interface Block { section: SectionName; start: number; end: number; text: string }
 function layout(lines: string[]) {
@@ -112,6 +111,14 @@ export function moveItem(text: string, item: string, to: SectionName, index: num
   place(lines, to, b.section === to && index > before ? index - 1 : index, block);
   return renumber(lines).join('\n');
 }
+// Rewords a card: the item's first line gets what it is and who holds it; lines under it stay.
+export function editItem(text: string, item: string, what: string, who?: string) {
+  const lines = split(text), b = find(lines, item);
+  if (!b) throw new Error('That item is no longer in PLAN.md.');
+  const m = /^(\s*(?:[-*+]|\d+[.)])\s+)(.*)$/.exec(lines[b.start])!;
+  lines[b.start] = m[1] + reword(m[2], what, who);
+  return lines.join('\n');
+}
 export function removeItem(text: string, item: string) {
   const lines = split(text), b = find(lines, item);
   if (!b) throw new Error('That item is no longer in PLAN.md.');
@@ -123,14 +130,6 @@ export function removeItem(text: string, item: string) {
 // An item that leaves PLAN.md in a commit, and does not come back reworded in that commit or stand on the board
 // today, was done, or dropped when the commit says so in a "Plan-Dropped: <item>" trailer (the kit's rule).
 export interface Finished { text: string; how: 'done' | 'dropped'; sha: string; when: number; subject: string }
-const words = (t: string) => new Set(withoutPlanLink(t).split(/\s+→\s+/)[0].toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-export function alike(a: string, b: string) {
-  if (itemKey(a) === itemKey(b)) return true;
-  const x = words(a), y = words(b);
-  if (!x.size || !y.size) return false;
-  let both = 0; for (const w of x) if (y.has(w)) both++;
-  return both / (x.size + y.size - both) >= 0.6;
-}
 export function finishedFromLog(log: string, current: string[], limit = 40): Finished[] {
   const out: Finished[] = [];
   for (const chunk of log.split('\x1e').slice(1)) {

@@ -1,6 +1,7 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
 import { renderView } from './Overview';
+import { alike, itemKey, planLink } from '../../main/planlink';
 import { renderConversations } from './Chat';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
@@ -746,6 +747,7 @@ async function save(final) {
 async function poll() {
   try {
     await loadTree();
+    await planChanged();
     if (!current || timer || conflicted) return;
     const st = await fetch('/api/stat?path=' + q(current));
     if (!st.ok) { $('#status').textContent = 'deleted on disk'; return; }
@@ -878,7 +880,29 @@ $('#editor').addEventListener('click', e => {
 // the decision log and the deliverables. Each is drawn from the project's files and links to them; Overview.tsx draws them.
 const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const VIEW_NAMES = { overview: 'Overview', work: 'Work', item: 'Work', decisions: 'Decisions', chat: 'Conversations', deliverables: 'Deliverables' };
-let readmeEditor = null, currentView = 'overview', currentItem = null;
+let readmeEditor = null, currentView = 'overview', currentItem = null, viewData = null, viewActions = null, planMtime = null;
+const planStat = async () => { const r = await fetch('/api/stat?path=PLAN.md'); return r.ok ? (await r.json()).mtime : 0; };
+// The board, the overview and an item's page follow PLAN.md as it changes on disk: an agent moving a card forward,
+// in this app or outside it, shows within a couple of seconds.
+async function planChanged() {
+  if (current || inChat || !viewData || !['overview', 'work', 'item'].includes(currentView)) return;
+  const m = await planStat();
+  if (planMtime === null || m === planMtime) { planMtime = m; return; }
+  planMtime = m;
+  const v = currentView, plan = await api('/api/plan').then(r => r.json());
+  if (currentView !== v || current || inChat) return;
+  currentItem = sameItem(plan, currentItem);
+  viewData = { ...viewData, plan, item: currentItem };
+  const now = plan.sections.find(s => s.name === 'Now')?.items.length;
+  $('#nv-work-ct').textContent = now ? String(now) : '';
+  renderView($('#dash'), v, viewData, viewActions);
+}
+// The item a page shows, found again on the board after an edit: the same text, the same plan file, or mostly the same words.
+function sameItem(plan, item) {
+  if (!item) return item;
+  const all = plan.sections.flatMap(s => s.items), link = planLink(item);
+  return all.find(x => itemKey(x) === itemKey(item)) ?? (link && all.find(x => planLink(x) === link)) ?? all.find(x => alike(x, item)) ?? item;
+}
 function navSel(v) { document.querySelectorAll('#nav .nv').forEach(r => r.classList.toggle('sel', r.dataset.view === (v === 'item' ? 'work' : v))); }
 // A link in a view opens its file; one with a scheme opens outside the app. Links in the root files are relative to the root.
 const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank')
@@ -898,7 +922,11 @@ async function showView(v = 'overview') {
   $('#nv-work-ct').textContent = now ? String(now) : '';
   const read = f => api('/api/file?path=' + q(f)).then(r => r.ok ? r.text() : null).catch(() => null);
   $('#overview').classList.toggle('split', v === 'item');   // set with the content, so the view before never shows split
-  renderView($('#dash'), v, { o, dl, plan, decisions, item: currentItem }, { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read });
+  currentItem = sameItem(plan, currentItem);
+  viewData = { o, dl, plan, decisions, item: currentItem };
+  viewActions = { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read };
+  planStat().then(m => { planMtime = m; }).catch(() => {});
+  renderView($('#dash'), v, viewData, viewActions);
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
   const files = JSON.parse(treeJson).children.map(n => n.name);
   const doc = v === 'overview' && ['README.md', 'readme.md', 'Readme.md', 'PROJECT.md'].find(f => files.includes(f));

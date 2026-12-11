@@ -10,7 +10,7 @@ import type { Plan } from '../../main/plan';
 import type { Decisions } from '../../main/decisions';
 import type { Item as ChatItem } from '../../main/chat';
 type PlanCard = Extract<ChatItem, { t: 'plan' }>;
-import { planLink, withoutPlanLink } from '../../main/planlink';
+import { alike, itemKey, planLink, withoutPlanLink } from '../../main/planlink';
 import { AskBox, Thread, useChat } from './Chat';
 
 const shortAgo = (t: number) => {   // t in milliseconds
@@ -188,10 +188,11 @@ function parseItem(text: string) {
 // One plan item as a card; clicking it opens the item's own page. Who holds it shows as a tag, an agent's and a
 // person's told apart, since the board is where the two hand work to each other.
 const isAgent = (who?: string) => !!who && /^(the )?agent\b/i.test(who.trim());
-function Item({ text, n, go, open, drag }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void; drag?: React.HTMLAttributes<HTMLDivElement> }) {
+function Item({ text, n, go, open, drag, edit }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void; drag?: React.HTMLAttributes<HTMLDivElement>; edit?: () => void }) {
   return (
     <div className={'item' + (open ? ' opens' : '')} title={open ? 'Open this item: its plan and its conversation' : undefined} {...drag}
-      onClick={e => { if (open && !(e.target as Element).closest('a')) open(text); }}>
+      onClick={e => { if (open && !(e.target as Element).closest('a, button')) open(text); }}>
+      {edit && <button className="cardedit" title="Edit this card" onClick={e => { e.stopPropagation(); edit(); }}>✎</button>}
       <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={parseItem(text).what} go={go} /></div>
       <Meta text={text} go={go} />
     </div>
@@ -205,29 +206,37 @@ function Meta({ text, go }: { text: string; go: (href: string) => void }) {
 const post = (url: string, body: unknown) => fetch(url, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
 type Finished = { text: string; how: 'done' | 'dropped'; sha: string; when: number; subject: string };
 
-// "+ Add a card" at the foot of a column: what it is, and who holds it, the agent or the person.
-function AddCard({ section, user, done }: { section: string; user: string; done: (r: any) => void }) {
-  const [open, setOpen] = useState(false), [what, setWhat] = useState('');
-  const [who, setWho] = useState(section === 'Waiting on' && user ? user : 'agent');
+// What a card says and who holds it, the agent or a person: the form for adding a card and for editing one in place.
+// Enter saves, Shift-Enter starts a new line, Esc closes.
+function CardForm({ what: what0, who: who0, user, label, submit, close }: { what: string; who?: string; user: string; label: string; submit: (what: string, who?: string) => void; close: () => void }) {
+  const [what, setWhat] = useState(what0);
+  const [who, setWho] = useState(isAgent(who0) ? 'agent' : who0);
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (open) ref.current?.focus(); }, [open]);
-  if (!open) return <button className="addcard" onClick={() => setOpen(true)}>+ Add a card</button>;
-  const add = () => { if (!what.trim()) return; post('/api/plan/add', { section, what, who }).then(done); setWhat(''); ref.current?.focus(); };
+  useEffect(() => { const t = ref.current; if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, []);
+  useEffect(() => { const t = ref.current; if (t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; } }, [what]);   // grows with the text
+  const people = ['agent', ...(user ? [user] : []), ...(who0 && !isAgent(who0) && who0 !== user ? [who0] : [])];
+  const save = () => { if (!what.trim()) return; submit(what, who); setWhat(''); };
   return (
-    <div className="addform">
+    <div className="addform" onClick={e => e.stopPropagation()}>
       <textarea ref={ref} rows={2} value={what} placeholder="What needs doing?" onChange={e => setWhat(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } if (e.key === 'Escape') { setOpen(false); setWhat(''); } }} />
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); save(); } if (e.key === 'Escape') { e.stopPropagation(); close(); } }} />
       <div className="addbar">
         <span className="seg holder" role="group" aria-label="Who holds it">
-          <button className={who === 'agent' ? 'on' : ''} onClick={() => setWho('agent')}>Agent</button>
-          {user && <button className={who === user ? 'on' : ''} onClick={() => setWho(user)}>{user}</button>}
+          {people.map(p => <button key={p} className={who === p ? 'on' : ''} onClick={() => setWho(p)}>{p === 'agent' ? 'Agent' : p}</button>)}
         </span>
         <span className="grow" />
-        <button className="primary" disabled={!what.trim()} onClick={add}>Add card</button>
-        <button title="Close (Esc)" onClick={() => { setOpen(false); setWhat(''); }}>✕</button>
+        <button className="primary" disabled={!what.trim()} onClick={save}>{label}</button>
+        <button title="Close (Esc)" onClick={close}>✕</button>
       </div>
     </div>
   );
+}
+// "+ Add a card" at the foot of a column; the form stays open for the next one.
+function AddCard({ section, user, done }: { section: string; user: string; done: (r: any) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button className="addcard" onClick={() => setOpen(true)}>+ Add a card</button>;
+  return <CardForm what="" who={section === 'Waiting on' && user ? user : 'agent'} user={user} label="Add card"
+    submit={(what, who) => post('/api/plan/add', { section, what, who }).then(done)} close={() => setOpen(false)} />;
 }
 
 // The project's PLAN.md as a kanban board: Now, Next (in order), Waiting on and Later, and a folded column of what
@@ -240,6 +249,7 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
   const [over, setOver] = useState<{ to: string; index: number } | null>(null);
   const [shut, setShut] = useState(() => localStorage.getItem('board-finished') !== 'open');
   const [note, setNote] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
   useEffect(() => setSections(plan.sections), [plan]);
   useEffect(() => { fetch('/api/plan/finished').then(r => r.json()).then(setFinished).catch(() => {}); }, [plan]);
   if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
@@ -288,11 +298,18 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
             <div className="items">
               {s.items.map((t, i) => <Fragment key={t}>
                 {over?.to === s.name && over.index === i && <div className="slot" />}
-                <Item text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} drag={{
+                {editing === t ? <CardForm what={parseItem(t).what} who={parseItem(t).who} user={plan.user ?? ''} label="Save" close={() => setEditing(null)}
+                  submit={(what, who) => {
+                    setEditing(null);
+                    const p = parseItem(t);
+                    if (what.trim() === p.what && (who ?? '') === (isAgent(p.who) ? 'agent' : p.who ?? '')) return;
+                    post('/api/plan/edit', { item: t, what, who }).then(after);
+                  }} /> :
+                <Item text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} edit={() => setEditing(t)} drag={{
                   draggable: true, className: 'item' + (chat ? ' opens' : '') + (drag === t ? ' dragging' : ''),
                   onDragStart: e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t); setTimeout(() => setDrag(t)); },
                   onDragEnd: () => { setDrag(null); setOver(null); },
-                }} />
+                }} />}
               </Fragment>)}
               {over?.to === s.name && over.index >= s.items.length && <div className="slot" />}
             </div>
@@ -376,7 +393,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const s = useChat();
   const [text, setText] = useState<string | null>(null);
   const c = s?.conversation, linked = planLink(item), key = withoutPlanLink(item);
-  const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
+  const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && alike(i.text, key)));
+  const onBoard = d.plan.sections.some(x => x.items.some(t => itemKey(t) === itemKey(key)));
   const file = (mine && c!.plan) || linked;
   const plans = mine ? c!.items.filter(i => i.t === 'plan').length : 0;
   useEffect(() => { let live = true; setText(null); if (file) a.read(file).then(t => { if (live) setText(t); }); return () => { live = false; }; }, [file, plans]);
@@ -390,11 +408,12 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
         {file && text !== null && <button onClick={() => a.go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show the plan file</button>}</div>
       <h1><Inline text={parseItem(key).what} go={a.go} /></h1>
       <Meta text={key} go={a.go} />
+      {!onBoard && <div className="go done"><span>This item is no longer on the board: it was done or dropped, here or outside the app.</span></div>}
       {asks ? <div className="go">
           <span>The agent asks to run <b>{asks.title}</b>{asks.detail ? `: ${asks.detail}` : ''}</span>
           {asks.options.map(o => <button key={o.id} className={o.id === 'allow' ? 'primary' : ''} onClick={() => window.cp.chat.answer(asks.id, o.id)}>{o.label}</button>)}
         </div>
-        : waiting ? <div className="go">
+        : waiting && onBoard ? <div className="go">
           <span>The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the conversation.</span>
           {waiting.options.filter(o => o.id !== 'keep').map(o =>
             <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => window.cp.chat.answer(waiting.id, o.id)}>{o.label}</button>)}

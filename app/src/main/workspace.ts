@@ -8,7 +8,7 @@ import type { Kit } from './kit';
 import { summary } from './projects';
 import { deliverables } from './deliverables';
 import os from 'node:os';
-import { FINISHED_LOG, addItem, finishedFromLog, moveItem, parsePlan, plan, removeItem, SECTIONS, type SectionName } from './plan';
+import { FINISHED_LOG, addItem, editItem, finishedFromLog, moveItem, parsePlan, plan, removeItem, SECTIONS, type SectionName } from './plan';
 import { planLink } from './planlink';
 import { decisions } from './decisions';
 
@@ -202,7 +202,8 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         return json(200, { name: path.basename(root), children: tree(fs.realpathSync(root), fs.realpathSync(root)) });
       case 'GET /api/overview': return json(200, await summary(root));
       case 'GET /api/deliverables': return json(200, deliverables(root));
-      case 'GET /api/plan': return json(200, { ...plan(root), user: (await git(root, 'config', 'user.name')).stdout.trim() });
+      // user: the person's first name, as plan items name their holders ("Rasmus"), from git's user.name.
+      case 'GET /api/plan': return json(200, { ...plan(root), user: (await git(root, 'config', 'user.name')).stdout.trim().split(/\s+/)[0] });
       case 'GET /api/plan/finished': {               // what left the board, from git: done or dropped
         const r = await git(root, ...FINISHED_LOG);
         const current = plan(root).sections.flatMap(x => x.items);
@@ -220,6 +221,12 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         const from = parsePlan(fs.readFileSync(path.join(root, 'PLAN.md'), 'utf8')).find(x => x.items.includes(item))?.name;
         const msg = from === to ? `PLAN.md: reorder ${to}` : `PLAN.md: move "${whatOf(item)}" to ${to}`;
         return json(200, await changePlan(root, t => moveItem(t, item, to, Number(b.index) || 0), msg));
+      }
+      case 'POST /api/plan/edit': {                  // a card reworded, or handed to someone else, in place
+        const b = JSON.parse(body!), item = String(b.item), what = String(b.what ?? '').trim();
+        if (!what) return json(400, { error: 'empty' });
+        const who = b.who === undefined ? undefined : String(b.who);
+        return json(200, await changePlan(root, t => editItem(t, item, what, who), `PLAN.md: reword "${whatOf(item)}"`));
       }
       case 'POST /api/plan/finish': {                // done or dropped: the item leaves PLAN.md, with its plan file
         const b = JSON.parse(body!), item = String(b.item), dropped = b.how === 'dropped';

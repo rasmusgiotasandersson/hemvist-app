@@ -375,3 +375,8 @@
   #overview .lane.finished .zone { border-radius:8px; min-height:8px; }
   #overview .dropzone { border:1.5px dashed var(--muted); border-radius:8px; padding:14px 8px; text-align:center; font-size:12px; color:var(--muted); margin-bottom:8px; }
   #overview .zone.over .dropzone { border-color:var(--accent); color:var(--fg); background:var(--accent-soft); }
+  #overview .lane .item { position:relative; }
+  #overview .lane .item .cardedit { position:absolute; top:4px; right:4px; padding:0 6px; font-size:12px; line-height:1.6; opacity:0; background:var(--bg); }
+  #overview .lane .item:hover .cardedit, #overview .lane .item .cardedit:focus { opacity:1; }
+  #overview .lane .addbar { flex-wrap:wrap; } #overview .lane .addbar .holder { flex:1 0 100%; flex-wrap:wrap; }
+  #overview .addform textarea { overflow:hidden; }

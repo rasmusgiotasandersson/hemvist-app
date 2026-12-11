@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { addItem, finishedFromLog, moveItem, parsePlan, plan, removeItem } from './plan';
+import { addItem, editItem, finishedFromLog, moveItem, parsePlan, plan, removeItem } from './plan';
 
 const items = (text: string) => Object.fromEntries(parsePlan(text).map(s => [s.name, s.items]));
 
@@ -78,5 +78,16 @@ describe('what left the board', () => {
       { text: 'Ship the app (agent).', how: 'done', sha: 'aaaaaaa', when: 1700000000000, subject: 'Ship it' },
       { text: 'Old idea.', how: 'dropped', sha: 'bbbbbbb', when: 1700000000000, subject: 'PLAN.md: drop Old idea' },
     ]);
+  });
+});
+
+describe('editing a card', () => {
+  test('what it is and who holds it change; a note, the links and the lines under it stay', () => {
+    const e = editItem(PLAN, parsePlan(PLAN)[0].items[0], 'Build the kanban board', 'Rasmus');
+    expect(e).toContain('- Build the kanban board (Rasmus). → [PROJECT.md](PROJECT.md#x) · [plan](plans/build.md)\n  a note under it\n');
+    expect(editItem(PLAN, 'Someday.', 'Some day, maybe')).toContain('- Some day, maybe.\n');
+    const n = '1. Decide it (Rasmus; the agent brings the options). → [a](a.md)';
+    expect(editItem('## Next\n\n' + n + '\n', 'Decide it (Rasmus; the agent brings the options). → [a](a.md)', 'Decide it soon', 'agent'))
+      .toBe('## Next\n\n1. Decide it soon (agent; the agent brings the options). → [a](a.md)\n');
   });
 });

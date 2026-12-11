@@ -7,7 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
 import { PhoneSession, saidSince, sessionFile } from './phone';
-import { planLink, planSlug, withoutPlanLink } from './planlink';
+import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
+import { FINISHED_LOG, finishedFromLog, parsePlan } from './plan';
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
@@ -97,6 +98,39 @@ export class Chat {
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
               private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
     this.c = store.list(dir)[0] ?? null;
+    fs.watchFile(this.planFile, { interval: 1500, persistent: false }, this.onPlan);
+    this.reconcile();
+  }
+  private get planFile() { return path.join(this.dir, 'PLAN.md'); }
+  private onPlan = () => { if (this.reconcile()) this.push(this.state()); };
+  // Work on an item can happen outside the app: in the Claude app, a terminal, by hand. PLAN.md is where it shows,
+  // so each change to it is checked against the conversations started from its items. An item reworded (the same
+  // plan file, or mostly the same words) keeps its conversation, under the new wording. An item that left the board
+  // while its plan waited for the go-ahead no longer waits: its agent, if still running, is shut down, and the
+  // conversation says whether the item was done or dropped, and in which commit. Returns whether anything changed.
+  reconcile() {
+    let text: string;
+    try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return false; }
+    const board = parsePlan(text).flatMap(x => x.items);
+    let changed = false, finished: ReturnType<typeof finishedFromLog> | null = null;
+    for (const stored of this.store.list(this.dir)) {
+      const c = this.live.get(stored.id) ?? (this.c?.id === stored.id ? this.c : stored);
+      const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
+      if (!item || board.some(x => itemKey(x) === itemKey(item.text))) continue;
+      const now = board.find(x => !!c.plan && planLink(x) === c.plan) ?? board.find(x => alike(x, item.text));
+      if (now) { item.text = withoutPlanLink(now); this.store.save(this.dir, c); changed = true; continue; }
+      const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
+      if (!waiting) continue;               // nothing waits on it: what the conversation says stays as it was
+      if (this.runs.has(c.id)) this.closeRun(c.id);
+      waiting.answer = 'No longer on the board';
+      finished ??= (() => { try { return finishedFromLog(execFileSync('git', FINISHED_LOG, { cwd: this.dir, stdio: 'pipe', maxBuffer: 64 << 20 }).toString(), board); } catch { return []; } })();
+      const f = finished.find(x => alike(x.text, item.text));
+      c.items.push({ t: 'note', text: f
+        ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha} ${f.subject}), so its plan no longer waits for your go-ahead.`
+        : 'This item is no longer in PLAN.md, so its plan no longer waits for your go-ahead.' });
+      c.updated = Date.now(); this.store.save(this.dir, c); changed = true;
+    }
+    return changed;
   }
   private get(id: string) { return this.live.get(id) ?? this.store.list(this.dir).find(c => c.id === id) ?? null; }
   // Waiting for you: a plan's go-ahead, which resumes a shut-down agent, or a permission its running agent asks for.
@@ -149,6 +183,7 @@ export class Chat {
   startItem(item: string) {
     item = item.trim();
     if (!item) return;
+    this.reconcile();
     const file = planLink(item), key = withoutPlanLink(item);
     const had = this.store.list(this.dir).find(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
     if (had) { if (had.id !== this.c?.id) this.open(had.id); return; }
@@ -303,5 +338,5 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
+  close() { fs.unwatchFile(this.planFile, this.onPlan); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
 }
