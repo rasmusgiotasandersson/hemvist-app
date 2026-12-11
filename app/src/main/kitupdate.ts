@@ -90,14 +90,14 @@ export async function autoUpdate(dir: string, busy: () => boolean, quietMs = QUI
 }
 
 // Applies the upstream's kit at `next`, the commit the person saw in kitStatus, as one commit in the project.
-// The update is made by the project's own update.py, which is still the old version; the new one then adds the
-// starter files the new version brings, which an older update.py didn't.
+// The update is made by the project's own update.py, which is still the old version; the new one then finishes it
+// (the new version's starter files, AGENTS.md's preload), which an older update.py didn't.
 export async function kitUpdate(dir: string, next: string): Promise<{ ok: boolean; message: string }> {
   if (!/^[0-9a-f]{40}$/.test(next)) return { ok: false, message: 'not a commit id' };
   const old = readPin(dir)?.commit;
   const r = await run('uv', ['run', `${KIT}/update.py`, next], dir, 180000);
   if (r.ok && old) {
-    const s = await run('uv', ['run', `${KIT}/update.py`, '--starter-files', old, next], dir, 60000);
+    const s = await run('uv', ['run', `${KIT}/update.py`, '--finish', old, next], dir, 60000);
     if (s.ok) r.out += s.out;
   }
   const message = (r.out + r.err).trim();
