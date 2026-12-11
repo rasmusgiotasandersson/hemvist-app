@@ -332,6 +332,8 @@ export class Chat {
     this.changed(c, true);
   }
   stop() { const r = this.c && this.runs.get(this.c.id); if (r?.busy) r.agent.stop(); }
+  // Whether any of the project's conversations is mid-turn.
+  working() { return [...this.runs.values()].some(r => r.busy); }
   answer(id: string, option: string) {
     const c = this.c;
     const p = c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;

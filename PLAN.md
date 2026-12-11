@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Work asked for in a conversation goes on the plan, and Hemvist keeps project kits current on its own (agent). [plan](plans/work-on-the-plan.md)
 
 ## Next
 

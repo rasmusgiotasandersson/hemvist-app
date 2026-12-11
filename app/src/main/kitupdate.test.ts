@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { kitStatus, kitUpdate } from './kitupdate';
+import { autoUpdate, kitStatus, kitUpdate } from './kitupdate';
 
 const KIT_SRC = path.resolve(__dirname, '..', '..', '..', '.hemvist');
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
@@ -57,5 +57,27 @@ describe('kit updates', () => {
     expect(git(proj, 'status', '--porcelain')).toBe('');
     expect(await kitStatus(proj)).toMatchObject({ state: 'current' });
     expect((await kitUpdate(proj, 'not a sha')).ok).toBe(false);
+  });
+
+  test('taken on its own when nothing holds it back; held back by uncommitted kit edits, overlapping edits or a working conversation', { timeout: 60000 }, async () => {
+    const { up, proj } = setup();
+    fs.appendFileSync(path.join(up, '.hemvist', 'AGENTS.md'), '- Rule one.\n');
+    git(up, 'commit', '-qam', 'Rule one');
+
+    expect(await autoUpdate(proj, () => true)).toBeNull();                       // a conversation is working
+    fs.appendFileSync(path.join(proj, '.hemvist', 'AGENTS.md'), '- A local rule.\n');
+    expect(await kitStatus(proj)).toMatchObject({ state: 'behind', held: '.hemvist/ has changes not yet committed' });
+    expect(await autoUpdate(proj, () => false)).toBeNull();
+    git(proj, 'commit', '-qam', 'A local rule at the same place');               // committed, but where the upstream also wrote
+    expect(await kitStatus(proj)).toMatchObject({ state: 'behind', held: "the upstream's changes overlap edits made to .hemvist/ here" });
+    git(proj, 'reset', '-q', '--hard', 'HEAD~1');
+
+    const next = git(up, 'rev-parse', 'HEAD');
+    expect(await autoUpdate(proj, () => false)).toBe(next);
+    expect(fs.readFileSync(path.join(proj, '.hemvist', 'AGENTS.md'), 'utf8')).toContain('- Rule one.');
+    const s = await kitStatus(proj);
+    expect(s).toMatchObject({ state: 'current', last: { to: next.slice(0, 7) } });
+    if (s.state === 'current') expect(s.last?.commits.map(c => c.subject)).toEqual(['Rule one']);
+    expect(await autoUpdate(proj, () => false)).toBeNull();                      // nothing more to take
   });
 });

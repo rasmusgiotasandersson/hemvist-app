@@ -153,6 +153,7 @@
   .kitbox { width:820px; max-width:94vw; max-height:84vh; display:flex; flex-direction:column; gap:10px; background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:18px 20px 16px; box-shadow:0 18px 50px var(--shadow); }
   .kitbox h3 { margin:0; font-size:16px; } .kitbox p { margin:0; }
   .kitlog { margin:0; padding-left:18px; font-size:13px; line-height:1.6; max-height:20vh; overflow:auto; }
+  #overview .kitlast { margin-top:6px; font-size:13px; } #overview .kitlast summary { cursor:default; color:var(--muted); } #overview .kitlast .kitlog { margin-top:4px; }
   .kitdiff { flex:1; min-height:120px; overflow:auto; margin:0; padding:10px 12px; background:var(--code); border-radius:8px; font:12px/1.5 var(--mono); }
   .kitdiff div { white-space:pre-wrap; overflow-wrap:anywhere; } .kitdiff .a { color:var(--add); } .kitdiff .d { color:var(--del); } .kitdiff .h { color:var(--link); } .kitdiff .f { color:var(--muted); font-weight:600; }
   .kiterr { margin:0; padding:8px 10px; border-radius:8px; background:var(--accent-soft); font-size:12px; white-space:pre-wrap; max-height:20vh; overflow:auto; }

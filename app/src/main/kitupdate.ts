@@ -1,7 +1,10 @@
 // Whether a project's kit is behind its upstream, what an update would change, and applying it. The check fetches the
 // upstream by its address, so it needs no remote in the project; the update runs the project's own .hemvist/update.py,
-// pinned to the exact commit the person reviewed, so the app and the command line apply updates the same way.
-import { execFile } from 'node:child_process';
+// pinned to the exact commit that was checked, so the app and the command line apply updates the same way. The app
+// takes updates on its own when that is safe (autoUpdate); otherwise the overview says why, and the person reviews.
+import { execFile, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { KIT, oldKit, readPin } from './projects';
 
 const EXCLUDE = `:(exclude)${KIT}/upstream`;   // an upstream that is itself a project keeps its own record out of what it hands on
@@ -17,8 +20,10 @@ export type KitStatus =
   | { state: 'source' }                                                  // no upstream: this project's kit is the source
   | { state: 'old' }                                                     // an older layout: .soredia/, or .template/
   | { state: 'unknown'; reason: string; url?: string; commit?: string }  // the upstream could not be checked
-  | { state: 'current'; url: string; commit: string }
-  | { state: 'behind'; url: string; commit: string; next: string; commits: KitCommit[]; diff: string; truncated: boolean };
+  | { state: 'current'; url: string; commit: string; last?: KitUpdated }
+  | { state: 'behind'; url: string; commit: string; next: string; commits: KitCommit[]; diff: string; truncated: boolean; held?: string };
+// The latest update the project took, read from its own history: when, between which versions, and what it brought.
+export interface KitUpdated { t: number; from: string; to: string; commits: KitCommit[] }
 
 export async function kitStatus(dir: string, ref = 'master'): Promise<KitStatus> {
   if (oldKit(dir)) return { state: 'old' };
@@ -34,8 +39,49 @@ export async function kitStatus(dir: string, ref = 'master'): Promise<KitStatus>
   const log = await git(dir, 'log', '--format=%H%x1f%s%x1f%ct', `${commit}..${next}`, '--', KIT, EXCLUDE);
   const commits = log.out.split('\n').filter(Boolean).map(l => { const [sha, subject, t] = l.split('\x1f'); return { sha, subject, t: +t * 1000 }; });
   const diff = (await git(dir, 'diff', commit, next, '--', KIT, EXCLUDE)).out;
-  if (!diff.trim()) return { state: 'current', url, commit };
-  return { state: 'behind', url, commit, next, commits, diff: diff.slice(0, MAX_DIFF), truncated: diff.length > MAX_DIFF };
+  if (!diff.trim()) return { state: 'current', url, commit, last: await lastUpdate(dir) };
+  return { state: 'behind', url, commit, next, commits, diff: diff.slice(0, MAX_DIFF), truncated: diff.length > MAX_DIFF, held: await holdBack(dir, diff) };
+}
+
+const KIT_LOG = (log: string) => log.split('\n').filter(Boolean).map(l => { const [sha, subject, t] = l.split('\x1f'); return { sha, subject, t: +t * 1000 }; });
+
+// The project's latest kit update, from the commit update.py makes ("Update .hemvist to <new> (from <old>)").
+async function lastUpdate(dir: string): Promise<KitUpdated | undefined> {
+  const r = await git(dir, 'log', '-1', '--format=%ct%x1f%s', '--fixed-strings', `--grep=Update ${KIT} to `);
+  const [t, subject] = r.out.trim().split('\x1f');
+  const m = subject && new RegExp(`^Update \\${KIT} to ([0-9a-f]+) \\(from ([0-9a-f]+)\\)`).exec(subject);
+  if (!m) return;
+  const log = await git(dir, 'log', '--format=%H%x1f%s%x1f%ct', `${m[2]}..${m[1]}`, '--', KIT, EXCLUDE);
+  return { t: +t * 1000, from: m[2], to: m[1], commits: log.ok ? KIT_LOG(log.out) : [] };
+}
+
+// Why an update can't be taken without the person: local changes to the kit not yet committed, something staged, no
+// branch checked out or a merge or rebase under way, or the upstream's changes not applying cleanly over the kit's
+// local edits. undefined when it can.
+export async function holdBack(dir: string, diff: string): Promise<string | undefined> {
+  if ((await git(dir, 'status', '--porcelain', '--', KIT)).out.trim()) return `${KIT}/ has changes not yet committed`;
+  if ((await git(dir, 'diff', '--cached', '--name-only')).out.trim()) return 'something is staged for a commit';
+  if (!(await git(dir, 'symbolic-ref', '-q', 'HEAD')).ok) return 'no branch is checked out';
+  for (const f of ['MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD']) {
+    const p = (await git(dir, 'rev-parse', '--git-path', f)).out.trim();
+    if (p && fs.existsSync(path.resolve(dir, p))) return 'a merge or rebase is under way';
+  }
+  const check = await new Promise<boolean>(resolve => {
+    const c = spawn('git', ['apply', '--check'], { cwd: dir, stdio: ['pipe', 'ignore', 'ignore'] });
+    c.on('error', () => resolve(false)); c.on('close', code => resolve(code === 0));
+    c.stdin.end(diff);
+  });
+  return check ? undefined : `the upstream's changes overlap edits made to ${KIT}/ here`;
+}
+
+// Takes the upstream's kit on its own when nothing holds it back and none of the project's conversations is working
+// (busy), so the rules an agent follows never change under it mid-turn. Returns the version taken, or null.
+export async function autoUpdate(dir: string, busy: () => boolean): Promise<string | null> {
+  if (busy()) return null;
+  const s = await kitStatus(dir);
+  if (s.state !== 'behind' || s.held || busy()) return null;
+  const r = await kitUpdate(dir, s.next);
+  return r.ok ? s.next : null;
 }
 
 // Applies the upstream's kit at `next`, the commit the person saw in kitStatus, as one commit in the project.

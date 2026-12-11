@@ -9,7 +9,7 @@ import { discover, displayName, isProject, Registry, summary } from './projects'
 import { handle, image } from './workspace';
 import { deliverables, FLAG, Runner, type Spec } from './deliverables';
 import { Kit } from './kit';
-import { kitStatus, kitUpdate } from './kitupdate';
+import { autoUpdate, kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
 import { readSettings, setAuto, setCommitTranscripts, setEager } from './person';
 import { Chat, Store } from './chat';
@@ -96,6 +96,11 @@ const ui = {
 
 // Only folders in the registry can be opened, read or served, whatever a page asks for.
 const known = (dir: string) => registry.list().includes(dir);
+// Every project's kit follows its upstream without asking: taken when Hemvist starts, every hour, and when a project's
+// overview opens, unless something holds it back (kitupdate.ts), which the overview then shows. One project at a time.
+let updating: Promise<unknown> = Promise.resolve();
+const updateKit = (dir: string) => (updating = updating.then(() => autoUpdate(dir, () => !!chats.get(dir)?.working()).catch(() => null)));
+const updateKits = () => { for (const d of registry.list()) updateKit(d); };
 const byWindow = (e: Electron.IpcMainInvokeEvent) => [...projectWindows].find(([, w]) => !w.isDestroyed() && w.webContents === e.sender)?.[0];
 
 ipcMain.handle('projects:list', () => Promise.all(registry.list().map(d => summary(d))));
@@ -139,7 +144,7 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
   return d ? handle(d, kit, method, url, body) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
 // The project's kit against its upstream, and taking the upstream's version the person reviewed.
-ipcMain.handle('project:kit', e => { const d = byWindow(e); return d ? kitStatus(d) : null; });
+ipcMain.handle('project:kit', async e => { const d = byWindow(e); if (!d) return null; await updateKit(d); return kitStatus(d); });
 ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
 // The chat panel: a project window talks only to its own project's chat, and the chat pushes its state back.
 function chatFor(e: Electron.IpcMainInvokeEvent) {
@@ -191,6 +196,8 @@ app.whenReady().then(() => {
     return new Response(typeof r.body === 'string' ? r.body : new Uint8Array(r.body), { status: r.status, headers: r.headers });
   });
   openHome();
+  updateKits();
+  setInterval(updateKits, 60 * 60_000).unref();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHome(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

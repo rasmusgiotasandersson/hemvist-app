@@ -107,8 +107,17 @@ function Kit() {
   else if (s.state === 'source') body = <span className="hint">This project is an upstream: its kit is the source, and projects made from it take their updates from here.</span>;
   else if (s.state === 'old') body = <span className="hint">The kit is in an older layout (<code>.soredia/</code> or <code>.template/</code>). The migration script in the upstream moves it to <code>.hemvist/</code>.</span>;
   else if (s.state === 'unknown') body = <span className="hint">Could not check for updates: {s.reason}. <button onClick={check}>Try again</button></span>;
-  else if (s.state === 'current') body = <span className="hint">Up to date with {where(s.url)} at {short(s.commit)}.</span>;
-  else body = <div className="kitrow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.</span>
+  else if (s.state === 'current') {
+    // Hemvist takes kit updates on its own, so the latest one is shown for a while: the rules agents follow changed.
+    const last = s.last && Date.now() - s.last.t < 14 * 86400_000 ? s.last : undefined;
+    body = <>
+      <span className="hint">Up to date with {where(s.url)} at {short(s.commit)}{last ? <>, updated {new Date(last.t).toLocaleDateString()} from {short(last.from)}</> : null}. Hemvist takes the upstream's updates on its own.</span>
+      {last && !!last.commits.length && <details className="kitlast"><summary>What that update changed ({last.commits.length})</summary>
+        <ul className="kitlog">{last.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul></details>}
+    </>;
+  }
+  else body = <div className="kitrow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.
+    {s.held ? <> Not taken on its own because {s.held}.</> : null}</span>
     <button className="primary" onClick={() => { setMsg(''); setReview(true); }}>Review update</button></div>;
   return (
     <div className="card kit"><h2>Kit</h2>{body}
