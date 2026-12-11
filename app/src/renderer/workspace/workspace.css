@@ -380,3 +380,5 @@
   #overview .lane .item:hover .cardedit, #overview .lane .item .cardedit:focus { opacity:1; }
   #overview .lane .addbar { flex-wrap:wrap; } #overview .lane .addbar .holder { flex:1 0 100%; flex-wrap:wrap; }
   #overview .addform textarea { overflow:hidden; }
+  #overview .lane .item .away { margin-top:6px; font-size:11.5px; color:var(--fg); display:flex; align-items:center; gap:6px; }
+  #overview .lane .item .away::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); flex:none; }

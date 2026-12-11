@@ -110,3 +110,25 @@ test('work done outside the app: a reworded item keeps its conversation; one tha
   expect(chat.reconcile()).toBe(false);          // a second look changes nothing
   chat.close();
 });
+
+test('an item claimed outside the app is left to whoever claimed it, until the person takes it over', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const item = 'Build the thing (agent). → [plan](plans/build-the-thing.md)';
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), `# PLAN.md\n\n## Now\n\n- ${item}\n\n## Next\n\n1. Later thing (agent). → [plan](plans/later.md)\n`);
+  fs.mkdirSync(path.join(dir, 'plans'));
+  fs.writeFileSync(path.join(dir, 'plans/build-the-thing.md'), '# Build the thing\n');
+  fs.writeFileSync(path.join(dir, 'plans/later.md'), '# Later\n');
+  const sent: string[] = [];
+  const fake = ((_i: AgentInfo, _c: string, _e: (e: AgentEvent) => void): Agent => ({ send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as any).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude' }];
+  expect(chat.startItem(item)).toBe('elsewhere');
+  expect(store.list(dir)).toHaveLength(0);
+  expect(chat.startItem('Later thing (agent). → [plan](plans/later.md)')).toBe('started');   // in Next: not claimed
+  expect(chat.startItem(item, true)).toBe('started');
+  expect(sent).toHaveLength(2);
+  expect(chat.startItem(item)).toBe('opened');
+  expect(chat.state().list.map(x => x.plan).sort()).toEqual(['plans/build-the-thing.md', 'plans/later.md']);
+  chat.close();
+});

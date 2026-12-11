@@ -27,7 +27,7 @@ export interface Conversation { id: string; agent: string; title: string; create
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
 // waiting for you (a plan's go-ahead or a permission), or idle.
-export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle' }[]; busy: boolean; phone: Phone }
+export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle'; plan?: string }[]; busy: boolean; phone: Phone }
 
 const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, stdio: 'pipe' }).toString().trim(); } catch { return null; } };
 const commitsSince = (dir: string, from: string) => {
@@ -60,7 +60,16 @@ ${item}
 
 Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
   ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
-  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Commit ${file} with the work, and when the item is done delete it in the same commit that removes the item from PLAN.md.`;
+  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the kit's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and when the item is done delete it in the same commit that removes the item from PLAN.md.`;
+
+// Whether an item stands in Now with its plan file written: claimed, in the kit's sense. Who claimed it is for the
+// caller to say: an item no conversation here owns was claimed outside the app.
+export function claimedElsewhere(dir: string, item: string) {
+  const file = planLink(item);
+  if (!file || !fs.existsSync(path.join(dir, file))) return false;
+  try { return parsePlan(fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8')).find(x => x.name === 'Now')!.items.some(x => itemKey(x) === itemKey(item) || planLink(x) === file); }
+  catch { return false; }
+}
 
 export class Store {
   constructor(private root: string) {}
@@ -144,7 +153,7 @@ export class Chat {
     const c = this.c;
     return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy,
       phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
-      list: this.store.list(this.dir).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x) })) };
+      list: this.store.list(this.dir).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
   }
   private changed(c: Conversation | null = this.c, now = false) {
     if (c) { c.updated = Date.now(); this.store.save(this.dir, c); }
@@ -180,13 +189,16 @@ export class Chat {
   // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
   // one. A new one gets a brief as its first message, not shown in the panel, and the agent answers with its plan,
   // which lands in the item's plan file; the person gives feedback or the go-ahead from there.
-  startItem(item: string) {
+  // An item claimed outside the app (in Now, its plan file written, and no conversation here owns that file: the kit's
+  // claim) is being worked on elsewhere, so no second agent is briefed on it unless the person takes it over.
+  startItem(item: string, takeOver = false): 'opened' | 'started' | 'elsewhere' | undefined {
     item = item.trim();
     if (!item) return;
     this.reconcile();
     const file = planLink(item), key = withoutPlanLink(item);
     const had = this.store.list(this.dir).find(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
-    if (had) { if (had.id !== this.c?.id) this.open(had.id); return; }
+    if (had) { if (had.id !== this.c?.id) this.open(had.id); return 'opened'; }
+    if (!takeOver && file && claimedElsewhere(this.dir, item)) return 'elsewhere';
     this.newConversation('');
     const c = this.c;
     if (!c) return;
@@ -196,6 +208,7 @@ export class Chat {
     if (planMode) c.mode = 'plan';
     c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
     this.send(itemBrief(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
+    return 'started';
   }
   // plans/<item>.md, or with a number added when another item's plan already has that name.
   private freePlanFile(item: string) {

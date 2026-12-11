@@ -188,13 +188,14 @@ function parseItem(text: string) {
 // One plan item as a card; clicking it opens the item's own page. Who holds it shows as a tag, an agent's and a
 // person's told apart, since the board is where the two hand work to each other.
 const isAgent = (who?: string) => !!who && /^(the )?agent\b/i.test(who.trim());
-function Item({ text, n, go, open, drag, edit }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void; drag?: React.HTMLAttributes<HTMLDivElement>; edit?: () => void }) {
+function Item({ text, n, go, open, drag, edit, away }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void; drag?: React.HTMLAttributes<HTMLDivElement>; edit?: () => void; away?: boolean }) {
   return (
     <div className={'item' + (open ? ' opens' : '')} title={open ? 'Open this item: its plan and its conversation' : undefined} {...drag}
       onClick={e => { if (open && !(e.target as Element).closest('a, button')) open(text); }}>
       {edit && <button className="cardedit" title="Edit this card" onClick={e => { e.stopPropagation(); edit(); }}>✎</button>}
       <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={parseItem(text).what} go={go} /></div>
       <Meta text={text} go={go} />
+      {away && <div className="away" title="Claimed in PLAN.md by an agent or person working outside this app">In progress outside the app</div>}
     </div>
   );
 }
@@ -250,6 +251,9 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
   const [shut, setShut] = useState(() => localStorage.getItem('board-finished') !== 'open');
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const cs = useChat();
+  // A card in Now whose plan file no conversation here owns was claimed outside the app (the kit's claim).
+  const away = (section: string, t: string) => !!cs && section === 'Now' && !!planLink(t) && !cs.list.some(x => x.plan === planLink(t));
   useEffect(() => setSections(plan.sections), [plan]);
   useEffect(() => { fetch('/api/plan/finished').then(r => r.json()).then(setFinished).catch(() => {}); }, [plan]);
   if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
@@ -305,7 +309,7 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
                     if (what.trim() === p.what && (who ?? '') === (isAgent(p.who) ? 'agent' : p.who ?? '')) return;
                     post('/api/plan/edit', { item: t, what, who }).then(after);
                   }} /> :
-                <Item text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} edit={() => setEditing(t)} drag={{
+                <Item text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} edit={() => setEditing(t)} away={away(s.name, t)} drag={{
                   draggable: true, className: 'item' + (chat ? ' opens' : '') + (drag === t ? ' dragging' : ''),
                   onDragStart: e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t); setTimeout(() => setDrag(t)); },
                   onDragEnd: () => { setDrag(null); setOver(null); },
@@ -395,6 +399,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const c = s?.conversation, linked = planLink(item), key = withoutPlanLink(item);
   const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && alike(i.text, key)));
   const onBoard = d.plan.sections.some(x => x.items.some(t => itemKey(t) === itemKey(key)));
+  const away = !mine && !!s && !!linked && text !== null && !s.list.some(x => x.plan === linked)
+    && !!d.plan.sections.find(x => x.name === 'Now')?.items.some(t => planLink(t) === linked);
   const file = (mine && c!.plan) || linked;
   const plans = mine ? c!.items.filter(i => i.t === 'plan').length : 0;
   useEffect(() => { let live = true; setText(null); if (file) a.read(file).then(t => { if (live) setText(t); }); return () => { live = false; }; }, [file, plans]);
@@ -409,6 +415,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
       <h1><Inline text={parseItem(key).what} go={a.go} /></h1>
       <Meta text={key} go={a.go} />
       {!onBoard && <div className="go done"><span>This item is no longer on the board: it was done or dropped, here or outside the app.</span></div>}
+      {away && <div className="go"><span>This item is being worked on outside the app: it is claimed in <code>PLAN.md</code> and its plan is below. Take it over to carry on here, in a conversation that starts from this plan.</span>
+        <button onClick={() => window.cp.chat.startItem(item, true)}>Take it over here</button></div>}
       {asks ? <div className="go">
           <span>The agent asks to run <b>{asks.title}</b>{asks.detail ? `: ${asks.detail}` : ''}</span>
           {asks.options.map(o => <button key={o.id} className={o.id === 'allow' ? 'primary' : ''} onClick={() => window.cp.chat.answer(asks.id, o.id)}>{o.label}</button>)}
@@ -424,7 +432,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
           : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
           : 'Opening the item’s conversation…'}</div>}
     </div>
-    <div className="iright">{mine ? <Thread s={s!} go={a.go} onPage /> : <div className="cempty">Opening the item’s conversation…</div>}</div>
+    <div className="iright">{mine ? <Thread s={s!} go={a.go} onPage /> : <div className="cempty">{away ? 'No conversation here: the work on this item is happening outside the app.' : 'Opening the item’s conversation…'}</div>}</div>
     </div>
   );
 }
