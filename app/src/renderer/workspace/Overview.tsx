@@ -129,17 +129,27 @@ function Kit() {
   );
 }
 
-// Inline markdown in a plan item: links (which open their file), code and bold. Built as elements, never as HTML.
+// Inline markdown in a plan item: links (which open their file), code and bold, and bare web addresses as links, as
+// GitHub and chat apps show them. Built as elements, never as HTML.
 export function Inline({ text, go }: { text: string; go: (href: string) => void }) {
   const parts: React.ReactNode[] = [];
-  const re = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g;
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*|<(https?:\/\/[^\s<>]+)>|(https?:\/\/[^\s<>]+)/g;
   let last = 0, m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     const k = parts.length, href = m[2];
+    const web = (url: string) => <a key={k} href={url} title={url} onClick={e => { e.preventDefault(); go(url); }}>{url}</a>;
     if (m[1] !== undefined) parts.push(<a key={k} href={href} title={href} onClick={e => { e.preventDefault(); go(href); }}><Inline text={m[1]} go={go} /></a>);
     else if (m[3] !== undefined) parts.push(<code key={k}>{m[3]}</code>);
-    else parts.push(<b key={k}>{m[4]}</b>);
+    else if (m[4] !== undefined) parts.push(<b key={k}>{m[4]}</b>);
+    else if (m[5] !== undefined) parts.push(web(m[5]));
+    else {
+      // A bare address: a sentence's closing punctuation, or a bracket it didn't open, isn't part of it.
+      let url = m[6];
+      while (/[.,;:!?'"]$/.test(url) || (url.endsWith(')') && url.split('(').length < url.split(')').length)) url = url.slice(0, -1);
+      parts.push(web(url));
+      re.lastIndex = m.index + url.length;
+    }
     last = re.lastIndex;
   }
   if (last < text.length) parts.push(text.slice(last));
