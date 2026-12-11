@@ -4,11 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Save every conversation as markdown in `transcripts/conversations/`, git-ignored unless the person's settings commit it, with the kit rule on reading transcripts (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/save-every-conversation-as-markdown-in-transcripts.md)
 
 ## Next
 
-1. Save every conversation as markdown in `transcripts/conversations/`, git-ignored unless the person's settings commit it, with the kit rule on reading transcripts (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app)
-2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
