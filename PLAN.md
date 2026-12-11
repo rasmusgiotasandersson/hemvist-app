@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Conversations: the ask box at the top of the overview, the Conversations view covering everything but the sidebar, and item pages split into plan and conversation (agent; built, Rasmus to try and critique). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/conversations.md)
 
 ## Next
 
