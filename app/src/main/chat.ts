@@ -75,6 +75,22 @@ export function claimedElsewhere(dir: string, item: string) {
   catch { return false; }
 }
 
+// The first item in Now whose plan file was added by commits since `from` and that no conversation owns: what an
+// agent claimed during its turn.
+export function claimIn(dir: string, from: string, owned: Set<string>) {
+  let added: string[], text: string;
+  try {
+    added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', from, 'HEAD', '--', 'plans/'], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean);
+    text = fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8');
+  } catch { return null; }
+  const now = parsePlan(text).find(x => x.name === 'Now')?.items ?? [];
+  for (const item of now) {
+    const file = planLink(item);
+    if (file && added.includes(file) && !owned.has(file)) return { item, file };
+  }
+  return null;
+}
+
 export class Store {
   constructor(private root: string) {}
   folder(dir: string) { return path.join(this.root, crypto.createHash('sha1').update(dir).digest('hex').slice(0, 16)); }
@@ -120,7 +136,24 @@ export class Chat {
     this.reconcile();
   }
   private get planFile() { return path.join(this.dir, 'PLAN.md'); }
-  private onPlan = () => { if (this.reconcile()) this.push(this.state()); };
+  private onPlan = () => { const a = this.adoptClaims(), b = this.reconcile(); if (a || b) this.push(this.state()); };
+  // Work asked for in a conversation goes on the plan before it starts (the kit's rule): the agent adds it to Now
+  // with its plan file and commits that as the claim. A conversation whose own commits claim an item, and that has
+  // none yet, becomes that item's conversation, so its card opens it and isn't taken for work outside the app.
+  // Returns whether anything changed.
+  private adoptClaims() {
+    let changed = false;
+    for (const [id, r] of this.runs) {
+      const c = this.live.get(id);
+      if (!c || c.plan || !r.before) continue;
+      const claim = claimIn(this.dir, r.before, new Set(this.store.list(this.dir).map(x => x.plan).filter(Boolean) as string[]));
+      if (!claim) continue;
+      c.plan = claim.file;
+      c.items.push({ t: 'item', text: withoutPlanLink(claim.item) });
+      c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); changed = true;
+    }
+    return changed;
+  }
   // Work on an item can happen outside the app: in the Claude app, a terminal, by hand. PLAN.md is where it shows,
   // so each change to it is checked against the conversations started from its items. An item reworded (the same
   // plan file, or mostly the same words) keeps its conversation, under the new wording. An item that left the board
@@ -340,6 +373,7 @@ export class Chat {
         for (const i of c.items) if (i.t === 'text') delete i.open;
         if (e.stop === 'cancelled') c.items.push({ t: 'note', text: 'Stopped.' });
         if (r.before) for (const k of commitsSince(this.dir, r.before)) c.items.push({ t: 'commit', ...k });
+        this.adoptClaims();
         r.busy = false;
         this.idleSoon(c.id);
         break;

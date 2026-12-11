@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { Chat, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
@@ -130,5 +131,31 @@ test('an item claimed outside the app is left to whoever claimed it, until the p
   expect(sent).toHaveLength(2);
   expect(chat.startItem(item)).toBe('opened');
   expect(chat.state().list.map(x => x.plan).sort()).toEqual(['plans/build-the-thing.md', 'plans/later.md']);
+  chat.close();
+});
+
+test('a conversation whose agent claims an item becomes that item\'s conversation; one claimed by someone else stays theirs', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q'); git('config', 'user.email', 't@example.com'); git('config', 'user.name', 'T');
+  const write = (f: string, t: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
+  write('PLAN.md', '# PLAN.md\n\n## Now\n\n- Someone else\'s (Rasmus). → [plan](plans/theirs.md)\n\n## Next\n');
+  write('plans/theirs.md', 'theirs\n');
+  git('add', '-A'); git('commit', '-q', '-m', 'start');
+  let emit: (e: AgentEvent) => void = () => {};
+  const fake = ((_i: AgentInfo, _d: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('Make me a build to share with my family');
+  // the agent claims the work, as the kit's rule says, then does it
+  write('PLAN.md', '# PLAN.md\n\n## Now\n\n- Someone else\'s (Rasmus). → [plan](plans/theirs.md)\n- A build for the family (agent). → [plan](plans/family-build.md)\n\n## Next\n');
+  write('plans/family-build.md', 'The plan.\n');
+  git('add', '-A'); git('commit', '-q', '-m', 'claim');
+  emit({ kind: 'done', stop: 'end_turn' });
+  const c = chat.state().conversation!;
+  expect(c.plan).toBe('plans/family-build.md');
+  expect(c.items).toContainEqual({ t: 'item', text: 'A build for the family (agent).' });
+  expect(chat.state().list.find(x => x.id === c.id)?.plan).toBe('plans/family-build.md');
   chat.close();
 });
