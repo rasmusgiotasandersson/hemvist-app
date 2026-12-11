@@ -81,7 +81,6 @@ export class Store {
 // prompt, and shut down by the app once it has sat idle (its turn done, or a plan waiting for the go-ahead) for a
 // while. The conversation's memory is its saved session, so the next message resumes it; nobody has to close anything.
 interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS.Timeout | null }
-const unanswered = (c: Conversation) => c.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer);
 
 // The chat for one project window: its conversations, any number of them running at once, the one on screen, and
 // what the page is sent.
@@ -100,9 +99,12 @@ export class Chat {
     this.c = store.list(dir)[0] ?? null;
   }
   private get(id: string) { return this.live.get(id) ?? this.store.list(this.dir).find(c => c.id === id) ?? null; }
+  // Waiting for you: a plan's go-ahead, which resumes a shut-down agent, or a permission its running agent asks for.
+  // A permission left from an agent that is gone waits for no one.
   private stateOf(c: Conversation): 'working' | 'waiting' | 'idle' {
-    const live = this.live.get(c.id) ?? c;
-    return unanswered(live) ? 'waiting' : this.runs.get(c.id)?.busy ? 'working' : 'idle';
+    const live = this.live.get(c.id) ?? c, run = this.runs.get(c.id);
+    const waits = live.items.some(i => !(i.t === 'plan' || i.t === 'perm') ? false : !i.answer && (i.t === 'plan' || !!run));
+    return waits ? 'waiting' : run?.busy ? 'working' : 'idle';
   }
   state(): ChatState {
     const c = this.c;

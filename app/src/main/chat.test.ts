@@ -79,3 +79,12 @@ test('conversations run side by side; an idle agent is shut down by itself and t
   expect(started[2].resume).toBe('s1');
   chat.close();
 });
+
+test("a permission left from an agent that is gone is not waiting for you; a plan awaiting its go-ahead is", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = '/a/project';
+  store.save(dir, { id: 'old-perm', agent: 'claude', title: 'a', created: 1, updated: 1, items: [{ t: 'perm', id: 'p', title: 'Bash', detail: '', options: [] }] });
+  store.save(dir, { id: 'plan', agent: 'claude', title: 'b', created: 2, updated: 2, items: [{ t: 'plan', id: 'q', text: 'Do it.', options: [] }] });
+  const states = Object.fromEntries(new Chat(dir, store, () => {}).state().list.map(x => [x.id, x.state]));
+  expect(states).toEqual({ 'old-perm': 'idle', plan: 'waiting' });
+});
