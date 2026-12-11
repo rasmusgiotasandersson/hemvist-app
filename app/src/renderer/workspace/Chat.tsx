@@ -15,6 +15,11 @@ export function useChat() {
   return s;
 }
 
+// Whether the agent is in the middle of something. One that has stopped to wait for you (a plan's go-ahead or a
+// permission) is not: leaving its conversation loses nothing, since the answer resumes it later (chat.ts, answer).
+export const waitsForYou = (s: ChatState) => !!s.conversation?.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer);
+export const working = (s: ChatState | null) => !!s?.busy && !waitsForYou(s);
+
 const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
 // onPage: the thread sits beside its item's page, which holds the go-ahead, so the plan card only points to it.
 function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void; plan?: string; onPage?: boolean }) {
@@ -66,7 +71,7 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
       <div className="cbody"><div className="cin">
         {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
         {c?.items.map((it, i) => <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
-        {s.busy && !c?.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
+        {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div></div>
       {away && <div className="cphone">
@@ -97,11 +102,11 @@ function FullChat({ go, close, focus }: { go: (href: string) => void; close: () 
   const canPhone = !!c?.session && !s.busy && s.phone.state === 'off' && s.agents.find(a => a.id === c.agent)?.protocol === 'claude';
   const pick = (id: string) => {
     if (id === c?.id) return;
-    if (s.busy && !confirm('The agent is still working in this conversation. Stop it and open the other one?')) return;
+    if (working(s) && !confirm('The agent is still working in this conversation. Stop it and open the other one?')) return;
     window.cp.chat.open(id);
   };
   const fresh = () => {
-    if (s.busy && !confirm('The agent is still working in this conversation. Stop it and start a new one?')) return;
+    if (working(s) && !confirm('The agent is still working in this conversation. Stop it and start a new one?')) return;
     window.cp.chat.newConversation(c?.agent ?? '');
   };
   return (
@@ -111,7 +116,7 @@ function FullChat({ go, close, focus }: { go: (href: string) => void; close: () 
         <div className="clrows">
           {c && !s.list.some(x => x.id === c.id) && <div className="clrow sel"><span className="t">{c.title}</span><span className="m">not started</span></div>}
           {s.list.map(x => <div key={x.id} className={'clrow' + (x.id === c?.id ? ' sel' : '')} onClick={() => pick(x.id)} title={x.title}>
-            <span className="t">{x.title}</span><span className="m">{s.agents.find(a => a.id === x.agent)?.name ?? x.agent} · {ago(x.updated)}{x.id === c?.id && s.busy ? ' · working' : ''}</span>
+            <span className="t">{x.title}</span><span className="m">{s.agents.find(a => a.id === x.agent)?.name ?? x.agent} · {ago(x.updated)}{x.id === c?.id ? (working(s) ? ' · working' : s.busy ? ' · waiting for you' : '') : ''}</span>
           </div>)}
           {!s.list.length && !c && <div className="cempty">No conversations yet.</div>}
         </div>
@@ -146,7 +151,7 @@ export function AskBox({ ask, openChat }: { ask: (text: string, agent: string) =
       {s.agents.length > 1 && <select value={chosen} onChange={e => setAgent(e.target.value)} title="Which agent to ask">
         {s.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>}
-      {s.busy ? <button onClick={openChat} title="The agent is working in a conversation">Working… open it</button>
+      {working(s) ? <button onClick={openChat} title="The agent is working in a conversation">Working… open it</button>
         : <button className="primary" disabled={!text.trim()} onClick={go}>Ask</button>}
     </div>
   );
