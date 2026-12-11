@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parsePlan, plan } from './plan';
+import { addItem, finishedFromLog, moveItem, parsePlan, plan, removeItem } from './plan';
 
 const items = (text: string) => Object.fromEntries(parsePlan(text).map(s => [s.name, s.items]));
 
@@ -25,5 +25,58 @@ describe('plan', () => {
     expect(plan(root)).toMatchObject({ exists: false });
     fs.writeFileSync(path.join(root, 'PLAN.md'), '## Now\r\n- x\r\n');
     expect(plan(root)).toEqual({ exists: true, sections: [{ name: 'Now', items: ['x'] }, { name: 'Next', items: [] }, { name: 'Waiting on', items: [] }, { name: 'Later', items: [] }] });
+  });
+});
+
+const PLAN = `# PLAN.md
+
+Intro.
+
+## Now
+
+- Build the board (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/build.md)
+  a note under it
+
+## Next
+
+1. First (agent).
+2. Second (Rasmus).
+
+## Waiting on
+
+## Later
+
+- Someday.
+`;
+
+describe('changing the board', () => {
+  test('a card added to an empty section, and to the end of Next with its number', () => {
+    const a = addItem(PLAN, 'Waiting on', 'Sign in (Rasmus).');
+    expect(a).toContain('## Waiting on\n\n- Sign in (Rasmus).\n\n## Later');
+    expect(addItem(PLAN, 'Next', 'Third (agent).')).toContain('2. Second (Rasmus).\n3. Third (agent).\n');
+  });
+  test('moving a card takes the lines under it along, and Next stays numbered in order', () => {
+    const m = moveItem(PLAN, parsePlan(PLAN)[0].items[0], 'Next', 1);   // the card's text as the board has it
+    expect(m).toContain('## Now\n\n## Next\n\n1. First (agent).\n2. Build the board (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/build.md)\n  a note under it\n3. Second (Rasmus).');
+    expect(moveItem(PLAN, 'Second (Rasmus).', 'Next', 0)).toContain('1. Second (Rasmus).\n2. First (agent).');
+    expect(moveItem(PLAN, 'First (agent).', 'Later', 0)).toContain('## Next\n\n1. Second (Rasmus).\n\n## Waiting on\n\n## Later\n\n- First (agent).\n- Someday.');
+  });
+  test('a card taken off leaves the rest of the file as it was', () => {
+    expect(removeItem(PLAN, 'First (agent).')).toBe(PLAN.replace('1. First (agent).\n2. Second', '1. Second'));
+    expect(() => removeItem(PLAN, 'Not there.')).toThrow();
+  });
+});
+
+describe('what left the board', () => {
+  const commit = (sha: string, subject: string, dropped: string, diff: string) => `\x1e${sha}\x1f1700000000\x1f${subject}\x1f${dropped}\n\n${diff}`;
+  test('done unless the commit says dropped; a reworded or moved item is not finished', () => {
+    const log = commit('aaaaaaa1', 'Ship it', '', '-- Ship the app (agent). → [plan](plans/ship.md)\n')
+      + commit('bbbbbbb2', 'PLAN.md: drop Old idea', 'Old idea.', '-- Old idea.\n')
+      + commit('ccccccc3', 'Rename', '', '-- Full chat mode: the ask box and the view (agent).\n+- Conversations: the ask box and the view (agent).\n')
+      + commit('ddddddd4', 'Move', '', '-1. Still here (agent).\n');
+    expect(finishedFromLog(log, ['- Still here (agent).'.slice(2)])).toEqual([
+      { text: 'Ship the app (agent).', how: 'done', sha: 'aaaaaaa', when: 1700000000000, subject: 'Ship it' },
+      { text: 'Old idea.', how: 'dropped', sha: 'bbbbbbb', when: 1700000000000, subject: 'PLAN.md: drop Old idea' },
+    ]);
   });
 });

@@ -164,3 +164,36 @@ describe('images', () => {
     expect(image(root, '').status).toBe(415);
   });
 });
+
+describe('the Work board', () => {
+  const PLAN = '# PLAN.md\n\n## Now\n\n- Build it (agent). → [plan](plans/build-it.md)\n\n## Next\n\n1. First (agent).\n2. Second (agent).\n\n## Waiting on\n\n## Later\n\n- Old idea.\n';
+  const repo = () => {
+    const root = project();
+    git(root, 'init', '-q'); git(root, 'config', 'user.name', 'Rasmus'); git(root, 'config', 'user.email', 'r@example.com');
+    fs.writeFileSync(path.join(root, 'PLAN.md'), PLAN);
+    fs.mkdirSync(path.join(root, 'plans')); fs.writeFileSync(path.join(root, 'plans/build-it.md'), '# Build it\n');
+    git(root, 'add', '.'); git(root, 'commit', '-qm', 'start');
+    return root;
+  };
+  test('a change commits only itself: another uncommitted edit to PLAN.md stays uncommitted', async () => {
+    const root = repo();
+    fs.writeFileSync(path.join(root, 'PLAN.md'), PLAN.replace('- Old idea.', '- Old idea, edited elsewhere.'));
+    const r = (await call(root, 'POST', '/api/plan/move', { item: 'Second (agent).', to: 'Next', index: 0 })).json();
+    expect(r).toMatchObject({ committed: true, message: 'PLAN.md: reorder Next' });
+    expect(git(root, 'show', 'HEAD:PLAN.md')).toContain('1. Second (agent).\n2. First (agent).\n\n## Waiting on\n\n## Later\n\n- Old idea.\n');
+    expect(fs.readFileSync(path.join(root, 'PLAN.md'), 'utf8')).toContain('1. Second (agent).\n2. First (agent).\n\n## Waiting on\n\n## Later\n\n- Old idea, edited elsewhere.\n');
+    expect(git(root, 'status', '--porcelain')).toBe(' M PLAN.md\n');
+  });
+  test('adding a card, then dropping one and finishing another: the board reads them back from git', async () => {
+    const root = repo();
+    expect((await call(root, 'POST', '/api/plan/add', { section: 'Waiting on', what: 'Sign in.', who: 'Rasmus' })).json()).toMatchObject({ committed: true });
+    expect((await call(root, 'GET', '/api/plan')).json()).toMatchObject({ user: 'Rasmus', sections: [{ name: 'Now' }, { name: 'Next' }, { name: 'Waiting on', items: ['Sign in (Rasmus).'] }, { name: 'Later' }] });
+    await call(root, 'POST', '/api/plan/finish', { item: 'Old idea.', how: 'dropped' });
+    await call(root, 'POST', '/api/plan/finish', { item: 'Build it (agent). → [plan](plans/build-it.md)', how: 'done' });
+    expect(fs.existsSync(path.join(root, 'plans/build-it.md'))).toBe(false);    // its plan file went with it
+    expect(git(root, 'status', '--porcelain')).toBe('');
+    const f = (await call(root, 'GET', '/api/plan/finished')).json();
+    expect(f.map((x: any) => [x.text, x.how])).toEqual([['Build it (agent).', 'done'], ['Old idea.', 'dropped']]);
+    expect(git(root, 'log', '-1', '--format=%an')).toBe('Rasmus\n');
+  });
+});

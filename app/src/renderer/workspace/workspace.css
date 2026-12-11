@@ -122,7 +122,8 @@
   #overview .rlabel button { padding:2px 9px; font-size:12px; }
   #ov-readme .ProseMirror { min-height:0; }
   #overview .planhead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; } #overview .planhead button { font-size:12px; padding:3px 9px; }
-  #overview .lanes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
+  #overview .lanes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) minmax(0, .9fr); gap:10px; align-items:start; }
+  #overview .lanes.shut { grid-template-columns:repeat(4, minmax(0, 1fr)) 38px; }
   /* Columns by the room the board has, not the window: the sidebar takes its share first. */
   #overview { container-type:inline-size; }
   @container (max-width: 880px) { #overview .lanes { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
@@ -342,3 +343,35 @@
   #overview .askbox input { flex:1; min-width:0; font:inherit; font-size:15px; border:none; outline:none; background:transparent; color:var(--fg); padding:6px 0; }
   #overview .askbox button { flex:none; padding:6px 16px; }
   #overview .askbox.none { color:var(--muted); font-size:13px; line-height:1.5; padding:12px 14px; box-shadow:none; }
+
+  /* The Work board as a kanban board: cards drag between columns, a slot shows where one would land, "+ Add a card"
+     sits at each column's foot, and what left the board folds into a thin column at the right. */
+  #overview .lane .item[draggable="true"] { cursor:grab; }
+  #overview .lane .item.dragging { opacity:.35; }
+  #overview .lane.over { border-color:var(--accent); }
+  #overview .lane .slot { height:4px; border-radius:2px; background:var(--accent); margin:-2px 0; }
+  #overview .lane .who.agent { background:var(--accent-soft); border-color:transparent; color:var(--fg); }
+  #overview .lane .who.person { background:var(--bg); border-color:var(--muted); color:var(--fg); }
+  #overview .addcard { width:100%; margin-top:8px; text-align:left; background:transparent; border-color:transparent; color:var(--muted); font-size:12.5px; padding:5px 6px; }
+  #overview .addcard:hover { background:var(--hover); color:var(--fg); border-color:transparent; }
+  #overview .addform { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  #overview .addform textarea { font:inherit; font-size:12.5px; resize:none; border:1px solid var(--accent); border-radius:8px; padding:7px 9px; background:var(--bg); color:var(--fg); outline:none; box-shadow:0 0 0 3px var(--accent-soft); }
+  #overview .addbar { display:flex; align-items:center; gap:6px; } #overview .addbar .grow { flex:1; }
+  #overview .addbar button { font-size:12px; padding:3px 9px; } #overview .addbar button.primary { flex:none; }
+  #overview .holder { display:inline-flex; } #overview .holder button { border-radius:0; font-size:11.5px; padding:2px 8px; }
+  #overview .holder button:first-child { border-radius:7px 0 0 7px; } #overview .holder button:last-child { border-radius:0 7px 7px 0; margin-left:-1px; }
+  #overview .holder button.on { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  #overview .boardnote { font-size:12.5px; color:var(--muted); margin:-4px 0 10px; }
+  #overview .lane.finished { background:transparent; border-style:dashed; }
+  #overview .lane.finished.shut { cursor:pointer; padding:10px 0; min-height:160px; display:flex; justify-content:center; }
+  #overview .lane.finished.shut:hover { border-color:var(--muted); background:var(--side); }
+  #overview .lane.finished .vert { writing-mode:vertical-rl; font-size:12px; font-weight:650; color:var(--muted); white-space:nowrap; }
+  #overview .lane.finished h3 .fold { margin-left:auto; padding:0 7px; font-size:12px; line-height:1.4; }
+  #overview .lane.finished h3 span { margin-left:6px; } #overview .lane.finished h3 { justify-content:flex-start; }
+  #overview .lane.finished h3.sub { margin-top:16px; }
+  #overview .lane.finished .item { opacity:.75; box-shadow:none; }
+  #overview .lane.finished .item.dropped .what { text-decoration:line-through; text-decoration-color:var(--muted); }
+  #overview .lane.finished .item .meta code { font-size:11px; }
+  #overview .lane.finished .zone { border-radius:8px; min-height:8px; }
+  #overview .dropzone { border:1.5px dashed var(--muted); border-radius:8px; padding:14px 8px; text-align:center; font-size:12px; color:var(--muted); margin-bottom:8px; }
+  #overview .zone.over .dropzone { border-color:var(--accent); color:var(--fg); background:var(--accent-soft); }
