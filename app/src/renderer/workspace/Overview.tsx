@@ -232,7 +232,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
-      <AskBox ask={a.ask} openChat={() => a.view('chat')} />
+      <AskBox ask={a.ask} />
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
       <div className="card plan"><div className="planhead"><h2>Now</h2><button onClick={() => a.view('work')}>All work{waiting ? ` · ${waiting} waiting` : ''}</button></div>

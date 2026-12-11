@@ -1,7 +1,7 @@
 // @ts-nocheck -- moved as it was from the browser workspace; typed as parts of it become React components.
 import hljs from 'highlight.js/lib/core';
 import { renderView } from './Overview';
-import { renderConversations, working } from './Chat';
+import { renderConversations } from './Chat';
 import python from 'highlight.js/lib/languages/python';
 import bash from 'highlight.js/lib/languages/bash';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -930,19 +930,13 @@ function closeChat() {
 }
 // The ask box on the overview: a new conversation with what was written as its first message, opened in the Conversations view.
 async function ask(text, agent) {
-  const s = await window.cp.chat.state();
-  if (working(s) && !confirm('The agent is still working in another conversation. Stop it and ask this instead?')) return;
   await window.cp.chat.newConversation(agent);
   await window.cp.chat.send(text);
   showChat();
 }
 // Opening a plan item shows its page, with the item's own conversation in its right half: its latest one, or a new
 // one in which the agent, briefed out of sight, writes its plan for the item (PROJECT.md, "Chat design").
-const itemOf = c => c?.items.find(i => i.t === 'item')?.text;
 async function openItem(item) {
-  const s = await window.cp.chat.state();
-  const strip = t => (t ?? '').replace(/\s*(?:·|→)\s*\[plan\]\(plans\/[^)\s]+\.md\)/, '').trim();
-  if (working(s) && strip(itemOf(s.conversation)) !== strip(item) && !confirm('The agent is still working in another conversation. Stop it and open this item?')) return;
   currentItem = item;
   await showView('item');
   await window.cp.chat.startItem(item);

@@ -12,9 +12,10 @@ It is built (commits `18a1323` and `4f01e5d`) and described in `app/WORKSPACE.md
 - **The Conversations view** replaces the main area: a 250-pixel column of conversations, newest first (agent, how long ago, "working" or "waiting for you"), **New** at the top, and the open conversation beside it at most 780 pixels wide, with **Continue on phone** and **Close**. Close, Esc and ⌘J return to where you came from.
 - **Conversations** in the sidebar (⌘4; Deliverables moved to ⌘5) and ⌘J open it. Rasmus made it one concept with one name on 2026-12-11 (DECISIONS.md); the Chat button in the header went with it.
 - **Item pages** in two halves: the item, its go-ahead and its plan on the left; its conversation on the right. Below 760 pixels wide they stack.
-- An agent stopped at a go-ahead or a permission prompt no longer counts as working, so it doesn't block the ask box or ask before you leave.
+- Conversations run in parallel (Rasmus, 2026-12-11): each has its own agent, started when you write, kept while it works or waits on a permission, and shut down by the app after ten idle minutes; moving between conversations stops nothing and asks nothing. The list marks each as working or waiting for you.
+- Known limit: a turn lists every commit made while it ran, so with agents in parallel it can show another conversation's commits.
 
-Code: `app/src/renderer/workspace/Chat.tsx` (`Thread`, `ConversationsView`, `AskBox`), `Overview.tsx`, `workspace.ts`, `markup.ts`, `workspace.css`.
+Code: `app/src/main/chat.ts` (a run per conversation), `app/src/renderer/workspace/Chat.tsx` (`Thread`, `ConversationsView`, `AskBox`), `Overview.tsx`, `workspace.ts`, `markup.ts`, `workspace.css`.
 
 ## What I will do
 

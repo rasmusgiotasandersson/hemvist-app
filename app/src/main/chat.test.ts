@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Chat, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
+import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
 test('a plan item that already has a conversation reopens it instead of starting another', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
@@ -45,4 +46,36 @@ test("the plan's link goes on the item's line, after its other links, once", () 
   expect(fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8')).toBe('# PLAN.md\n\n## Next\n\n1. First (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/first.md)\n2. Second (Rasmus). → [plan](plans/second.md)\n');
   expect(planLink('Second (Rasmus). → [plan](plans/second.md)')).toBe('plans/second.md');
   expect(withoutPlanLink('First (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/first.md)')).toBe('First (agent). → [PROJECT.md](PROJECT.md#x)');
+});
+
+test('conversations run side by side; an idle agent is shut down by itself and the next message resumes its session', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const started: { resume?: string; emit: (e: AgentEvent) => void; closed: boolean; sent: string[] }[] = [];
+  const fake = ((_info: AgentInfo, _cwd: string, emit: (e: AgentEvent) => void, resume?: string): Agent => {
+    const a = { resume, emit, closed: false, sent: [] as string[] };
+    started.push(a);
+    return { send: t => { a.sent.push(t); }, stop: () => {}, answer: () => {}, close: () => { a.closed = true; } };
+  }) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake, 30);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('first');
+  const one = chat.state().conversation!.id;
+  started[0].emit({ kind: 'session', id: 's1' });
+  chat.newConversation('claude'); chat.send('second');          // leaving the first one stops nothing
+  expect(started).toHaveLength(2);
+  expect(started[0].closed).toBe(false);
+  const states = () => Object.fromEntries(chat.state().list.map(x => [x.id, x.state]));
+  expect(states()[one]).toBe('working');
+  started[0].emit({ kind: 'text', text: 'done with it' });
+  started[0].emit({ kind: 'done', stop: 'end_turn' });
+  expect(states()[one]).toBe('idle');
+  expect(store.list(dir).find(c => c.id === one)!.items.at(-1)).toMatchObject({ t: 'text', text: 'done with it' });
+  await new Promise(r => setTimeout(r, 60));
+  expect(started[0].closed).toBe(true);                          // shut down once idle
+  expect(started[1].closed).toBe(false);                         // the other is still mid-turn
+  chat.open(one); chat.send('again');
+  expect(started).toHaveLength(3);
+  expect(started[2].resume).toBe('s1');
+  chat.close();
 });

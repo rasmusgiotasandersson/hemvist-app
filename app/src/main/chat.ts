@@ -1,6 +1,6 @@
-// Conversations with agents, one project at a time. Transcripts live in the app's data folder, outside the repo:
-// what matters from a conversation is written into the project's own documents and DECISIONS.md, while the
-// transcript itself is noise a teammate never needs (PROJECT.md, "Chat design"). One agent works in a project at a time.
+// Conversations with agents, per project, as many running at once as the person likes. Transcripts live in the app's
+// data folder, outside the repo: what matters from a conversation is written into the project's own documents and
+// DECISIONS.md, while the transcript itself is noise a teammate never needs (PROJECT.md, "Chat design").
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,9 @@ export type Item =
 export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
-export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number }[]; busy: boolean; phone: Phone }
+// busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
+// waiting for you (a plan's go-ahead or a permission), or idle.
+export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle' }[]; busy: boolean; phone: Phone }
 
 const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, stdio: 'pipe' }).toString().trim(); } catch { return null; } };
 const commitsSince = (dir: string, from: string) => {
@@ -75,45 +77,68 @@ export class Store {
   }
 }
 
-// The chat for one project window: its conversation, its running agent, and what the panel is sent.
+// A conversation's agent while it runs: started when a message is sent, kept while it works or waits on a permission
+// prompt, and shut down by the app once it has sat idle (its turn done, or a plan waiting for the go-ahead) for a
+// while. The conversation's memory is its saved session, so the next message resumes it; nobody has to close anything.
+interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS.Timeout | null }
+const unanswered = (c: Conversation) => c.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer);
+
+// The chat for one project window: its conversations, any number of them running at once, the one on screen, and
+// what the page is sent.
 export class Chat {
-  private c: Conversation | null = null;
-  private agent: Agent | null = null;
-  private busy = false;
-  private before: string | null = null;            // HEAD when the turn started, to show the commits it made
+  private c: Conversation | null = null;            // the conversation on screen
+  private live = new Map<string, Conversation>();   // conversations with a running agent or on the phone, held here so their agent's events land in one copy
+  private runs = new Map<string, Run>();
   private timer: NodeJS.Timeout | null = null;
   private agents = installedAgents();
   private phone: Phone = { state: 'off' };
+  private phoneId: string | null = null;            // the conversation handed to the phone
   private phoneSession: PhoneSession | null = null;
   private phoneSince = 0;
-  constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir)) {
+  constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
+              private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
     this.c = store.list(dir)[0] ?? null;
   }
-  state(): ChatState {
-    return { agents: this.agents, conversation: this.c, busy: this.busy, phone: this.phone,
-      list: this.store.list(this.dir).map(c => ({ id: c.id, title: c.title, agent: c.agent, updated: c.updated })) };
+  private get(id: string) { return this.live.get(id) ?? this.store.list(this.dir).find(c => c.id === id) ?? null; }
+  private stateOf(c: Conversation): 'working' | 'waiting' | 'idle' {
+    const live = this.live.get(c.id) ?? c;
+    return unanswered(live) ? 'waiting' : this.runs.get(c.id)?.busy ? 'working' : 'idle';
   }
-  private changed(now = false) {
-    if (this.c) { this.c.updated = Date.now(); this.store.save(this.dir, this.c); }
+  state(): ChatState {
+    const c = this.c;
+    return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy,
+      phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
+      list: this.store.list(this.dir).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x) })) };
+  }
+  private changed(c: Conversation | null = this.c, now = false) {
+    if (c) { c.updated = Date.now(); this.store.save(this.dir, c); }
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.timer = null; this.push(this.state()); }, now ? 0 : 40);
   }
-  private closeAgent() { this.agent?.close(); this.agent = null; this.busy = false; }
+  private closeRun(id: string) {
+    const r = this.runs.get(id);
+    if (r) { if (r.idle) clearTimeout(r.idle); r.agent.close(); this.runs.delete(id); }
+    if (this.phoneId !== id) this.live.delete(id);
+  }
+  // Shuts an idle agent down after a while; sending, answering or a new turn cancels it.
+  private idleSoon(id: string) {
+    const r = this.runs.get(id);
+    if (!r) return;
+    if (r.idle) clearTimeout(r.idle);
+    r.idle = setTimeout(() => { this.closeRun(id); this.push(this.state()); }, this.idleMs);
+  }
+  private awake(r: Run) { if (r.idle) { clearTimeout(r.idle); r.idle = null; } }
   // A fresh conversation, with the agent asked for, else the one the current conversation uses. An empty current
-  // conversation is reused rather than left behind.
+  // conversation is reused rather than left behind. Whatever else is running carries on.
   newConversation(agent: string) {
-    this.fromPhone();
     const info = this.agents.find(a => a.id === agent) ?? this.agents.find(a => a.id === this.c?.agent) ?? this.agents[0];
-    if (this.c && !this.c.items.length && info && this.c.agent === info.id) return this.changed(true);
-    this.closeAgent();
+    if (this.c && !this.c.items.length && info && this.c.agent === info.id) return this.changed(this.c, true);
     this.c = info ? { id: crypto.randomUUID(), agent: info.id, title: 'New conversation', created: Date.now(), updated: Date.now(), items: [] } : null;
-    this.changed(true);
+    this.changed(this.c, true);
   }
   open(id: string) {
     if (this.c?.id === id) return;
-    this.fromPhone();
-    this.closeAgent();
-    this.c = this.store.list(this.dir).find(c => c.id === id) ?? this.c;
+    this.c = this.get(id) ?? this.c;
     this.push(this.state());
   }
   // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
@@ -121,11 +146,10 @@ export class Chat {
   // which lands in the item's plan file; the person gives feedback or the go-ahead from there.
   startItem(item: string) {
     item = item.trim();
-    if (!item || this.phone.state !== 'off') return;
+    if (!item) return;
     const file = planLink(item), key = withoutPlanLink(item);
     const had = this.store.list(this.dir).find(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
     if (had) { if (had.id !== this.c?.id) this.open(had.id); return; }
-    if (this.busy) this.closeAgent();
     this.newConversation('');
     const c = this.c;
     if (!c) return;
@@ -155,43 +179,54 @@ export class Chat {
   }
   send(text: string, hidden = false) {
     text = text.trim();
-    if (!text || this.phone.state !== 'off') return;
-    // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
-    const waiting = this.c?.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
-    if (this.busy && waiting && this.c) {
-      this.c.items.push({ t: 'user', text });
-      waiting.answer = 'Feedback';
-      this.agent?.answer(waiting.id, 'keep', text);
-      return this.changed(true);
-    }
-    if (this.busy) return;
+    if (!text) return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
     const c = this.c;
-    if (!c) return;
+    if (!c || this.phoneId === c.id) return;
+    const run = this.runs.get(c.id);
+    // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
+    const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
+    if (run?.busy && waiting) {
+      c.items.push({ t: 'user', text });
+      waiting.answer = 'Feedback';
+      this.awake(run);
+      run.agent.answer(waiting.id, 'keep', text);
+      return this.changed(c, true);
+    }
+    if (run?.busy) return;
     const info = this.agents.find(a => a.id === c.agent);
-    if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(true); }
+    if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(c, true); }
+    if (waiting) waiting.answer = 'Feedback';   // its agent was shut down while it waited: the resumed one gets this as feedback, still planning
     if (!c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
     if (!hidden) c.items.push({ t: 'user', text });
-    this.busy = true;
-    this.before = head(this.dir);
-    if (!this.agent) { const a: Agent = startAgent(info, this.dir, e => { if (this.agent === a) this.on(e); }, c.session, c.mode); this.agent = a; }
-    this.agent.send(text);
-    this.changed(true);
+    let r = run;
+    if (!r) {
+      const made: Run = { agent: null as unknown as Agent, busy: false, before: null, idle: null };
+      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode);
+      this.runs.set(c.id, made); this.live.set(c.id, c);
+      r = made;
+    }
+    this.awake(r);
+    r.busy = true;
+    r.before = head(this.dir);
+    r.agent.send(text);
+    this.changed(c, true);
   }
-  stop() { if (this.busy) this.agent?.stop(); }
+  stop() { const r = this.c && this.runs.get(this.c.id); if (r?.busy) r.agent.stop(); }
   answer(id: string, option: string) {
-    const p = this.c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;
-    if (!p || p.answer) return;
-    p.answer = p.options.find(o => o.id === option)?.label ?? option;
-    if (p.t === 'plan' && option !== 'keep' && this.c) this.c.mode = 'default';   // a resumed agent no longer plans
-    // A plan left waiting when the app last closed has no agent to answer: the go-ahead becomes a message to a resumed one.
-    if (!this.agent && p.t === 'plan' && option !== 'keep') { this.changed(true); return this.send(`Go ahead with the plan${this.c?.plan ? ` in ${this.c.plan}` : ''}.`); }
-    this.agent?.answer(id, option);
-    this.changed(true);
-  }
-  private on(e: AgentEvent) {
     const c = this.c;
-    if (!c) return;
+    const p = c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;
+    if (!c || !p || p.answer) return;
+    p.answer = p.options.find(o => o.id === option)?.label ?? option;
+    if (p.t === 'plan' && option !== 'keep') c.mode = 'default';   // a resumed agent no longer plans
+    const r = this.runs.get(c.id);
+    // A plan whose agent has been shut down (idle, or the app closed) has no one to answer: the go-ahead becomes a
+    // message to a resumed agent.
+    if (!r && p.t === 'plan' && option !== 'keep') { this.changed(c, true); return this.send(`Go ahead with the plan${c.plan ? ` in ${c.plan}` : ''}.`); }
+    if (r) { this.awake(r); r.agent.answer(id, option); }
+    this.changed(c, true);
+  }
+  private on(c: Conversation, r: Run, e: AgentEvent) {
     const last = c.items[c.items.length - 1];
     switch (e.kind) {
       case 'text':
@@ -205,26 +240,31 @@ export class Chat {
         break;
       }
       case 'permission': c.items.push({ t: 'perm', id: e.id, title: e.title, detail: e.detail, options: e.options }); break;
-      case 'plan': c.items.push({ t: 'plan', id: e.id, text: e.plan, options: PLAN_OPTIONS }); this.writePlan(c, e.plan); break;
+      case 'plan':
+        c.items.push({ t: 'plan', id: e.id, text: e.plan, options: PLAN_OPTIONS }); this.writePlan(c, e.plan);
+        this.idleSoon(c.id);       // a plan can wait for days; its go-ahead resumes a shut-down agent
+        break;
       case 'session': c.session = e.id; break;
       case 'error':
         c.items.push({ t: 'note', text: e.message, error: true });
-        this.closeAgent();
+        this.closeRun(c.id);
         break;
       case 'done':
         for (const i of c.items) if (i.t === 'text') delete i.open;
         if (e.stop === 'cancelled') c.items.push({ t: 'note', text: 'Stopped.' });
-        if (this.before) for (const k of commitsSince(this.dir, this.before)) c.items.push({ t: 'commit', ...k });
-        this.busy = false;
+        if (r.before) for (const k of commitsSince(this.dir, r.before)) c.items.push({ t: 'commit', ...k });
+        r.busy = false;
+        this.idleSoon(c.id);
         break;
     }
-    this.changed(e.kind !== 'text');
+    this.changed(c, e.kind !== 'text');
   }
-  // Hands the conversation to the phone: the panel's own agent stops, so only one program works in the session.
+  // Hands the conversation on screen to the phone: its agent here stops, so only one program works in the session.
   toPhone() {
     const c = this.c;
-    if (!c?.session || this.busy || this.phone.state !== 'off' || this.agents.find(a => a.id === c.agent)?.protocol !== 'claude') return;
-    this.closeAgent();
+    if (!c?.session || this.runs.get(c.id)?.busy || this.phone.state !== 'off' || this.agents.find(a => a.id === c.agent)?.protocol !== 'claude') return;
+    this.closeRun(c.id);
+    this.phoneId = c.id; this.live.set(c.id, c);
     this.phone = { state: 'starting' };
     this.phoneSince = Date.now();
     const name = `${this.project} · ${c.title}`.replace(/\s+/g, ' ').slice(0, 60);
@@ -234,30 +274,32 @@ export class Chat {
         this.phone = { state: 'live', url: e.url };
         c.items.push({ t: 'note', text: `On your phone: open "${name}" under Code in the Claude app. The laptop has to stay awake with this window open. Bring it back here when you're done.` });
       } else if (e.kind === 'failed') {
-        this.phoneSession = null; this.phone = { state: 'off' };
+        this.phoneSession = null; this.phone = { state: 'off' }; this.phoneId = null; this.live.delete(c.id);
         c.items.push({ t: 'note', text: e.message, error: true });
       } else this.fromPhone(true);
-      this.changed(true);
+      this.changed(c, true);
     }, this.agents.find(a => a.id === 'claude')?.command[0]);
     this.phoneSession = ps;
-    this.changed(true);
+    this.changed(c, true);
   }
   // Takes the conversation back: what was said on the phone is shown here, and the next message carries on from it.
   fromPhone(ended = false) {
-    if (this.phone.state === 'off') return;
+    if (this.phone.state === 'off' || !this.phoneId) return;
+    const c = this.get(this.phoneId);
     const ps = this.phoneSession;
     this.phoneSession = null;
     const wasLive = this.phone.state === 'live';
     this.phone = { state: 'off' };
+    if (c && !this.runs.has(c.id)) this.live.delete(c.id);
+    this.phoneId = null;
     ps?.close();
-    const c = this.c;
     if (!c) return;
     const file = c.session ? sessionFile(c.session) : null;
     const said = file ? saidSince(file, this.phoneSince) : [];
     if (said.length) c.items.push({ t: 'note', text: 'From the phone:' });
     for (const x of said) c.items.push(x.who === 'user' ? { t: 'user', text: x.text } : { t: 'text', text: x.text });
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
-    this.changed(true);
+    this.changed(c, true);
   }
-  close() { this.fromPhone(); this.closeAgent(); }
+  close() { this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
 }
