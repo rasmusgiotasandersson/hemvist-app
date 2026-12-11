@@ -81,4 +81,17 @@ describe('kit updates', () => {
     if (s.state === 'current') expect(s.last?.commits.map(c => c.subject)).toEqual(['Rule one']);
     expect(await autoUpdate(proj, () => false, 0)).toBeNull();                      // nothing more to take
   });
+
+  test("an update adds the starter files the new version brings, even when the project's update.py is too old to", { timeout: 60000 }, async () => {
+    const { up, proj } = setup();
+    const script = path.join(proj, '.hemvist', 'update.py');            // as an update.py from before starter files
+    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('    print(f"Updated .hemvist/ to {short(new)}.")\n    add_starter_files(old, new, root)\n', '    print(f"Updated .hemvist/ to {short(new)}.")\n'));
+    expect(fs.readFileSync(script, 'utf8')).not.toMatch(/\n    add_starter_files\(old, new, root\)\n/);
+    git(proj, 'commit', '-qam', 'old update.py');
+    fs.writeFileSync(path.join(up, '.hemvist', 'skeleton', 'NEW.md'), 'new\n');
+    git(up, 'add', '-A'); git(up, 'commit', '-qm', 'A new starter file');
+    expect(await autoUpdate(proj, () => false, 0)).toBeTruthy();
+    expect(fs.readFileSync(path.join(proj, 'NEW.md'), 'utf8')).toBe('new\n');
+    expect(git(proj, 'log', '-1', '--format=%s')).toBe("Add the kit's new starter files: NEW.md");
+  });
 });
