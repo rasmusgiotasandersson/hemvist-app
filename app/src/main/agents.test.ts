@@ -65,3 +65,40 @@ test('plan mode: the plan arrives as its own event, and Go ahead switches the ag
   expect(seen.find(e => e.kind === 'plan')).toMatchObject({ plan: '1. Do it.' });
   expect(seen.filter(e => e.kind === 'text').map(e => (e as any).text).join('')).toBe('allow acceptEdits');
 });
+
+// Starts the fake Claude Code, sends one message and collects what it reports until the turn ends.
+function turn(text: string, mode: 'default' | 'ask' | 'plan', auto: boolean, onPlan = 'go'): Promise<AgentEvent[]> {
+  return new Promise((resolve, reject) => {
+    const seen: AgentEvent[] = [];
+    const a = new ClaudeAgent(os.tmpdir(), e => {
+      seen.push(e);
+      if (e.kind === 'plan') a.answer(e.id, onPlan);
+      if (e.kind === 'done' || e.kind === 'error') { a.close(); resolve(seen); }
+    }, undefined, ['node', fixture('fake-claude.mjs')], mode, auto);
+    a.send(text);
+    setTimeout(() => reject(new Error('timed out: ' + JSON.stringify(seen))), 8000);
+  });
+}
+const said = (ev: AgentEvent[]) => ev.filter(e => e.kind === 'text').map(e => (e as any).text).join('');
+
+test('auto mode: the person\'s setting starts Claude Code in it; asking, or auto off, starts it in default', async () => {
+  expect(said(await turn('which mode', 'default', true))).toBe('auto');
+  expect(said(await turn('which mode', 'default', false))).toBe('default');
+  expect(said(await turn('which mode', 'ask', true))).toBe('default');
+  expect(said(await turn('which mode', 'plan', true))).toBe('plan');
+});
+
+test('auto mode: Go ahead on a plan switches to auto mode, and Go ahead, ask before edits to default', async () => {
+  expect(said(await turn('make a plan', 'plan', true))).toBe('allow auto');
+  expect(said(await turn('make a plan', 'plan', true, 'go-ask'))).toBe('allow default');
+});
+
+test('auto mode refused: Claude Code starts again asking, gets the message, and the person is told why', async () => {
+  process.env.FAKE_NO_AUTO = '1';
+  try {
+    const ev = await turn('which mode', 'default', true);
+    expect(said(ev)).toBe('default');
+    expect(ev.filter(e => e.kind === 'error')).toEqual([]);
+    expect((ev.find(e => e.kind === 'note') as any).text).toMatch(/auto mode isn't available here \(auto mode is not available for this account\)/);
+  } finally { delete process.env.FAKE_NO_AUTO; }
+});

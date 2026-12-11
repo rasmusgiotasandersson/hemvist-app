@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { commitsTranscripts, readSettings, setCommitTranscripts, setEager } from './person';
+import { commitsTranscripts, readSettings, setAuto, setCommitTranscripts, setEager } from './person';
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'person-test-')), 'hemvist', 'person.md');
 
@@ -47,4 +47,14 @@ test('transcripts: off unless the file says on, an except list does the opposite
   const g = tmp();
   setEager(false, g); setCommitTranscripts(false, g);
   expect(fs.readFileSync(g, 'utf8')).toMatch(/## Settings\n\n- Eager execution: off\.[^\n]*\n- Commit transcripts: off\./);
+});
+
+test('agent permissions: auto unless the file says ask, and switching changes only that word', () => {
+  const f = tmp();
+  expect(readSettings(f).auto).toBe(true);
+  expect(setAuto(false, f).auto).toBe(false);
+  expect(fs.readFileSync(f, 'utf8')).toMatch(/## Settings\n\n- Agent permissions: ask\./);
+  const before = fs.readFileSync(f, 'utf8');
+  expect(setAuto(true, f).auto).toBe(true);
+  expect(fs.readFileSync(f, 'utf8')).toBe(before.replace('permissions: ask', 'permissions: auto'));
 });

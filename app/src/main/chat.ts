@@ -10,7 +10,7 @@ import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent,
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finishedFromLog, parsePlan } from './plan';
-import { commitsTranscripts } from './person';
+import { commitsTranscripts, readSettings } from './person';
 import { commitTranscript, excludeTranscripts, hasContent, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
@@ -286,7 +286,9 @@ export class Chat {
     let r = run;
     if (!r) {
       const made: Run = { agent: null as unknown as Agent, busy: false, before: null, idle: null };
-      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode);
+      let auto = true;
+      try { auto = readSettings().auto; } catch { /* the person's file is unreadable: the default, auto mode */ }
+      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto);
       this.runs.set(c.id, made); this.live.set(c.id, c);
       r = made;
     }
@@ -302,7 +304,7 @@ export class Chat {
     const p = c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;
     if (!c || !p || p.answer) return;
     p.answer = p.options.find(o => o.id === option)?.label ?? option;
-    if (p.t === 'plan' && option !== 'keep') c.mode = 'default';   // a resumed agent no longer plans
+    if (p.t === 'plan' && option !== 'keep') c.mode = option === 'go-ask' ? 'ask' : 'default';   // a resumed agent no longer plans
     const r = this.runs.get(c.id);
     // A plan whose agent has been shut down (idle, or the app closed) has no one to answer: the go-ahead becomes a
     // message to a resumed agent.
@@ -329,6 +331,7 @@ export class Chat {
         this.idleSoon(c.id);       // a plan can wait for days; its go-ahead resumes a shut-down agent
         break;
       case 'session': c.session = e.id; break;
+      case 'note': c.items.push({ t: 'note', text: e.text }); break;
       case 'error':
         c.items.push({ t: 'note', text: e.message, error: true });
         this.closeRun(c.id);

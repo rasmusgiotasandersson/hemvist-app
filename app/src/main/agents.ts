@@ -15,6 +15,7 @@ export type AgentEvent =
   | { kind: 'plan'; id: string; plan: string }                         // the agent asks to leave plan mode with this plan
   | { kind: 'session'; id: string }                                  // the agent's own id for resuming later
   | { kind: 'done'; stop: string }                                   // the turn is over: end_turn, cancelled, ...
+  | { kind: 'note'; text: string }                                    // something the person should know, from the app
   | { kind: 'error'; message: string };
 
 export interface Agent {
@@ -26,10 +27,13 @@ export interface Agent {
 
 export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[] }
 
-// How a conversation starts: asking before changes, or planning first (reading freely, changing nothing, then
-// presenting a plan for the go-ahead). Only Claude Code offers plan mode here; other agents get the brief alone.
-export type Mode = 'default' | 'plan';
-// The answers to a plan: go ahead with edits accepted, go ahead asking before each edit, or keep planning.
+// How a conversation runs: as the person's settings say (Claude Code's auto mode, or asking before each command and
+// edit), asking before each whatever the settings say, or planning first (reading freely, changing nothing, then
+// presenting a plan for the go-ahead). Only Claude Code offers plan and auto mode here; other agents ask, and get the
+// brief alone.
+export type Mode = 'default' | 'ask' | 'plan';
+// The answers to a plan: go ahead (in auto mode, or with edits accepted when the person has the agent ask), go ahead
+// asking before each edit, or keep planning.
 export const PLAN_OPTIONS = [{ id: 'go', label: 'Go ahead' }, { id: 'go-ask', label: 'Go ahead, ask before edits' }, { id: 'keep', label: 'Keep planning' }];
 
 const has = (cmd: string) => { try { execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }); return true; } catch { return false; } };
@@ -58,24 +62,44 @@ function lines(child: ChildProcess, on: (msg: any) => void) {
 }
 
 // Claude Code in its streaming mode: messages in and out as JSON lines, permission requests over the same pipe.
+// auto: the person's setting for Claude Code's auto mode, where Claude Code's own safety check lets routine actions go
+// ahead and stops those it judges risky. Not every account or model has auto mode: if Claude Code refuses
+// it, the agent starts again asking before each command and edit, and says so.
 export class ClaudeAgent implements Agent {
-  private child: ChildProcess;
+  private child!: ChildProcess;
+  private early: unknown[] | null = [];          // what was written before Claude Code started, to replay on a restart
   private pending = new Map<string, any>();      // permission id -> the request, until answered
   private textOpen = false;
   private seq = 0;
   private closed = false;
   private stopping = false;
-  constructor(cwd: string, emit: (e: AgentEvent) => void, resume?: string, command = ['claude'], mode: Mode = 'default') {
+  private auto: boolean;
+  constructor(private cwd: string, private emit: (e: AgentEvent) => void, private resume?: string, private command = ['claude'],
+              mode: Mode = 'default', auto = false) {
+    this.auto = auto;
+    this.launch(mode === 'plan' ? 'plan' : mode === 'default' && auto ? 'auto' : 'default');
+  }
+  private launch(mode: string) {
+    const { cwd, emit, resume, command } = this;
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
       '--permission-mode', mode, '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
-    this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
-    this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
-    this.child.on('error', e => emit({ kind: 'error', message: `Could not start Claude Code: ${e.message}` }));
-    this.child.on('exit', code => { if (code && !this.closed) emit({ kind: 'error', message: `Claude Code stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` }); });
+    child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
+    child.on('error', e => emit({ kind: 'error', message: `Could not start Claude Code: ${e.message}` }));
+    child.on('exit', code => {
+      if (!code || this.closed || child !== this.child) return;
+      if (mode === 'auto' && this.early) return this.fallBack(err);
+      emit({ kind: 'error', message: `Claude Code stopped (exit code ${code}).${err ? '\n' + err.trim() : ''}` });
+    });
     const endText = () => { if (this.textOpen) { this.textOpen = false; emit({ kind: 'text-end' }); } };
-    lines(this.child, m => {
-      if (m.type === 'system' && m.subtype === 'init' && m.session_id) emit({ kind: 'session', id: m.session_id });
+    lines(child, m => {
+      if (child !== this.child) return;
+      if (m.type === 'system' && m.subtype === 'init') {
+        this.early = null;
+        if (mode === 'auto' && m.permissionMode && m.permissionMode !== 'auto') this.fellBack();
+        if (m.session_id) emit({ kind: 'session', id: m.session_id });
+      }
       else if (m.type === 'stream_event') {
         const ev = m.event;
         if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { this.textOpen = true; emit({ kind: 'text', text: ev.delta.text }); }
@@ -96,7 +120,24 @@ export class ClaudeAgent implements Agent {
       } else if (m.type === 'result') { endText(); const stop = this.stopping ? 'cancelled' : m.subtype === 'success' ? 'end_turn' : m.subtype; this.stopping = false; emit({ kind: 'done', stop }); }
     });
   }
-  private write(m: unknown) { if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify(m) + '\n'); }
+  // Claude Code refused auto mode before it started: start it again asking, with what had been sent so far.
+  private fallBack(err: string) {
+    const replay = this.early ?? [];
+    this.early = [];
+    this.auto = false;
+    this.fellBack(err);
+    this.launch('default');
+    for (const m of replay) this.write(m);
+  }
+  private fellBack(err = '') {
+    this.auto = false;
+    const why = err.trim().split('\n').at(-1);
+    this.emit({ kind: 'note', text: `Claude Code's auto mode isn't available here${why ? ` (${why})` : ''}, so this conversation asks before each command and edit.` });
+  }
+  private write(m: unknown) {
+    this.early?.push(m);
+    if (this.child.stdin?.writable) this.child.stdin.write(JSON.stringify(m) + '\n');
+  }
   send(text: string) { this.stopping = false; this.write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } }); }
   stop() { this.stopping = true; this.write({ type: 'control_request', request_id: 'stop-' + ++this.seq, request: { subtype: 'interrupt' } }); }
   answer(id: string, option: string, feedback?: string) {
@@ -108,7 +149,7 @@ export class ClaudeAgent implements Agent {
       : option === 'keep' ? { behavior: 'deny', message: feedback
         ? `The person wants changes to the plan:\n\n${feedback}\n\nRevise the plan accordingly and present it again with your plan tool.`
         : 'The person wants to keep planning. Wait for their feedback, then present the revised plan.' }
-      : option === 'go' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('acceptEdits') }
+      : option === 'go' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode(this.auto ? 'auto' : 'acceptEdits') }
       : option === 'go-ask' ? { behavior: 'allow', updatedInput: m.request.input, ...setMode('default') }
       : { behavior: 'allow', updatedInput: m.request.input, ...(option === 'always' ? { updatedPermissions: m.request.permission_suggestions } : {}) };
     this.write({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response } });
@@ -187,6 +228,6 @@ export class AcpAgent implements Agent {
   close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
-export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default'): Agent {
-  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode) : new AcpAgent(cwd, emit, info.command, resume);
+export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false): Agent {
+  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto) : new AcpAgent(cwd, emit, info.command, resume);
 }

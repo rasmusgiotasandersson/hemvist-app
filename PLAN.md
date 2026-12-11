@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Conversations run in Claude Code's auto mode, with a per-person setting to ask instead (agent). [plan](plans/auto-mode.md)
 
 ## Next
 
