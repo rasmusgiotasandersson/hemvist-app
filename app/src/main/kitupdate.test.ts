@@ -64,20 +64,21 @@ describe('kit updates', () => {
     fs.appendFileSync(path.join(up, '.hemvist', 'AGENTS.md'), '- Rule one.\n');
     git(up, 'commit', '-qam', 'Rule one');
 
-    expect(await autoUpdate(proj, () => true)).toBeNull();                       // a conversation is working
+    expect(await autoUpdate(proj, () => true, 0)).toBeNull();                    // a conversation is working
+    expect(await autoUpdate(proj, () => false)).toBeNull();                      // a commit in the last ten minutes: someone is at work
     fs.appendFileSync(path.join(proj, '.hemvist', 'AGENTS.md'), '- A local rule.\n');
     expect(await kitStatus(proj)).toMatchObject({ state: 'behind', held: '.hemvist/ has changes not yet committed' });
-    expect(await autoUpdate(proj, () => false)).toBeNull();
+    expect(await autoUpdate(proj, () => false, 0)).toBeNull();
     git(proj, 'commit', '-qam', 'A local rule at the same place');               // committed, but where the upstream also wrote
     expect(await kitStatus(proj)).toMatchObject({ state: 'behind', held: "the upstream's changes overlap edits made to .hemvist/ here" });
     git(proj, 'reset', '-q', '--hard', 'HEAD~1');
 
     const next = git(up, 'rev-parse', 'HEAD');
-    expect(await autoUpdate(proj, () => false)).toBe(next);
+    expect(await autoUpdate(proj, () => false, 0)).toBe(next);
     expect(fs.readFileSync(path.join(proj, '.hemvist', 'AGENTS.md'), 'utf8')).toContain('- Rule one.');
     const s = await kitStatus(proj);
     expect(s).toMatchObject({ state: 'current', last: { to: next.slice(0, 7) } });
     if (s.state === 'current') expect(s.last?.commits.map(c => c.subject)).toEqual(['Rule one']);
-    expect(await autoUpdate(proj, () => false)).toBeNull();                      // nothing more to take
+    expect(await autoUpdate(proj, () => false, 0)).toBeNull();                      // nothing more to take
   });
 });

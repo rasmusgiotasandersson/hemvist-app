@@ -74,10 +74,15 @@ export async function holdBack(dir: string, diff: string): Promise<string | unde
   return check ? undefined : `the upstream's changes overlap edits made to ${KIT}/ here`;
 }
 
-// Takes the upstream's kit on its own when nothing holds it back and none of the project's conversations is working
-// (busy), so the rules an agent follows never change under it mid-turn. Returns the version taken, or null.
-export async function autoUpdate(dir: string, busy: () => boolean): Promise<string | null> {
+// Takes the upstream's kit on its own when nothing holds it back and nobody is at work in the project, so the rules an
+// agent follows never change under it mid-turn: none of this app's conversations is working (busy), and the project
+// has had no commit for ten minutes, which also covers agents run elsewhere (another copy of Hemvist, a terminal),
+// since they commit as they go. Returns the version taken, or null.
+export const QUIET_MS = 10 * 60_000;
+export async function autoUpdate(dir: string, busy: () => boolean, quietMs = QUIET_MS): Promise<string | null> {
   if (busy()) return null;
+  const last = +(await git(dir, 'log', '-1', '--format=%ct')).out.trim() * 1000;
+  if (last && Date.now() - last < quietMs) return null;
   const s = await kitStatus(dir);
   if (s.state !== 'behind' || s.held || busy()) return null;
   const r = await kitUpdate(dir, s.next);
