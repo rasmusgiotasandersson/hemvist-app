@@ -426,6 +426,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const onBoard = d.plan.sections.some(x => x.items.some(t => itemKey(t) === itemKey(key)));
   const away = !mine && !!s && !!linked && text !== null && !s.list.some(x => x.plan === linked)
     && !!d.plan.sections.find(x => x.name === 'Now')?.items.some(t => planLink(t) === linked);
+  const early = d.plan.sections.some(x => (x.name === 'Waiting on' || x.name === 'Later') && x.items.some(t => itemKey(t) === itemKey(key)));   // not being worked on yet
   const file = (mine && c!.plan) || linked;
   const plans = mine ? c!.items.filter(i => i.t === 'plan').length : 0;
   useEffect(() => { let live = true; setText(null); if (file) a.read(file).then(t => { if (live) setText(t); }); return () => { live = false; }; }, [file, plans]);
@@ -447,7 +448,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
           {asks.options.map(o => <button key={o.id} className={o.id === 'allow' ? 'primary' : ''} onClick={() => window.cp.chat.answer(asks.id, o.id)}>{o.label}</button>)}
         </div>
         : waiting && onBoard ? <div className="go">
-          <span>The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the conversation.</span>
+          <span>{early ? "This is a first look: what is known about the item and what is not. Nothing is being worked on. Going ahead has the agent turn it into a plan first; to change the page, write what you'd like different in the conversation." : "The agent is waiting for your go-ahead. To change the plan, write what you'd like different in the conversation."}</span>
           {waiting.options.filter(o => o.id !== 'keep').map(o =>
             <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => window.cp.chat.answer(waiting.id, o.id)}>{o.label}</button>)}
         </div>

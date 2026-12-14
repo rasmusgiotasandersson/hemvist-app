@@ -268,7 +268,7 @@ test('a conversation starts its agent with the model and effort chosen, and chan
   chat.close();
 });
 
-test('cards in Now and Next get their plans started in the background, one at a time, leaving the screen where it was', () => {
+test('every card on the board gets its page started in the background, one at a time, leaving the screen where it was; waiting and later ones get a first look', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
   const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
   fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- First thing (agent).\n\n## Next\n\n1. Second thing (Rasmus).\n\n## Waiting on\n\n- Third thing (Rasmus).\n\n## Later\n\n- Fourth thing.\n');
@@ -284,5 +284,17 @@ test('cards in Now and Next get their plans started in the background, one at a 
   // the first one's agent is still busy: the next waits its turn
   chat.prepareNext();
   expect(sent).toHaveLength(1);
+  // as each finishes the next card follows, down to Later; waiting and later ones are asked for a first look, not a plan
+  for (let n = 2; n <= 4; n++) {
+    for (const r of (chat as any).runs.values()) r.busy = false;
+    chat.prepareNext();
+    expect(sent).toHaveLength(n);
+  }
+  expect(sent[1]).toContain('Second thing'); expect(sent[1]).not.toContain('What we do not know yet');
+  expect(sent[2]).toContain('Third thing'); expect(sent[2]).toContain('What we do not know yet');
+  expect(sent[3]).toContain('Fourth thing'); expect(sent[3]).toContain('What we do not know yet');
+  for (const r of (chat as any).runs.values()) r.busy = false;
+  chat.prepareNext();
+  expect(sent).toHaveLength(4);          // every card has its page: nothing more is started
   chat.close();
 });

@@ -61,6 +61,16 @@ export function linkPlan(dir: string, item: string, file: string) {
 // The opening brief for a conversation started from a plan item: the agent reads what it needs, proposes, and waits.
 // In plan mode its plan comes back through the plan tool and the app keeps it in the plan file; an agent without plan
 // mode writes the file itself.
+// An item that is not being worked on yet (Waiting on, Later) gets a first look in place of a plan: what is known about it,
+// what is not, and what finding out would take.
+export const lookBrief = (item: string, file: string, exists: boolean, planMode: boolean) => `This conversation is about one item in PLAN.md, one that is not being worked on yet:
+
+${item}
+
+Read what you need to understand it (the documents it links to first${exists ? `, and what is already written in ${file}` : ''}), then ${planMode
+  ? `present a first look at it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
+  : `write a first look at it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. This is not a plan to carry out. Write a short page someone new to the project can follow, with these headings: What this is; What we know (each fact with where it comes from: a document, a decision, a commit); What we do not know yet (the open questions, what would have to be found out or decided and by whom, and what is only your guess, marked as such); What could come first once it is picked up. Say plainly where the project's documents are silent, and do not fill the gaps with invention. Change nothing else, and do not move or claim the item. Then wait. If the person later gives the go-ahead, first turn the page into a full plan and present it again.`;
+
 export const itemBrief = (item: string, file: string, exists: boolean, planMode: boolean) => `This conversation is about one item in PLAN.md:
 
 ${item}
@@ -238,8 +248,9 @@ export class Chat {
       this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null; });
     } catch { /* not watchable: changes from elsewhere show on the next refresh */ }
   }
-  // Plans in advance: every card in Now and Next that has no plan yet gets its conversation started in the background,
-  // one at a time, so its plan is written by the time the person opens the card. What is on screen stays where it was.
+  // Plans in advance: every card on the board that has no plan page yet gets its conversation started in the background,
+  // one at a time, so its page is written by the time the person opens the card: a plan for what is in Now and Next, a first
+  // look (what is known, what is not) for what is waiting or later. What is on screen stays where it was.
   // Items that already have a plan file, a conversation, or a claim from outside the app are left alone.
   private preparing = new Set<string>();
   private prepareTimer: NodeJS.Timeout | null = null;
@@ -256,7 +267,6 @@ export class Chat {
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return; }
     const known = this.store.list(this.dir);
     for (const sec of parsePlan(text)) {
-      if (sec.name !== 'Now' && sec.name !== 'Next') continue;
       for (const item of sec.items) {
         const file = planLink(item), key = withoutPlanLink(item);
         if (file && fs.existsSync(path.join(this.dir, file))) continue;
@@ -412,6 +422,7 @@ export class Chat {
   // An item claimed outside the app (in Now, its plan file written, and no conversation here owns that file: the kit's
   // claim) is being worked on elsewhere, so no second agent is briefed on it unless the person takes it over.
   startItem(item: string, takeOver = false): 'opened' | 'started' | 'elsewhere' | undefined {
+    const notYet = this.sectionOf(item);
     item = item.trim();
     if (!item) return;
     this.reconcile();
@@ -427,8 +438,16 @@ export class Chat {
     const planMode = this.agents.find(a => a.id === c.agent)?.protocol === 'claude';
     if (planMode) c.mode = 'plan';
     c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
-    this.send(itemBrief(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
+    this.send((notYet ? lookBrief : itemBrief)(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
     return 'started';
+  }
+  // Whether the item stands in Waiting on or Later: not being worked on yet, so it gets a first look rather than a plan.
+  private sectionOf(item: string) {
+    try {
+      const key = withoutPlanLink(item.trim());
+      const sec = parsePlan(fs.readFileSync(this.planFile, 'utf8')).find(x => x.items.some(t => itemKey(t) === itemKey(key) || withoutPlanLink(t) === key));
+      return !!sec && (sec.name === 'Waiting on' || sec.name === 'Later');
+    } catch { return false; }
   }
   // Opens the conversation an item already has, if any: for a finished item, whose page shows its kept plan and never starts an agent.
   openItem(item: string) {
