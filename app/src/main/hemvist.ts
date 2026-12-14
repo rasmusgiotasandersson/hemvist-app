@@ -34,6 +34,9 @@ function loginShellPath(): string {
     return out.split(mark)[1] ?? '';
   } catch { return ''; }
 }
+// The data folder deliverables keep their own storage and running records in. The copy being developed shares the everyday
+// copy's, so a deliverable opened from it has the same data and a running one is found and stopped from either.
+let deliverablesHome: string | undefined;
 // HEMVIST_DATA points the app at another data folder (for tests), so they never touch the person's own list.
 if (process.env.HEMVIST_DATA) app.setPath('userData', process.env.HEMVIST_DATA);
 // The copy being developed (npm run dev) keeps its own data folder, so restarting it never touches the conversations
@@ -44,6 +47,7 @@ else if (!app.isPackaged) {
     fs.mkdirSync(dev, { recursive: true });
     fs.copyFileSync(path.join(everyday, 'projects.json'), path.join(dev, 'projects.json'));
   }
+  deliverablesHome = everyday;
   app.setPath('userData', dev);
 }
 // The app was called Soredia: its data folder, the project list included, moves to the new name once. Electron may
@@ -197,7 +201,7 @@ ipcMain.handle('project:deliverable-stop', (e, index: number) => { const d = byW
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.setIcon(ICON);
   registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
-  runner = new Runner(registry, ui, app.getPath('userData'), ICON);
+  runner = new Runner(registry, ui, deliverablesHome ?? app.getPath('userData'), ICON);
   chatStore = new Store(path.join(app.getPath('userData'), 'conversations'));
   chatStore.claudeSessions = true;
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
