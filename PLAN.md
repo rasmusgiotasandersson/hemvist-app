@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Let the person choose Claude Code's model and effort per conversation, with a default in `person.md` (agent, for Rasmus). → [plan](plans/choose-model-and-effort-per-conversation.md)
-
 ## Next
 
 1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)

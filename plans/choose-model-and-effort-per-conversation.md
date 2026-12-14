@@ -18,3 +18,7 @@ Hemvist starts Claude Code with no `--model` or `--effort` (`app/src/main/agents
 ## Needs deciding
 
 Nothing blocking; model aliases are passed to Claude Code as typed, so new models need no app change.
+
+## Outcome
+
+Done as planned. `ClaudeAgent` takes `--model` and `--effort` from a per-conversation choice (`model`, `effort` on the conversation), falling back to `Claude model:` / `Claude effort:` lines in `person.md`; `Chat.setModel` stores the choice and shuts an idle agent down so the next message restarts it with `--resume`. A change mid-turn is ignored (the dropdowns are disabled then). Values are validated before they reach the command line. The dropdowns offer the aliases opus, sonnet and haiku plus any other model already set, and five effort levels; a model typed in `person.md` as a full name works too. Not done: ACP agents, and a way to type any model in the dropdown. Test: `chat.test.ts`, "starts its agent with the model and effort chosen". Commits: the code commit "Choose Claude's model and effort per conversation", then this one.
