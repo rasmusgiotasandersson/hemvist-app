@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app) · [plan](plans/decide-whether-projects-open-in-the-same-window-or.md)
+
 ## Next
 
 1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
@@ -12,7 +14,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
 - Decide where Hemvist's page lives: GitHub under Rasmus's account, or Rasmus's personal domain (Rasmus; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
-- Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app) · [plan](plans/decide-whether-projects-open-in-the-same-window-or.md)
 
 ## Later
 
