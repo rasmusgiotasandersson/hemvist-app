@@ -5,6 +5,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - Split the public repository from the private `hemvist-hq` project and clear the conversations from this history, before anything is published (agent, on Rasmus's go). → [plan](plans/split-public-and-private.md)
+- How projects connect: typed links (upstream, part of, reads, uses) declared by the dependent project, and a separate project that manages Hemvist and Rasmus's other software projects. Rasmus decides; this replaces the "Linked projects" item under Later once settled (Rasmus; discussed 2026-12-14). → [plan](plans/how-projects-connect.md)
 
 ## Next
 
@@ -14,7 +15,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
 - Classify work by reach: project-specific, module or kit, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet).
-- How projects connect: typed links (upstream, part of, reads, uses) declared by the dependent project, and a separate project that manages Hemvist and Rasmus's other software projects. Rasmus decides; this replaces the "Linked projects" item under Later once settled (Rasmus; discussed 2026-12-14).
 - Shorten the ten-minute rules: commit a conversation about 60 seconds after its last activity and shut its agent down after about 5 minutes, instead of ten for both (Rasmus; proposal of 2026-12-14, not decided).
 
 ## Later
