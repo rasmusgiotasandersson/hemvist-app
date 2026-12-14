@@ -19,6 +19,6 @@ The app's conversation list is read from its own data folder (`~/Library/Applica
 - `npm run typecheck`.
 - By hand: a conversation started in the everyday app shows in the dev copy, and the other way round.
 
-## Needs deciding
+## Decided
 
-- One file or two per conversation. Recommendation: two (markdown for people and agents, JSON for the app's state), since turning the markdown back into the app's state loses what it leaves out (permission options, tool ids, statuses). The alternative is markdown only, with a front-matter header for what resuming needs and the panel showing past turns as the transcript reads.
+- Two files per conversation (Rasmus, 2026-12-14): the markdown transcript for people and agents, and a JSON file beside it with the app's state, since the markdown cannot be read back into everything the app shows (permission options, tool ids, statuses).
