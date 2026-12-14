@@ -19,7 +19,7 @@ export function useChat() {
 // go-ahead or a permission).
 const waitsForYou = (s: ChatState) => !!s.conversation?.items.some(i => (i.t === 'perm' || i.t === 'plan') && !i.answer);
 const working = (s: ChatState) => s.busy && !waitsForYou(s);
-const STATE = { working: ' · working', waiting: ' · waiting for you', idle: '' } as const;
+const STATE = { working: ' · working', waiting: ' · waiting for you', idle: '', elsewhere: ' · in another Hemvist' } as const;
 
 const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
 // onPage: the thread sits beside its item's page, which holds the go-ahead, so the plan card only points to it.
@@ -94,24 +94,25 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   useEffect(() => { if (focus) box.current?.focus(); }, [focus]);
   if (!s.agents.length) return <div className="thread"><div className="cempty">{NO_AGENT}</div></div>;
   const chosen = agent || c?.agent || s.agents[0]?.id || '';
-  const away = s.phone.state !== 'off';
+  const away = s.phone.state !== 'off', elsewhere = s.elsewhere;
   const planWaits = !!c?.items.some(i => i.t === 'plan' && !i.answer);   // while a plan waits, what you write is feedback on it
-  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away) return; window.cp.chat.send(text); setText(''); };
+  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away || elsewhere) return; window.cp.chat.send(text); setText(''); };
   return (
     <div className="thread">
       <div className="cbody"><div className="cin">
-        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept on this computer, outside the repo.</div>}
+        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, which stays on this computer unless your settings commit it.</div>}
         {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
           : <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div></div>
+      {elsewhere && !away && <div className="cphone"><span>Another copy of Hemvist on this computer is running this conversation. It shows here as it goes; write to it there.</span></div>}
       {away && <div className="cphone">
         <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
       <div className="cfoot"><div className="cin">
-        <textarea ref={box} value={text} rows={3} disabled={away} placeholder={away ? 'Bring the conversation back to write here' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={3} disabled={away || elsewhere} placeholder={away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}
@@ -131,7 +132,7 @@ function ConversationsView({ go, close, focus }: { go: (href: string) => void; c
   const s = useChat();
   if (!s) return null;
   const c = s.conversation;
-  const canPhone = !!c?.session && !s.busy && s.phone.state === 'off' && s.agents.find(a => a.id === c.agent)?.protocol === 'claude';
+  const canPhone = !!c?.session && !s.busy && !s.elsewhere && s.phone.state === 'off' && s.agents.find(a => a.id === c.agent)?.protocol === 'claude';
   // Moving between conversations stops nothing: each one's agent carries on, and the app shuts idle ones down itself.
   const pick = (id: string) => { if (id !== c?.id) window.cp.chat.open(id); };
   const fresh = () => window.cp.chat.newConversation(c?.agent ?? '');

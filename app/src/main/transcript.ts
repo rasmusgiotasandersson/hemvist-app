@@ -1,7 +1,8 @@
-// Each conversation as plain markdown in the project, at transcripts/conversations/<date>-<title>.md, so the person
-// and any agent on this computer can read and search it (PROJECT.md, "Transcripts are plain text in the project").
-// The conversation's JSON in the app's data folder stays its working state; the markdown is written from it on every
-// save and never read back. transcripts/ is kept out of git through the clone's own .git/info/exclude unless the
+// Each conversation lives in the project, at transcripts/conversations/<date>-<title>: the .md is its transcript, plain
+// markdown the person and any agent on this computer can read and search, and the .json beside it is the state the app
+// shows and resumes it from, so every copy of Hemvist, and every clone the files are committed to, finds the same
+// conversations (PROJECT.md, "Transcripts are plain text in the project"). The markdown is written from the state on
+// every save and never read back. transcripts/ is kept out of git through the clone's own .git/info/exclude unless the
 // person's settings commit transcripts, which then happens when they leave a conversation.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,16 +11,19 @@ import type { Conversation } from './chat';
 import { planSlug, withoutPlanLink, planLink } from './planlink';
 
 export const FOLDER = 'transcripts/conversations';
+// The state file beside a transcript.
+export const stateFile = (transcript: string) => transcript.replace(/\.md$/, '') + '.json';
 const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Worth a transcript once it has something said in it: a message, or the plan item it was started from.
 export const hasContent = (c: Conversation) => c.items.some(i => i.t === 'user' || i.t === 'item' || i.t === 'text');
 
-// The file for a conversation: the date it started and its title, with a number added when another one has the name.
+// The file for a conversation: the date it started and its title, with a number added when another one has the name
+// (its transcript or its state).
 export function transcriptName(dir: string, c: Conversation, taken: Set<string> = new Set()) {
   const base = `${FOLDER}/${day(c.created)}-${planSlug(c.title)}`;
   for (let n = 1; ; n++) {
     const f = `${base}${n > 1 ? '-' + n : ''}.md`;
-    if (!taken.has(f) && !fs.existsSync(path.join(dir, f))) return f;
+    if (!taken.has(f) && !fs.existsSync(path.join(dir, f)) && !fs.existsSync(path.join(dir, stateFile(f)))) return f;
   }
 }
 
@@ -76,17 +80,18 @@ export function excludeTranscripts(dir: string, exclude: boolean) {
   else { lines.splice(at, 2); fs.writeFileSync(f, lines.join('\n')); }
 }
 
-// Commits one conversation's transcript, alone: other staged or changed files are left as they are, and the
-// pre-commit hook still runs. Resolves to an error message when the commit fails.
+// Commits one conversation, its transcript and its state, alone: other staged or changed files are left as they are,
+// and the pre-commit hook still runs. Resolves to an error message when the commit fails.
 export function commitTranscript(dir: string, file: string, title: string): Promise<string | null> {
   const git = (...a: string[]) => new Promise<{ code: number; out: string }>(res =>
     execFile('git', a, { cwd: dir, encoding: 'utf8', maxBuffer: 16 << 20 }, (e, so, se) => res({ code: e ? (typeof e.code === 'number' ? e.code : 1) : 0, out: (so ?? '') + (se ?? '') })));
   return (async () => {
-    if (!fs.existsSync(path.join(dir, file))) return null;
-    if (!(await git('status', '--porcelain', '--', file)).out.trim()) return null;   // nothing new since the last commit
-    const tracked = !(await git('cat-file', '-e', `HEAD:${file}`)).code;
-    await git('add', '--', file);
-    const r = await git('commit', '-q', '-m', `${tracked ? 'Update' : 'Add'} conversation: ${title}`, '--', file);
+    const files = [file, stateFile(file)].filter(f => fs.existsSync(path.join(dir, f)));
+    if (!files.length) return null;
+    if (!(await git('status', '--porcelain', '--', ...files)).out.trim()) return null;   // nothing new since the last commit
+    const tracked = !(await git('cat-file', '-e', `HEAD:${files[0]}`)).code;
+    await git('add', '--', ...files);
+    const r = await git('commit', '-q', '-m', `${tracked ? 'Update' : 'Add'} conversation: ${title}`, '--', ...files);
     return r.code ? (r.out.trim().split('\n').filter(Boolean).at(-1) ?? 'git commit failed').slice(0, 200) : null;
   })();
 }

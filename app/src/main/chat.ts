@@ -1,7 +1,8 @@
-// Conversations with agents, per project, as many running at once as the person likes. Each one's working state lives
-// in the app's data folder; its transcript, as markdown, lives in the project's transcripts/conversations/ (transcript.ts),
-// git-ignored unless the person's settings commit it. What matters from a conversation is still written into the
-// project's own documents and DECISIONS.md (PROJECT.md, "Chat design" and "Transcripts are plain text in the project").
+// Conversations with agents, per project, as many running at once as the person likes. Each one lives in the project,
+// in transcripts/conversations/: its state as JSON beside its transcript as markdown (transcript.ts), git-ignored unless
+// the person's settings commit them, so every copy of Hemvist finds the same conversations. What matters from a
+// conversation is still written into the project's own documents and DECISIONS.md (PROJECT.md, "Chat design" and
+// "Transcripts are plain text in the project").
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finishedFromLog, parsePlan } from './plan';
 import { commitsTranscripts, readSettings } from './person';
-import { commitTranscript, excludeTranscripts, hasContent, transcriptName, writeTranscript } from './transcript';
+import { FOLDER, commitTranscript, excludeTranscripts, hasContent, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
@@ -25,13 +26,14 @@ export type Item =
   | { t: 'plan'; id: string; text: string; options: { id: string; label: string }[]; answer?: string };   // a plan awaiting the go-ahead                     // the plan item a conversation was started from
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
-// `transcript` is the conversation's markdown in the project, named once and kept.
+// `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
 export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; transcript?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
 // waiting for you (a plan's go-ahead or a permission), or idle.
-export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle'; plan?: string }[]; busy: boolean; phone: Phone }
+// elsewhere: another copy of Hemvist on this computer is running the conversation on screen, which is then read-only here.
+export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle' | 'elsewhere'; plan?: string }[]; busy: boolean; elsewhere: boolean; phone: Phone }
 
 const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, stdio: 'pipe' }).toString().trim(); } catch { return null; } };
 const commitsSince = (dir: string, from: string) => {
@@ -91,19 +93,81 @@ export function claimIn(dir: string, from: string, owned: Set<string>) {
   return null;
 }
 
+// The project's conversations, read from and written to its transcripts/conversations/. A conversation is saved once
+// something is in it, under the name its transcript gets. `legacy` is the app's data folder where conversations
+// were kept before they moved into the project: the first time a project is listed, its conversations there are moved
+// in, the newer copy winning where the project already has the same conversation, and the old files removed.
 export class Store {
-  constructor(private root: string) {}
-  folder(dir: string) { return path.join(this.root, crypto.createHash('sha1').update(dir).digest('hex').slice(0, 16)); }
-  list(dir: string): Conversation[] {
+  private adopted = new Set<string>();
+  constructor(private legacy?: string) {}
+  folder(dir: string) { return path.join(dir, FOLDER); }
+  private legacyFolder(dir: string) { return path.join(this.legacy!, crypto.createHash('sha1').update(dir).digest('hex').slice(0, 16)); }
+  private read(dir: string): Conversation[] {
     const f = this.folder(dir);
     if (!fs.existsSync(f)) return [];
     return fs.readdirSync(f).filter(n => n.endsWith('.json')).flatMap(n => {
-      try { return [JSON.parse(fs.readFileSync(path.join(f, n), 'utf8')) as Conversation]; } catch { return []; }
-    }).sort((a, b) => b.updated - a.updated);
+      try { const c = JSON.parse(fs.readFileSync(path.join(f, n), 'utf8')) as Conversation; return c?.id && Array.isArray(c.items) ? [c] : []; } catch { return []; }
+    });
+  }
+  list(dir: string): Conversation[] {
+    this.adopt(dir);
+    return this.read(dir).sort((a, b) => b.updated - a.updated);
   }
   save(dir: string, c: Conversation) {
-    fs.mkdirSync(this.folder(dir), { recursive: true });
-    fs.writeFileSync(path.join(this.folder(dir), c.id + '.json'), JSON.stringify(c));
+    if (!c.items.length || !fs.existsSync(dir)) return;
+    if (!c.transcript) c.transcript = transcriptName(dir, c);
+    const p = path.join(dir, stateFile(c.transcript)), tmp = `${p}.${process.pid}.tmp`;
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(c));
+    fs.renameSync(tmp, p);       // whole or not at all, since another copy of Hemvist may be reading it
+  }
+  private adopt(dir: string) {
+    if (!this.legacy || this.adopted.has(dir)) return;
+    this.adopted.add(dir);
+    const old = this.legacyFolder(dir);
+    if (!fs.existsSync(old) || !fs.existsSync(dir)) return;
+    const have = new Map(this.read(dir).map(c => [c.id, c]));
+    for (const n of fs.readdirSync(old).filter(n => n.endsWith('.json'))) {
+      const f = path.join(old, n);
+      let c: Conversation;
+      try { c = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { continue; }      // unreadable: left where it is
+      const mine = have.get(c.id);
+      if (mine) c.transcript = mine.transcript;
+      else if (c.transcript) {
+        // A name another conversation's state already holds goes to a fresh one.
+        try { if ((JSON.parse(fs.readFileSync(path.join(dir, stateFile(c.transcript)), 'utf8')) as Conversation).id !== c.id) c.transcript = undefined; } catch { /* free */ }
+      }
+      if (c.items?.length && (!mine || c.updated > mine.updated)) this.save(dir, c);
+      fs.rmSync(f);
+    }
+    try { fs.rmdirSync(old); } catch { /* something unreadable stayed */ }
+  }
+}
+
+// Which copy of Hemvist runs a conversation's agent, so two copies on one computer (the everyday one and the one being
+// developed) never drive the same conversation. Each mark is a file in the clone's own .git, shared by every copy on
+// this computer and never committed, naming the copy's process; a mark whose process is gone counts for nothing.
+export class Holds {
+  private folder: string | null;
+  constructor(dir: string, private me: string = crypto.randomUUID()) {
+    try { this.folder = path.resolve(dir, execFileSync('git', ['rev-parse', '--git-path', 'hemvist/running'], { cwd: dir, stdio: 'pipe' }).toString().trim()); }
+    catch { this.folder = null; }       // not a git repository: nothing to share marks through
+  }
+  private file(id: string) { return path.join(this.folder!, id.replace(/[^\w-]/g, '_')); }
+  hold(id: string) {
+    if (!this.folder) return;
+    try { fs.mkdirSync(this.folder, { recursive: true }); fs.writeFileSync(this.file(id), JSON.stringify({ pid: process.pid, app: this.me })); } catch { /* unmarked: only this copy knows */ }
+  }
+  release(id: string) {
+    if (!this.folder) return;
+    try { if ((JSON.parse(fs.readFileSync(this.file(id), 'utf8')) as { app: string }).app === this.me) fs.rmSync(this.file(id)); } catch { /* not held */ }
+  }
+  elsewhere(id: string) {
+    if (!this.folder) return false;
+    let m: { pid: number; app: string };
+    try { m = JSON.parse(fs.readFileSync(this.file(id), 'utf8')); } catch { return false; }
+    if (m.app === this.me) return false;
+    try { process.kill(m.pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
   }
 }
 
@@ -124,17 +188,34 @@ export class Chat {
   private phoneId: string | null = null;            // the conversation handed to the phone
   private phoneSession: PhoneSession | null = null;
   private phoneSince = 0;
+  private holds: Holds;
+  private watcher: fs.FSWatcher | null = null;
+  private seen: NodeJS.Timeout | null = null;
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
               private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
-    this.c = store.list(dir)[0] ?? null;
+    this.holds = new Holds(dir);
     // Transcripts: kept out of git unless the person's settings commit them, and written for conversations that
-    // have none yet (from before transcripts, or written while the project was closed).
+    // have none (moved in from the app's data folder, or from before transcripts).
     try { excludeTranscripts(dir, !commitsTranscripts(dir)); } catch { /* the person's file is unreadable: leave git's ignore list alone */ }
-    const taken = new Set<string>();
-    for (const c of store.list(dir)) if (!c.transcript && hasContent(c)) { c.transcript = transcriptName(dir, c, taken); taken.add(c.transcript); store.save(dir, c); this.record(c); }
+    for (const c of store.list(dir)) if (c.transcript && !fs.existsSync(path.join(dir, c.transcript))) this.record(c);
+    this.c = store.list(dir)[0] ?? null;
     fs.watchFile(this.planFile, { interval: 1500, persistent: false }, this.onPlan);
     this.reconcile();
+    this.watch();
   }
+  // Another copy of Hemvist may change the project's conversations: what it writes shows here as it lands.
+  private watch() {
+    if (this.watcher || !fs.existsSync(this.store.folder(this.dir))) return;
+    try {
+      this.watcher = fs.watch(this.store.folder(this.dir), { persistent: false }, () => {
+        if (this.seen) clearTimeout(this.seen);
+        this.seen = setTimeout(() => { this.seen = null; this.push(this.state()); }, 250);
+      });
+      this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null; });
+    } catch { /* not watchable: changes from elsewhere show on the next refresh */ }
+  }
+  // Whether another copy of Hemvist runs this conversation; it is then read-only here.
+  private elsewhere(id: string) { return !this.live.has(id) && this.holds.elsewhere(id); }
   private get planFile() { return path.join(this.dir, 'PLAN.md'); }
   private onPlan = () => { const a = this.adoptClaims(), b = this.reconcile(); if (a || b) this.push(this.state()); };
   // Work asked for in a conversation goes on the plan before it starts (the kit's rule): the agent adds it to Now
@@ -165,7 +246,9 @@ export class Chat {
     const board = parsePlan(text).flatMap(x => x.items);
     let changed = false, finished: ReturnType<typeof finishedFromLog> | null = null;
     for (const stored of this.store.list(this.dir)) {
-      const c = this.live.get(stored.id) ?? (this.c?.id === stored.id ? this.c : stored);
+      if (this.elsewhere(stored.id)) continue;       // its own copy of Hemvist keeps it in step
+      const c = this.live.get(stored.id) ?? stored;
+      if (this.c?.id === c.id) this.c = c;
       const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
       if (!item || board.some(x => itemKey(x) === itemKey(item.text))) continue;
       const now = board.find(x => !!c.plan && planLink(x) === c.plan) ?? board.find(x => alike(x, item.text));
@@ -186,22 +269,28 @@ export class Chat {
   private get(id: string) { return this.live.get(id) ?? this.store.list(this.dir).find(c => c.id === id) ?? null; }
   // Waiting for you: a plan's go-ahead, which resumes a shut-down agent, or a permission its running agent asks for.
   // A permission left from an agent that is gone waits for no one.
-  private stateOf(c: Conversation): 'working' | 'waiting' | 'idle' {
+  private stateOf(c: Conversation): 'working' | 'waiting' | 'idle' | 'elsewhere' {
+    if (this.elsewhere(c.id)) return 'elsewhere';
     const live = this.live.get(c.id) ?? c, run = this.runs.get(c.id);
     const waits = live.items.some(i => !(i.t === 'plan' || i.t === 'perm') ? false : !i.answer && (i.t === 'plan' || !!run));
     return waits ? 'waiting' : run?.busy ? 'working' : 'idle';
   }
   state(): ChatState {
+    this.watch();
+    const list = this.store.list(this.dir);
+    // The conversation on screen as saved, unless this copy runs it: another copy may have moved it on.
+    if (this.c && !this.live.has(this.c.id)) this.c = list.find(x => x.id === this.c!.id) ?? this.c;
     const c = this.c;
-    return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy,
+    return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy, elsewhere: !!c && this.elsewhere(c.id),
       phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
-      list: this.store.list(this.dir).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
+      list: list.map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
   }
   private person: string | null = null;
   // Writes the conversation's transcript, naming it the first time it has something said in it.
   private record(c: Conversation) {
     if (!hasContent(c) || !fs.existsSync(this.dir)) return;
-    if (!c.transcript) { c.transcript = transcriptName(this.dir, c); this.store.save(this.dir, c); }
+    if (!c.transcript) this.store.save(this.dir, c);     // names it
+    if (!c.transcript) return;
     if (this.person === null) { try { this.person = execFileSync('git', ['config', 'user.name'], { cwd: this.dir, stdio: 'pipe' }).toString().trim(); } catch { this.person = ''; } }
     try { writeTranscript(this.dir, c, this.person, this.agents.find(a => a.id === c.agent)?.name ?? c.agent); } catch { /* a transcript that cannot be written never stops the conversation */ }
   }
@@ -228,7 +317,7 @@ export class Chat {
   private closeRun(id: string) {
     const r = this.runs.get(id);
     if (r) { if (r.idle) clearTimeout(r.idle); r.agent.close(); this.runs.delete(id); }
-    if (this.phoneId !== id) this.live.delete(id);
+    if (this.phoneId !== id) { this.live.delete(id); this.holds.release(id); }
   }
   // Shuts an idle agent down after a while; sending, answering or a new turn cancels it.
   private idleSoon(id: string) {
@@ -299,7 +388,7 @@ export class Chat {
     if (!text) return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
     const c = this.c;
-    if (!c || this.phoneId === c.id) return;
+    if (!c || this.phoneId === c.id || this.elsewhere(c.id)) return;
     const run = this.runs.get(c.id);
     // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
     const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
@@ -322,7 +411,7 @@ export class Chat {
       let auto = true;
       try { auto = readSettings().auto; } catch { /* the person's file is unreadable: the default, auto mode */ }
       made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto);
-      this.runs.set(c.id, made); this.live.set(c.id, c);
+      this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
       r = made;
     }
     this.awake(r);
@@ -337,7 +426,7 @@ export class Chat {
   answer(id: string, option: string) {
     const c = this.c;
     const p = c?.items.find(i => (i.t === 'perm' || i.t === 'plan') && i.id === id) as Extract<Item, { t: 'perm' | 'plan' }> | undefined;
-    if (!c || !p || p.answer) return;
+    if (!c || !p || p.answer || this.elsewhere(c.id)) return;
     p.answer = p.options.find(o => o.id === option)?.label ?? option;
     if (p.t === 'plan' && option !== 'keep') c.mode = option === 'go-ask' ? 'ask' : 'default';   // a resumed agent no longer plans
     const r = this.runs.get(c.id);
@@ -385,9 +474,9 @@ export class Chat {
   // Hands the conversation on screen to the phone: its agent here stops, so only one program works in the session.
   toPhone() {
     const c = this.c;
-    if (!c?.session || this.runs.get(c.id)?.busy || this.phone.state !== 'off' || this.agents.find(a => a.id === c.agent)?.protocol !== 'claude') return;
+    if (!c?.session || this.runs.get(c.id)?.busy || this.phone.state !== 'off' || this.elsewhere(c.id) || this.agents.find(a => a.id === c.agent)?.protocol !== 'claude') return;
     this.closeRun(c.id);
-    this.phoneId = c.id; this.live.set(c.id, c);
+    this.phoneId = c.id; this.live.set(c.id, c); this.holds.hold(c.id);
     this.phone = { state: 'starting' };
     this.phoneSince = Date.now();
     const name = `${this.project} · ${c.title}`.replace(/\s+/g, ' ').slice(0, 60);
@@ -397,7 +486,7 @@ export class Chat {
         this.phone = { state: 'live', url: e.url };
         c.items.push({ t: 'note', text: `On your phone: open "${name}" under Code in the Claude app. The laptop has to stay awake with this window open. Bring it back here when you're done.` });
       } else if (e.kind === 'failed') {
-        this.phoneSession = null; this.phone = { state: 'off' }; this.phoneId = null; this.live.delete(c.id);
+        this.phoneSession = null; this.phone = { state: 'off' }; this.phoneId = null; this.live.delete(c.id); this.holds.release(c.id);
         c.items.push({ t: 'note', text: e.message, error: true });
       } else this.fromPhone(true);
       this.changed(c, true);
@@ -413,7 +502,7 @@ export class Chat {
     this.phoneSession = null;
     const wasLive = this.phone.state === 'live';
     this.phone = { state: 'off' };
-    if (c && !this.runs.has(c.id)) this.live.delete(c.id);
+    if (c && !this.runs.has(c.id)) { this.live.delete(c.id); this.holds.release(c.id); }
     this.phoneId = null;
     ps?.close();
     if (!c) return;
@@ -424,5 +513,5 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { fs.unwatchFile(this.planFile, this.onPlan); this.leave(this.c); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
+  close() { fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.leave(this.c); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
 }

@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Conversations live in the project: the conversation list and each conversation's state move from the app's data folder to `transcripts/conversations/`, so every copy of Hemvist, and every clone that commits them, sees the same conversations (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/conversations-in-the-project.md)
 
 ## Next
 

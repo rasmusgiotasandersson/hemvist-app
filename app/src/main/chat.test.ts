@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Chat, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
+import { Chat, Holds, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
 test('a plan item that already has a conversation reopens it instead of starting another', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = '/a/project', item = 'Remove the old link (Rasmus).';
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')), item = 'Remove the old link (Rasmus).';
   const convo = (id: string, updated: number, items: Conversation['items']): Conversation =>
     ({ id, agent: 'claude', title: id, created: updated, updated, items });
   store.save(dir, convo('about-item', 1, [{ t: 'item', text: item }, { t: 'text', text: 'My plan.' }]));
@@ -23,7 +23,7 @@ test('a plan item that already has a conversation reopens it instead of starting
 
 test('an item reached through its plan link reopens the conversation that wrote the plan', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = '/a/project';
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
   store.save(dir, { id: 'planned', agent: 'claude', title: 'x', created: 1, updated: 1, plan: 'plans/ship-it.md', items: [{ t: 'item', text: 'Ship it, the first time (Rasmus).' }] });
   store.save(dir, { id: 'other', agent: 'claude', title: 'y', created: 2, updated: 2, items: [] });
   const chat = new Chat(dir, store, () => {});
@@ -83,7 +83,7 @@ test('conversations run side by side; an idle agent is shut down by itself and t
 
 test("a permission left from an agent that is gone is not waiting for you; a plan awaiting its go-ahead is", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = '/a/project';
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
   store.save(dir, { id: 'old-perm', agent: 'claude', title: 'a', created: 1, updated: 1, items: [{ t: 'perm', id: 'p', title: 'Bash', detail: '', options: [] }] });
   store.save(dir, { id: 'plan', agent: 'claude', title: 'b', created: 2, updated: 2, items: [{ t: 'plan', id: 'q', text: 'Do it.', options: [] }] });
   const states = Object.fromEntries(new Chat(dir, store, () => {}).state().list.map(x => [x.id, x.state]));
@@ -158,4 +158,69 @@ test('a conversation whose agent claims an item becomes that item\'s conversatio
   expect(c.items).toContainEqual({ t: 'item', text: 'A build for the family (agent).' });
   expect(chat.state().list.find(x => x.id === c.id)?.plan).toBe('plans/family-build.md');
   chat.close();
+});
+
+const project = () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  return dir;
+};
+const said = (id: string, updated: number, text = 'hi'): Conversation => ({ id, agent: 'claude', title: id, created: updated, updated, items: [{ t: 'user', text }] });
+
+test('conversations live in the project: every copy of the app lists the same ones, and empty ones are never saved', () => {
+  const dir = project();
+  const everyday = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-a-'))), dev = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-b-')));
+  const c = said('one', 1);
+  everyday.save(dir, c);
+  everyday.save(dir, { id: 'empty', agent: 'claude', title: 'New conversation', created: 2, updated: 2, items: [] });
+  expect(c.transcript).toMatch(/^transcripts\/conversations\/\d{4}-\d\d-\d\d-one\.md$/);
+  expect(fs.existsSync(path.join(dir, c.transcript!.replace(/\.md$/, '.json')))).toBe(true);
+  expect(dev.list(dir).map(x => x.id)).toEqual(['one']);
+});
+
+test("a project's conversations move in from the app's data folder: the newer copy wins, empty ones are dropped, the old files go", () => {
+  const dir = project(), legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-data-'));
+  const old = new Store(legacy) as unknown as { legacyFolder(d: string): string };
+  const f = old.legacyFolder(dir);
+  fs.mkdirSync(f, { recursive: true });
+  const put = (c: Conversation) => fs.writeFileSync(path.join(f, c.id + '.json'), JSON.stringify(c));
+  const shared = new Store();
+  shared.save(dir, said('both', 5, 'in the project'));
+  shared.save(dir, said('newer-here', 9, 'kept'));
+  put(said('both', 7, 'from the data folder'));
+  put(said('newer-here', 3, 'stale'));
+  put(said('only-there', 4));
+  put({ id: 'empty', agent: 'claude', title: 'New conversation', created: 1, updated: 1, items: [] });
+  const list = new Store(legacy).list(dir);
+  expect(list.map(x => x.id)).toEqual(['newer-here', 'both', 'only-there']);
+  expect(list.find(x => x.id === 'both')!.items[0]).toEqual({ t: 'user', text: 'from the data folder' });
+  expect(list.find(x => x.id === 'newer-here')!.items[0]).toEqual({ t: 'user', text: 'kept' });
+  expect(fs.readdirSync(path.join(dir, 'transcripts/conversations')).filter(n => n.endsWith('.json'))).toHaveLength(3);
+  expect(fs.existsSync(f)).toBe(false);
+});
+
+test('a conversation one copy of the app runs is read-only in another until it lets go; a mark left by a dead process counts for nothing', () => {
+  const dir = project();
+  const fake = ((): Agent => ({ send: () => {}, stop: () => {}, answer: () => {}, close: () => {} })) as unknown as typeof startAgent;
+  const agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  const one = new Chat(dir, new Store(), () => {}, 'p', fake), two = new Chat(dir, new Store(), () => {}, 'p', fake);
+  (one as unknown as { agents: AgentInfo[] }).agents = agents as AgentInfo[];
+  (two as unknown as { agents: AgentInfo[] }).agents = agents as AgentInfo[];
+  one.newConversation('claude'); one.send('first');
+  const id = one.state().conversation!.id;
+  two.open(id);
+  expect(two.state().elsewhere).toBe(true);
+  expect(two.state().list.find(x => x.id === id)?.state).toBe('elsewhere');
+  two.send('from the other copy');
+  expect(one.state().conversation!.items.filter(i => i.t === 'user')).toHaveLength(1);
+  one.close();
+  expect(two.state().elsewhere).toBe(false);
+  two.send('now it is mine');
+  expect(new Store().list(dir)[0].items.filter(i => i.t === 'user')).toHaveLength(2);
+  two.close();
+  const gone = new Holds(dir, 'other-app');
+  gone.hold('x');
+  const marks = execFileSync('git', ['rev-parse', '--git-path', 'hemvist/running'], { cwd: dir }).toString().trim();
+  fs.writeFileSync(path.join(dir, marks, 'x'), JSON.stringify({ pid: 2 ** 22 + 12345, app: 'other-app' }));
+  expect(new Holds(dir).elsewhere('x')).toBe(false);
 });
