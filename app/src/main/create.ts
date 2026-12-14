@@ -4,6 +4,7 @@
 // destination and moved into place only once everything has worked, so a failure leaves nothing behind.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { KIT } from './projects';
 
@@ -28,13 +29,17 @@ export function checkName(name: string): string | null {
   return null;
 }
 
+// A typed path may start with ~, which only a shell expands; the dialog's fields are not a shell.
+export const expandHome = (p: string) => (p === '~' || p.startsWith('~/')) ? path.join(os.homedir(), p.slice(1)) : p;
+
 export async function createProject(parent: string, name: string, upstream: string): Promise<{ dir: string } | { error: string }> {
+  parent = expandHome(parent.trim());
   const bad = checkName(name);
   if (bad) return { error: bad };
   if (!fs.statSync(parent, { throwIfNoEntry: false })?.isDirectory()) return { error: `${parent} is not a folder.` };
   const dir = path.join(parent, name);
   if (fs.existsSync(dir) && fs.readdirSync(dir).length) return { error: `${dir} already exists and is not empty.` };
-  upstream = upstream.trim();
+  upstream = expandHome(upstream.trim());
   if (!upstream) return { error: 'Say which upstream to start from.' };
   if (!/^[a-z][a-z0-9+.-]*:\/\/|^[\w.-]+@[\w.-]+:/i.test(upstream)) upstream = path.resolve(upstream);   // a local folder, made absolute
 

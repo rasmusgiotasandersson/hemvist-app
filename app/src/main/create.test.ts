@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkName, createProject } from './create';
+import { checkName, createProject, expandHome } from './create';
 import { kitStatus } from './kitupdate';
 
 const KIT_SRC = path.resolve(__dirname, '..', '..', '..', '.hemvist');
@@ -24,6 +24,20 @@ function upstream(withPin = false) {
 }
 
 describe('creating a project', () => {
+  test('a path starting with ~ means the home folder, for the upstream and the parent alike', { timeout: 120000 }, async () => {
+    expect(expandHome('~')).toBe(os.homedir());
+    expect(expandHome('~/a/b')).toBe(path.join(os.homedir(), 'a/b'));
+    expect(expandHome('~x/a')).toBe('~x/a');
+    const home = tmp(), realHome = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      fs.mkdirSync(path.join(home, 'kits'));
+      fs.renameSync(upstream(), path.join(home, 'kits', 'up'));
+      const r = await createProject('~', 'Tilde', '~/kits/up');
+      expect(r).toEqual({ dir: path.join(home, 'Tilde') });
+    } finally { process.env.HOME = realHome; }
+  });
+
   test('a new project has the kit pinned to the upstream, the starter files and one commit', { timeout: 120000 }, async () => {
     const up = upstream(true), parent = tmp();
     const r = await createProject(parent, 'My plan', up);
