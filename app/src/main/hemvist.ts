@@ -1,7 +1,7 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
 // Deliverables run as processes of their own (standalone.ts), so they outlive this one.
 import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,8 +15,25 @@ import { readSettings, setAuto, setEager } from './person';
 import { Chat, Store } from './chat';
 import fs from 'node:fs';
 
-// Apps started from Finder get a minimal PATH; add the usual places uv and git live.
-process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), '.local/bin')].join(path.delimiter);
+// Apps started from Finder get a minimal PATH, so the tools a deliverable or agent needs (uv, git, cargo, nvm's node...)
+// go missing. Take PATH from the person's own login shell, as Terminal sees it, and add the usual places as a fallback.
+process.env.PATH = [loginShellPath(), process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin',
+  path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.cargo/bin')]
+  .join(path.delimiter).split(path.delimiter)
+  // Only absolute folders, each once: shell configs can leave empty or relative entries ('.') that would run whatever
+  // sits in the current folder.
+  .filter((dir, i, all) => path.isAbsolute(dir) && all.indexOf(dir) === i)
+  .join(path.delimiter);
+
+function loginShellPath(): string {
+  if (process.platform === 'win32') return '';
+  const mark = '__HEMVIST_PATH__';
+  try {
+    const out = execFileSync(process.env.SHELL || '/bin/zsh', ['-ilc', `printf '${mark}%s${mark}' "$PATH"`],
+      { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, TERM: 'dumb' } });
+    return out.split(mark)[1] ?? '';
+  } catch { return ''; }
+}
 // HEMVIST_DATA points the app at another data folder (for tests), so they never touch the person's own list.
 if (process.env.HEMVIST_DATA) app.setPath('userData', process.env.HEMVIST_DATA);
 // The copy being developed (npm run dev) keeps its own data folder, so restarting it never touches the conversations
