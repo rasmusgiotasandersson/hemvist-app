@@ -70,7 +70,7 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
   );
 }
 
-function Activity({ o }: { o: Summary }) {
+function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
   return (
     <div className="cols">
@@ -81,7 +81,9 @@ function Activity({ o }: { o: Summary }) {
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (
-          <li key={i}><span className="when">{shortAgo(c.t)}</span><span className="what" title={c.subject}>{c.subject}</span>{c.agent && <span className="ag" title="Made with an agent">agent</span>}</li>
+          <li key={i}><span className="when">{shortAgo(c.t)}</span>{/^(Add|Update) conversation: /.test(c.subject)
+            ? <a className="what conv" href="#" title={c.subject + ' (open the conversation)'} onClick={e => { e.preventDefault(); a.conversation(c.subject.replace(/^(Add|Update) conversation: /, '')); }}>{c.subject}</a>
+            : <span className="what" title={c.subject}>{c.subject}</span>}{c.agent && <span className="ag" title="Made with an agent">agent</span>}</li>
         )) : <li className="sum">No commits yet.</li>}</ul>
       </div>
     </div>
@@ -377,7 +379,7 @@ function FinishedCard({ f, go, open }: { f: Finished; go: (href: string) => void
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
 export type View = 'overview' | 'work' | 'item' | 'decisions' | 'deliverables' | 'chat';
 export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions; item?: string }
-export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; finished?: (item: string) => void; ask: (text: string, agent: string) => void; read: (file: string) => Promise<string | null> }
+export interface Actions { conversation: (title: string) => void; open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; finished?: (item: string) => void; ask: (text: string, agent: string) => void; read: (file: string) => Promise<string | null> }
 
 // A view's heading, with the file it is drawn from one click away: every view is a view of files.
 function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
@@ -405,7 +407,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
       <Deliverables dl={dl} open={a.open} />
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
-      {o.isGit && <Activity o={o} />}
+      {o.isGit && <Activity o={o} a={a} />}
       <Kit />
     </>
   );

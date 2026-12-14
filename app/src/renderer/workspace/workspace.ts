@@ -952,7 +952,7 @@ async function showView(v = 'overview') {
   $('#overview').classList.toggle('split', v === 'item');   // set with the content, so the view before never shows split
   currentItem = sameItem(plan, currentItem);
   viewData = { o, dl, plan, decisions, item: currentItem };
-  viewActions = { finished: openFinished, open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read };
+  viewActions = { conversation: openConversationByTitle, finished: openFinished, open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read };
   planStat().then(m => { planMtime = m; }).catch(() => {});
   renderView($('#dash'), v, viewData, viewActions);
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
@@ -983,6 +983,14 @@ function closeChat() {
   if (!inChat) return;
   if (lastFile) { const f = lastFile; leaveChat(); openFile(f).catch(() => showView(lastView)); }
   else showView(lastView);
+}
+// A conversation named by its title, as a commit subject carries it (the title may be cut short there).
+async function openConversationByTitle(title) {
+  const s = await window.cp.chat.state() as { list: { id: string; title: string; updated: number }[] };
+  const t = title.trim();
+  const hit = s.list.filter(c => c.title === t || c.title.startsWith(t) || t.startsWith(c.title)).sort((x, y) => y.updated - x.updated)[0];
+  if (hit) await window.cp.chat.open(hit.id);
+  showChat();
 }
 // The ask box on the overview: a new conversation with what was written as its first message, opened in the Conversations view.
 async function ask(text, agent) {
