@@ -7,12 +7,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 
 ## Waiting on
 
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
-- Decide where Hemvist's page lives: GitHub under Rasmus's account, or Rasmus's personal domain (Rasmus; the agent brings the options). → [brand/brand.md, "Open"](brand/brand.md#open)
 
 ## Later
 
