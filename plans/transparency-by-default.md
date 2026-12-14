@@ -41,3 +41,13 @@ Conversations only; linked projects and meetings come later.
 ## Needs deciding
 
 - Where a linked project lives, a sibling folder with its own repository or an ignored folder inside the main one; this can wait until linked projects are built.
+
+## Outcome
+
+Done for conversations on 2026-12-14. The kit's rule is in `1e4e21f`; the app and docs in the commit that moved this item to `DONE.md`. As planned:
+
+- Conversations are committed by default, each alone when its agent is shut down after ten idle minutes or when the window or the app closes, for every conversation changed since, whichever is on screen. When the app is closing, the commit is handed to a git process that outlives it, and a conversation still uncommitted when a project opens (after a crash, say) is committed then, unless another copy of Hemvist is running it.
+- The per-person **Commit transcripts** setting is gone from `person.md`'s handling and from Hemvist's settings; files git ignores, through the project's `.gitignore`, are never committed.
+- A clone whose `.git/info/exclude` held the old `/transcripts/` line gets each transcript already there listed by name instead, so they stay on this computer and only new ones are committed. This repo's own clone was one of them.
+
+Checked with `npm test` (75 tests; new: committed when quiet and not before, ignored files stay out, earlier transcripts kept local once per clone) and `npm run typecheck`. Not built yet: linked projects for a narrower group, and meeting transcripts, which wait until something brings them in; where a linked project lives stays open until then.

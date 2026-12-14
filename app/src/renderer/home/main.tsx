@@ -92,7 +92,7 @@ function NewProject({ close, done }: { close: () => void; done: () => void }) {
 
 // Settings: the person's own, kept in their file outside every repo, so they follow them into every project and never
 // into a teammate's. Agents read the same file.
-type Settings = { eager: boolean; auto: boolean; transcripts: { commit: boolean; except: string[] }; file: string; exists: boolean };
+type Settings = { eager: boolean; auto: boolean; file: string; exists: boolean };
 function SettingsPanel({ close }: { close: () => void }) {
   const [s, setS] = useState<Settings | null>(null);
   useEffect(() => { window.cp.settings().then(setS); }, []);
@@ -109,11 +109,6 @@ function SettingsPanel({ close }: { close: () => void }) {
             <span><b>Auto mode</b><small>{s.auto
               ? 'On: conversations run in Claude Code’s auto mode. Its own safety check lets routine commands and edits go ahead without asking you, and stops those it judges risky.'
               : 'Off: the agent asks you before each command and edit it makes.'}</small></span></label>
-          <label className="toggle"><input type="checkbox" checked={s.transcripts.commit} onChange={e => window.cp.setCommitTranscripts(e.target.checked).then(setS)} />
-            <span><b>Commit transcripts</b><small>{s.transcripts.commit
-              ? 'On: each conversation’s transcript in transcripts/conversations/ is committed when you leave it, so a team that shares them can read them.'
-              : 'Off: each conversation’s transcript is kept in transcripts/conversations/ on this computer only, out of git.'}
-              {s.transcripts.except.length > 0 && <> Except in {s.transcripts.except.map(tilde).join(', ')}.</>} Projects that differ are listed in the file.</small></span></label>
           <small>Kept in <code>{tilde(s.file)}</code>, your own file outside every repo. Agents read it at the start of a session, so the setting follows you into every project and never into a teammate's.{s.exists && <> <button type="button" className="link" onClick={() => window.cp.revealSettings()}>Show in Finder</button></>}</small>
         </>}
         <div className="btns"><button type="button" onClick={close}>Done</button></div>

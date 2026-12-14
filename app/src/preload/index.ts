@@ -16,7 +16,6 @@ const api = {
   settings: call('person:settings'),
   setEager: call('person:eager'),
   setAuto: call('person:auto'),
-  setCommitTranscripts: call('person:transcripts'),
   revealSettings: call('person:reveal'),
   summary: call('project:summary'),
   images: call('project:images'),

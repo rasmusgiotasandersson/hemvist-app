@@ -2,11 +2,11 @@
 // markdown the person and any agent on this computer can read and search, and the .json beside it is the state the app
 // shows and resumes it from, so every copy of Hemvist, and every clone the files are committed to, finds the same
 // conversations (PROJECT.md, "Transcripts are plain text in the project"). The markdown is written from the state on
-// every save and never read back. transcripts/ is kept out of git through the clone's own .git/info/exclude unless the
-// person's settings commit transcripts, which then happens when they leave a conversation.
+// every save and never read back. Both are committed, each conversation when it goes quiet (chat.ts), unless the
+// project's own .gitignore keeps them out.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import type { Conversation } from './chat';
 import { planSlug, withoutPlanLink, planLink } from './planlink';
 
@@ -64,34 +64,55 @@ export function writeTranscript(dir: string, c: Conversation, person: string, ag
   fs.writeFileSync(f, text);
 }
 
-// Keeps transcripts/ out of git, or lets git see it, through this clone's own ignore list (.git/info/exclude), which
-// is outside the repo's files: the choice stays the person's and needs no commit.
+// Transcripts are committed: the kit's rule, since anyone involved in a project gets its full context. A project that
+// keeps them out of git says so in its own .gitignore. Earlier versions of the app kept transcripts/ out of git through
+// the clone's own ignore list (.git/info/exclude), on the understanding that they stay on this computer; the first time
+// the app meets such a clone, the transcripts already there stay out, each listed there by name, and only new ones are
+// committed. Returns the paths kept out.
 const NOTE = '# Hemvist: transcripts stay on this computer (person.md, "Commit transcripts")', LINE = '/transcripts/';
-export function excludeTranscripts(dir: string, exclude: boolean) {
+const KEPT = '# Hemvist: transcripts written before they were committed by default stay on this computer';
+export function keepEarlierLocal(dir: string): string[] {
   let f: string;
   try { f = path.resolve(dir, execFileSync('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: dir, stdio: 'pipe' }).toString().trim()); }
-  catch { return; }                       // not a git repository: nothing to ignore
-  const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
-  const lines = text.split('\n'), at = lines.indexOf(NOTE);
-  const has = at >= 0 && lines[at + 1] === LINE;
-  if (exclude === has) return;
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  if (exclude) fs.writeFileSync(f, text.replace(/\n*$/, text ? '\n' : '') + NOTE + '\n' + LINE + '\n');
-  else { lines.splice(at, 2); fs.writeFileSync(f, lines.join('\n')); }
+  catch { return []; }                    // not a git repository
+  if (!fs.existsSync(f)) return [];
+  const lines = fs.readFileSync(f, 'utf8').split('\n'), at = lines.indexOf(NOTE);
+  if (at < 0 || lines[at + 1] !== LINE) return [];
+  lines.splice(at, 2);
+  const tracked = new Set(execFileSync('git', ['ls-files', '-z', '--', 'transcripts'], { cwd: dir, stdio: 'pipe' }).toString().split('\0').filter(Boolean));
+  const walk = (rel: string): string[] => {
+    const p = path.join(dir, rel);
+    if (!fs.existsSync(p)) return [];
+    return fs.statSync(p).isDirectory() ? fs.readdirSync(p).flatMap(n => walk(`${rel}/${n}`)) : tracked.has(rel) ? [] : [rel];
+  };
+  const kept = walk('transcripts');
+  if (kept.length) lines.push(KEPT, ...kept.map(r => '/' + r.replace(/([*?[\]!#\\ ])/g, '\\$1')));
+  fs.writeFileSync(f, lines.join('\n').replace(/\n*$/, '\n'));
+  return kept;
 }
 
 // Commits one conversation, its transcript and its state, alone: other staged or changed files are left as they are,
-// and the pre-commit hook still runs. Resolves to an error message when the commit fails.
-export function commitTranscript(dir: string, file: string, title: string): Promise<string | null> {
+// and the pre-commit hook still runs. What git ignores (the project's own .gitignore, or a transcript kept on this
+// computer) stays uncommitted. Resolves to an error message when the commit fails. `detached` hands the commit to a git
+// that outlives the app, for when the app is closing; its result is not reported.
+export function commitTranscript(dir: string, file: string, title: string, detached = false): Promise<string | null> {
+  const now = (...a: string[]) => {
+    try { return { code: 0, out: execFileSync('git', a, { cwd: dir, stdio: 'pipe' }).toString() }; }
+    catch (e) { const x = e as { status?: number; stdout?: Buffer; stderr?: Buffer }; return { code: x.status ?? 1, out: String(x.stdout ?? '') + String(x.stderr ?? '') }; }
+  };
+  const files = [file, stateFile(file)].filter(f => fs.existsSync(path.join(dir, f)) && now('check-ignore', '-q', '--', f).code !== 0);
+  if (!files.length || !now('status', '--porcelain', '--', ...files).out.trim()) return Promise.resolve(null);   // nothing new since the last commit
+  const message = `${now('cat-file', '-e', `HEAD:${files[0]}`).code ? 'Add' : 'Update'} conversation: ${title}`;
+  if (detached) {
+    spawn('sh', ['-c', 'git add -- "$@" && git commit -q -m "$HEMVIST_MESSAGE" -- "$@"', 'sh', ...files],
+      { cwd: dir, detached: true, stdio: 'ignore', env: { ...process.env, HEMVIST_MESSAGE: message } }).unref();
+    return Promise.resolve(null);
+  }
   const git = (...a: string[]) => new Promise<{ code: number; out: string }>(res =>
     execFile('git', a, { cwd: dir, encoding: 'utf8', maxBuffer: 16 << 20 }, (e, so, se) => res({ code: e ? (typeof e.code === 'number' ? e.code : 1) : 0, out: (so ?? '') + (se ?? '') })));
   return (async () => {
-    const files = [file, stateFile(file)].filter(f => fs.existsSync(path.join(dir, f)));
-    if (!files.length) return null;
-    if (!(await git('status', '--porcelain', '--', ...files)).out.trim()) return null;   // nothing new since the last commit
-    const tracked = !(await git('cat-file', '-e', `HEAD:${files[0]}`)).code;
     await git('add', '--', ...files);
-    const r = await git('commit', '-q', '-m', `${tracked ? 'Update' : 'Add'} conversation: ${title}`, '--', ...files);
+    const r = await git('commit', '-q', '-m', message, '--', ...files);
     return r.code ? (r.out.trim().split('\n').filter(Boolean).at(-1) ?? 'git commit failed').slice(0, 200) : null;
   })();
 }

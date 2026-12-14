@@ -1,6 +1,6 @@
 // Conversations with agents, per project, as many running at once as the person likes. Each one lives in the project,
-// in transcripts/conversations/: its state as JSON beside its transcript as markdown (transcript.ts), git-ignored unless
-// the person's settings commit them, so every copy of Hemvist finds the same conversations. What matters from a
+// in transcripts/conversations/: its state as JSON beside its transcript as markdown (transcript.ts), committed when it
+// goes quiet, so every copy of Hemvist, and everyone on the project, finds the same conversations. What matters from a
 // conversation is still written into the project's own documents and DECISIONS.md (PROJECT.md, "Chat design" and
 // "Transcripts are plain text in the project").
 import crypto from 'node:crypto';
@@ -11,8 +11,8 @@ import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent,
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, parsePlan, type Finished } from './plan';
-import { commitsTranscripts, readSettings } from './person';
-import { FOLDER, commitTranscript, excludeTranscripts, hasContent, stateFile, transcriptName, writeTranscript } from './transcript';
+import { readSettings } from './person';
+import { FOLDER, commitTranscript, hasContent, keepEarlierLocal, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
@@ -189,15 +189,21 @@ export class Chat {
   private phoneSession: PhoneSession | null = null;
   private phoneSince = 0;
   private holds: Holds;
+  private dirty = new Set<string>();                 // conversations saved since they were last committed
+  private commits: Promise<unknown> = Promise.resolve();
   private watcher: fs.FSWatcher | null = null;
   private seen: NodeJS.Timeout | null = null;
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
               private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
     this.holds = new Holds(dir);
-    // Transcripts: kept out of git unless the person's settings commit them, and written for conversations that
-    // have none (moved in from the app's data folder, or from before transcripts).
-    try { excludeTranscripts(dir, !commitsTranscripts(dir)); } catch { /* the person's file is unreadable: leave git's ignore list alone */ }
-    for (const c of store.list(dir)) if (c.transcript && !fs.existsSync(path.join(dir, c.transcript))) this.record(c);
+    // Transcripts: those written while the app kept them on this computer stay there; the rest are committed. Each
+    // conversation gets one if it has none (moved in from the app's data folder), and one left uncommitted when the
+    // app last closed (or crashed) is committed now, unless another copy of Hemvist is still running it.
+    try { keepEarlierLocal(dir); } catch { /* git's ignore list is unreadable: left as it is */ }
+    for (const c of store.list(dir)) {
+      if (c.transcript && !fs.existsSync(path.join(dir, c.transcript))) this.record(c);
+      if (c.transcript && !this.holds.elsewhere(c.id)) { this.dirty.add(c.id); this.quiet(c.id); }
+    }
     this.c = store.list(dir)[0] ?? null;
     fs.watchFile(this.planFile, { interval: 1500, persistent: false }, this.onPlan);
     this.reconcile();
@@ -231,7 +237,7 @@ export class Chat {
       if (!claim) continue;
       c.plan = claim.file;
       c.items.push({ t: 'item', text: withoutPlanLink(claim.item) });
-      c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); changed = true;
+      c.updated = Date.now(); this.save(c); this.record(c); changed = true;
     }
     return changed;
   }
@@ -252,7 +258,7 @@ export class Chat {
       const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
       if (!item || board.some(x => itemKey(x) === itemKey(item.text))) continue;
       const now = board.find(x => !!c.plan && planLink(x) === c.plan) ?? board.find(x => alike(x, item.text));
-      if (now) { item.text = withoutPlanLink(now); this.store.save(this.dir, c); changed = true; continue; }
+      if (now) { item.text = withoutPlanLink(now); this.save(c); changed = true; continue; }
       const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
       if (!waiting) continue;               // nothing waits on it: what the conversation says stays as it was
       if (this.runs.has(c.id)) this.closeRun(c.id);
@@ -267,7 +273,7 @@ export class Chat {
       c.items.push({ t: 'note', text: f
         ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha ? `${f.sha} ${f.subject}` : 'see DONE.md'}), so its plan no longer waits for your go-ahead.`
         : 'This item is no longer in PLAN.md, so its plan no longer waits for your go-ahead.' });
-      c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); changed = true;
+      c.updated = Date.now(); this.save(c); this.record(c); changed = true;
     }
     return changed;
   }
@@ -294,28 +300,31 @@ export class Chat {
   // Writes the conversation's transcript, naming it the first time it has something said in it.
   private record(c: Conversation) {
     if (!hasContent(c) || !fs.existsSync(this.dir)) return;
-    if (!c.transcript) this.store.save(this.dir, c);     // names it
+    if (!c.transcript) this.save(c);     // names it
     if (!c.transcript) return;
     if (this.person === null) { try { this.person = execFileSync('git', ['config', 'user.name'], { cwd: this.dir, stdio: 'pipe' }).toString().trim(); } catch { this.person = ''; } }
     try { writeTranscript(this.dir, c, this.person, this.agents.find(a => a.id === c.agent)?.name ?? c.agent); } catch { /* a transcript that cannot be written never stops the conversation */ }
   }
-  // Leaving a conversation (opening another, starting one, closing the window) commits its transcript when the
-  // person's settings say transcripts are committed: one commit per stretch of conversation, never one per message.
-  private leave(c: Conversation | null) {
+  private save(c: Conversation) { this.store.save(this.dir, c); if (c.transcript) this.dirty.add(c.id); }
+  // A conversation is committed when it goes quiet: when its agent is shut down after sitting idle, and, for every
+  // conversation changed since, when the window or the app closes. One commit per stretch of conversation, never one
+  // per message, whichever conversation is on screen. Commits run one at a time.
+  private quiet(id: string, closing = false) {
+    if (!this.dirty.has(id)) return;
+    const c = this.get(id);
     if (!c?.transcript) return;
-    let commit = false;
-    try { commit = commitsTranscripts(this.dir); } catch { return; }
-    try { excludeTranscripts(this.dir, !commit); } catch { /* as above */ }
-    if (!commit) return;
-    const id = c.id, title = c.title;
-    void commitTranscript(this.dir, c.transcript, title).then(err => {
+    this.dirty.delete(id);
+    const file = c.transcript, title = c.title;
+    if (closing) { void commitTranscript(this.dir, file, title, true); return; }
+    this.commits = this.commits.then(() => commitTranscript(this.dir, file, title)).then(err => {
       if (!err) return;
       const x = this.get(id);
-      if (x) { x.items.push({ t: 'note', text: `The transcript was not committed: ${err}`, error: true }); this.store.save(this.dir, x); this.push(this.state()); }
-    });
+      // Said in the conversation, and saved without marking it changed, so a commit that keeps failing is not retried in a loop.
+      if (x) { x.items.push({ t: 'note', text: `The conversation was not committed: ${err}`, error: true }); this.store.save(this.dir, x); this.push(this.state()); }
+    }).catch(() => {});
   }
   private changed(c: Conversation | null = this.c, now = false) {
-    if (c) { c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); }
+    if (c) { c.updated = Date.now(); this.save(c); this.record(c); }
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.timer = null; this.push(this.state()); }, now ? 0 : 40);
   }
@@ -329,7 +338,7 @@ export class Chat {
     const r = this.runs.get(id);
     if (!r) return;
     if (r.idle) clearTimeout(r.idle);
-    r.idle = setTimeout(() => { this.closeRun(id); this.push(this.state()); }, this.idleMs);
+    r.idle = setTimeout(() => { this.closeRun(id); this.quiet(id); this.push(this.state()); }, this.idleMs);
   }
   private awake(r: Run) { if (r.idle) { clearTimeout(r.idle); r.idle = null; } }
   // A fresh conversation, with the agent asked for, else the one the current conversation uses. An empty current
@@ -337,13 +346,11 @@ export class Chat {
   newConversation(agent: string) {
     const info = this.agents.find(a => a.id === agent) ?? this.agents.find(a => a.id === this.c?.agent) ?? this.agents[0];
     if (this.c && !this.c.items.length && info && this.c.agent === info.id) return this.changed(this.c, true);
-    this.leave(this.c);
     this.c = info ? { id: crypto.randomUUID(), agent: info.id, title: 'New conversation', created: Date.now(), updated: Date.now(), items: [] } : null;
     this.changed(this.c, true);
   }
   open(id: string) {
     if (this.c?.id === id) return;
-    this.leave(this.c);
     this.c = this.get(id) ?? this.c;
     this.push(this.state());
   }
@@ -464,6 +471,7 @@ export class Chat {
       case 'error':
         c.items.push({ t: 'note', text: e.message, error: true });
         this.closeRun(c.id);
+        this.save(c); this.quiet(c.id);
         break;
       case 'done':
         for (const i of c.items) if (i.t === 'text') delete i.open;
@@ -518,5 +526,5 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.leave(this.c); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); }
+  close() { fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); for (const id of [...this.dirty]) this.quiet(id, true); }
 }

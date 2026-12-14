@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Conversation } from './chat';
-import { commitTranscript, excludeTranscripts, transcriptMarkdown, transcriptName } from './transcript';
+import { commitTranscript, keepEarlierLocal, transcriptMarkdown, transcriptName } from './transcript';
 
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const git = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, ...a], { env, encoding: 'utf8' });
@@ -67,21 +67,33 @@ test('named by date and title, with a number on a clash', () => {
   expect(transcriptName(d, c)).toBe('transcripts/conversations/2026-12-11-hello-world-2.md');
 });
 
-test('kept out of git through the clone\'s own ignore list, or committed alone when the settings say so', async () => {
+test('committed alone, and only when something changed; what git ignores stays out', async () => {
   const d = repo(), f = 'transcripts/conversations/2026-12-11-a.md';
   fs.mkdirSync(path.join(d, 'transcripts/conversations'), { recursive: true });
   fs.writeFileSync(path.join(d, f), '# A\n');
+  fs.writeFileSync(path.join(d, f.replace(/\.md$/, '.json')), '{}');
   fs.writeFileSync(path.join(d, 'other.md'), 'x'); git(d, 'add', 'other.md');
-  excludeTranscripts(d, true); excludeTranscripts(d, true);
-  expect(git(d, 'status', '--porcelain')).toBe('A  other.md\n');
-  expect(fs.readFileSync(path.join(d, '.git/info/exclude'), 'utf8').match(/\/transcripts\//g)).toHaveLength(1);
-  excludeTranscripts(d, false);
-  expect(git(d, 'status', '--porcelain')).toBe('A  other.md\n?? transcripts/\n');
   expect(await commitTranscript(d, f, 'A')).toBeNull();
-  expect(git(d, 'log', '-1', '--format=%s', '--name-only')).toBe('Add conversation: A\n\n' + f + '\n');
+  expect(git(d, 'log', '-1', '--format=%s', '--name-only')).toBe('Add conversation: A\n\n' + f.replace(/\.md$/, '.json') + '\n' + f + '\n');
   expect(git(d, 'status', '--porcelain')).toBe('A  other.md\n');   // what else was staged stays staged
   expect(await commitTranscript(d, f, 'A')).toBeNull();            // nothing new: no commit
   fs.appendFileSync(path.join(d, f), 'more\n');
   await commitTranscript(d, f, 'A');
   expect(git(d, 'log', '-1', '--format=%s')).toBe('Update conversation: A\n');
+  const g = 'transcripts/conversations/2026-12-11-b.md';
+  fs.writeFileSync(path.join(d, g), '# B\n');
+  fs.writeFileSync(path.join(d, '.gitignore'), '/transcripts/conversations/*-b.*\n');
+  await commitTranscript(d, g, 'B');
+  expect(git(d, 'log', '-1', '--format=%s')).toBe('Update conversation: A\n');
+});
+
+test('transcripts written while the app kept them on this computer stay there, each by name; new ones do not', () => {
+  const d = repo();
+  fs.mkdirSync(path.join(d, 'transcripts/conversations'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'transcripts/conversations/old one.md'), '# Old\n');
+  fs.writeFileSync(path.join(d, '.git/info/exclude'), '# git ls-files --others --exclude-from=.git/info/exclude\n# Hemvist: transcripts stay on this computer (person.md, "Commit transcripts")\n/transcripts/\n');
+  expect(keepEarlierLocal(d)).toEqual(['transcripts/conversations/old one.md']);
+  expect(keepEarlierLocal(d)).toEqual([]);                          // once per clone
+  fs.writeFileSync(path.join(d, 'transcripts/conversations/new.md'), '# New\n');
+  expect(git(d, 'status', '--porcelain', '-uall')).toBe('?? transcripts/conversations/new.md\n');
 });

@@ -224,3 +224,23 @@ test('a conversation one copy of the app runs is read-only in another until it l
   fs.writeFileSync(path.join(dir, marks, 'x'), JSON.stringify({ pid: 2 ** 22 + 12345, app: 'other-app' }));
   expect(new Holds(dir).elsewhere('x')).toBe(false);
 });
+
+test('a conversation is committed when it goes quiet, whether or not it is on screen, and not before', async () => {
+  const dir = project();
+  const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@t', ...a], { cwd: dir }).toString();
+  g('commit', '-q', '--allow-empty', '-m', 'start');
+  let emit: (e: AgentEvent) => void = () => {};
+  const fake = ((_i: AgentInfo, _d: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;
+  process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'T'; process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@t';
+  const chat = new Chat(dir, new Store(), () => {}, 'p', fake, 30);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('Hello');
+  emit({ kind: 'text', text: 'Hi.' });
+  chat.newConversation('claude');                                  // moving away commits nothing
+  emit({ kind: 'done', stop: 'end_turn' });
+  expect(g('log', '--format=%s')).toBe('start\n');
+  await new Promise(r => setTimeout(r, 400));                       // idle, shut down, committed
+  expect(g('log', '-1', '--format=%s')).toBe('Add conversation: Hello\n');
+  expect(g('show', '--name-only', '--format=', 'HEAD').trim().split('\n').map(f => path.extname(f)).sort()).toEqual(['.json', '.md']);
+  chat.close();
+});

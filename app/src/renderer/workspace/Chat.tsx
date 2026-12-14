@@ -100,7 +100,7 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   return (
     <div className="thread">
       <div className="cbody"><div className="cin">
-        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, which stays on this computer unless your settings commit it.</div>}
+        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, and committed when it goes quiet, so everyone on the project can read it.</div>}
         {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
           : <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
