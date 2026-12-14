@@ -940,6 +940,7 @@ async function showView(v = 'overview') {
   await save(true); await flushCommits();
   clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null; currentView = v;
   for (const id of ['editor', 'codewrap', 'tools', 'views', 'conflict', 'front', 'empty']) $('#' + id).hidden = true;
+  $('#dash').classList.toggle('wide', v === 'work');   // the board uses the whole width
   $('#overview').hidden = false; if (v !== 'item') $('#overview').classList.remove('split'); navSel(v);
   $('#path').textContent = VIEW_NAMES[v]; $('#rename').hidden = $('#delete').hidden = true; $('#status').textContent = '';
   history.replaceState(null, '', location.pathname); applyEditable(); placeHandles(); loadTree(true);

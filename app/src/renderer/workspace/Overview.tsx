@@ -4,6 +4,7 @@
 import { Children, Fragment, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { highlight } from './highlight';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
@@ -174,10 +175,11 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   const code = Children.toArray(children)[0] as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
   const text = String(code?.props?.children ?? '').replace(/\n$/, '');
   const lang = /language-(\S+)/.exec(code?.props?.className ?? '')?.[1];
+  const html = highlight(text, lang);
   return (
     <div className="codeblock">
       <div className="cbtop"><span>{lang ?? ''}</span><button onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? 'Copied' : 'Copy'}</button></div>
-      <pre>{children}</pre>
+      {html !== null ? <pre><code className={'hljs language-' + lang} dangerouslySetInnerHTML={{ __html: html }} /></pre> : <pre>{children}</pre>}
     </div>);
 }
 export function Md({ text, go }: { text: string; go: (href: string) => void }) {

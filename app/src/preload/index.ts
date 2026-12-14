@@ -35,6 +35,7 @@ const api = {
     answer: call('chat:answer'),
     startItem: call('chat:start-item'),
     openItem: call('chat:open-item'),
+    continueInClaude: call('chat:continue-in-claude'),
     toPhone: call('chat:to-phone'),
     fromPhone: call('chat:from-phone'),
     onState: (f: (s: unknown) => void) => { const h = (_: unknown, s: unknown) => f(s); ipcRenderer.on('chat:state', h); return () => { ipcRenderer.removeListener('chat:state', h); }; },

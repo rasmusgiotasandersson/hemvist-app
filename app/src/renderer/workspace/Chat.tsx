@@ -21,6 +21,13 @@ const waitsForYou = (s: ChatState) => !!s.conversation?.items.some(i => (i.t ===
 const working = (s: ChatState) => s.busy && !waitsForYou(s);
 const STATE = { working: ' · working', waiting: ' · waiting for you', idle: '', elsewhere: ' · in another Hemvist' } as const;
 
+// When a message was sent: the time today, else the day and the time; the full date on hover.
+function Time({ at }: { at?: number }) {
+  if (!at) return null;
+  const d = new Date(at), today = new Date().toDateString() === d.toDateString();
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return <time dateTime={d.toISOString()} title={d.toLocaleString()}>{today ? t : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + t}</time>;
+}
 // Copy a message's text; shown on hover.
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
@@ -31,8 +38,8 @@ const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
 // onPage: the thread sits beside its item's page, which holds the go-ahead, so the plan card only points to it.
 function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void; plan?: string; onPage?: boolean }) {
   switch (it.t) {
-    case 'user': return <div className="cmsg user"><div className="cu">{it.text}</div><Copy text={it.text} /></div>;
-    case 'text': return <div className="cmsg agent"><div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>{!it.open && <Copy text={it.text} />}</div>;
+    case 'user': return <div className="cmsg user"><div className="cu">{it.text}</div><div className="cmeta"><Time at={it.at} /><Copy text={it.text} /></div></div>;
+    case 'text': return <div className="cmsg agent"><div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>{!it.open && <div className="cmeta"><Time at={it.at} /><Copy text={it.text} /></div>}</div>;
     case 'tool': return <Tools calls={[it]} />;
     case 'perm': return (
       <div className="cp">
@@ -106,8 +113,9 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   if (!s.agents.length) return <div className="thread"><div className="cempty">{NO_AGENT}</div></div>;
   const chosen = agent || c?.agent || s.agents[0]?.id || '';
   const away = s.phone.state !== 'off', elsewhere = s.elsewhere;
+  const inClaude = c?.source === 'claude-app' && !!c.session;    // lives in the Claude app: read here, carried on there
   const planWaits = !!c?.items.some(i => i.t === 'plan' && !i.answer);   // while a plan waits, what you write is feedback on it
-  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away || elsewhere) return; window.cp.chat.send(text); setText(''); };
+  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away || elsewhere || inClaude) return; window.cp.chat.send(text); setText(''); };
   return (
     <div className="thread">
       <div className="cbodywrap"><div className="cbody" ref={body} onScroll={onScroll}><div className="cin">
@@ -120,12 +128,14 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
       {away_ && <button className="tolatest" onClick={() => { stick.current = true; end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }}>↓ Latest</button>}
       </div>
       {elsewhere && !away && <div className="cphone"><span>Another copy of Hemvist on this computer is running this conversation. It shows here as it goes; write to it there.</span></div>}
+      {inClaude && <div className="cclaude"><span>This conversation lives in the Claude app. Carrying it on there keeps it one timeline; what you say there appears here the next time it is read.</span>
+        <button className="primary" onClick={() => window.cp.chat.continueInClaude(c!.session!)}>Continue in the Claude app</button></div>}
       {away && <div className="cphone">
         <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
       <div className="cfoot"><div className="cin">
-        <textarea ref={box} value={text} rows={1} disabled={away || elsewhere} placeholder={away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={1} disabled={away || elsewhere || inClaude} placeholder={inClaude ? 'Continue this conversation in the Claude app' : away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}

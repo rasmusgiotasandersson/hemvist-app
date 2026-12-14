@@ -34,8 +34,8 @@ export function sessionToConversation(file: string): Conversation | null {
     const c = d.message?.content;
     const blocks: any[] = typeof c === 'string' ? [{ type: 'text', text: c }] : Array.isArray(c) ? c : [];
     for (const b of blocks) {
-      if (d.type === 'user' && b.type === 'text') { const x = cleanUser(b.text); if (x) items.push({ t: 'user', text: x }); }
-      else if (d.type === 'assistant' && b.type === 'text' && b.text.trim()) items.push({ t: 'text', text: b.text.trim() });
+      if (d.type === 'user' && b.type === 'text') { const x = cleanUser(b.text); if (x) items.push({ t: 'user', text: x, at: Date.parse(d.timestamp) || undefined }); }
+      else if (d.type === 'assistant' && b.type === 'text' && b.text.trim()) items.push({ t: 'text', text: b.text.trim(), at: Date.parse(d.timestamp) || undefined });
       else if (d.type === 'assistant' && b.type === 'tool_use') items.push({ t: 'tool', id: b.id, title: hint(b.name, b.input), status: failed.has(b.id) ? 'failed' : 'done' });
     }
   }

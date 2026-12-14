@@ -17,8 +17,8 @@ import { FOLDER, commitTranscript, hasContent, keepEarlierLocal, stateFile, tran
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
-  | { t: 'user'; text: string }
-  | { t: 'text'; text: string; open?: boolean }
+  | { t: 'user'; text: string; at?: number }
+  | { t: 'text'; text: string; open?: boolean; at?: number }
   | { t: 'tool'; id: string; title: string; status: 'running' | 'done' | 'failed' }
   | { t: 'perm'; id: string; title: string; detail: string; options: { id: string; label: string }[]; answer?: string }
   | { t: 'commit'; sha: string; subject: string }
@@ -459,11 +459,12 @@ export class Chat {
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
     const c = this.c;
     if (!c || this.phoneId === c.id || this.elsewhere(c.id)) return;
+    if (c.source === 'claude-app') return;      // lives in the Claude app: carrying it on here would fork its timeline
     const run = this.runs.get(c.id);
     // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
     const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
     if (run?.busy && waiting) {
-      c.items.push({ t: 'user', text });
+      c.items.push({ t: 'user', text, at: Date.now() });
       waiting.answer = 'Feedback';
       this.awake(run);
       run.agent.answer(waiting.id, 'keep', text);
@@ -474,7 +475,7 @@ export class Chat {
     if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(c, true); }
     if (waiting) waiting.answer = 'Feedback';   // its agent was shut down while it waited: the resumed one gets this as feedback, still planning
     if (!c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
-    if (!hidden) c.items.push({ t: 'user', text });
+    if (!hidden) c.items.push({ t: 'user', text, at: Date.now() });
     let r = run;
     if (!r) {
       const made: Run = { agent: null as unknown as Agent, busy: false, before: null, idle: null };
@@ -520,7 +521,7 @@ export class Chat {
     const last = c.items[c.items.length - 1];
     switch (e.kind) {
       case 'text':
-        if (last?.t === 'text' && last.open) last.text += e.text; else c.items.push({ t: 'text', text: e.text, open: true });
+        if (last?.t === 'text' && last.open) last.text += e.text; else c.items.push({ t: 'text', text: e.text, open: true, at: Date.now() });
         break;
       case 'text-end': if (last?.t === 'text') delete last.open; break;
       case 'tool': {
