@@ -28,7 +28,16 @@ Unchanged from the first proposal, whichever option: committed when the person l
 - Option 1 (Rasmus, 2026-12-14): a narrower group gets a linked project of its own, and transparency holds within every project.
 - Meeting recordings and transcripts are postponed until something brings them in; nothing for them is built yet.
 
+- Commit a conversation when it goes quiet (Rasmus, 2026-12-14): when its agent is shut down after ten idle minutes, and when the project window or the app closes, whichever conversation is on screen.
+
+## What will change now
+
+Conversations only; linked projects and meetings come later.
+
+- **Kit rules** (`.hemvist/AGENTS.md`): `transcripts/` is committed, not git-ignored; what a narrower group should see goes in a linked project of its own, and personal data of people outside the project stays out of the wider one.
+- **App**: conversations are committed by default, each when it goes quiet; the `- Commit transcripts:` line in `person.md` and its toggle in Hemvist's settings go away, and a project that wants its transcripts out of git says so in its own `.gitignore`, which every copy and every teammate then follows. Transcripts already on disk when a clone first meets the new rule stay out of git, each listed in that clone's own `.git/info/exclude`, since they were written on the understanding that they stay on this computer.
+- **Docs**: `PROJECT.md` "Transcripts are plain text in the project", `app/WORKSPACE.md` "Transcripts", `DECISIONS.md`.
+
 ## Needs deciding
 
-1. When a conversation is committed. Until now (with the person's setting on) it was when the person leaves it: opens another conversation, starts a new one, or closes the window or the app. That kept the log to one commit per stretch of conversation, but only the conversation on screen is ever left, so one that carries on in the background after the person moves away goes uncommitted until it is opened and left again. Recommendation: commit when the conversation goes quiet, when its agent is shut down after ten idle minutes, and when the window or the app closes.
-2. Where a linked project lives, a sibling folder with its own repository or an ignored folder inside the main one; this can wait until linked projects are built.
+- Where a linked project lives, a sibling folder with its own repository or an ignored folder inside the main one; this can wait until linked projects are built.
