@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Finished work lives in `DONE.md`, newest first, and plan files are kept with an Outcome section, instead of both leaving the repo (agent). → [PROJECT.md, "A plan in every project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/done-md.md)
 
 ## Next
 
