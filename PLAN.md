@@ -8,7 +8,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
+1. Transparency by default: transcripts of conversations and meetings, and records like them, are committed to the repo unless marked sensitive (agent, after Rasmus decides the three questions in its plan). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/transparency-by-default.md)
+2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open)
 
 ## Waiting on
 
