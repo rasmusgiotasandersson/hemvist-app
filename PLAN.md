@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Let the person choose Claude Code's model and effort per conversation, with a default in `person.md` (agent, for Rasmus). → [plan](plans/choose-model-and-effort-per-conversation.md)
 
 ## Next
 
