@@ -298,3 +298,22 @@ test('every card on the board gets its page started in the background, one at a 
   expect(sent).toHaveLength(4);          // every card has its page: nothing more is started
   chat.close();
 });
+
+test('a plan page edited by hand is mentioned to the agent with the next message, once', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  store.save(dir, { id: 'c1', agent: 'claude', title: 'x', created: 1, updated: 1, plan: 'plans/x.md', items: [{ t: 'item', text: 'Do x (agent).' }] });
+  const sent: string[] = [];
+  const fake = ((_i: AgentInfo, _c: string, _e: (e: AgentEvent) => void): Agent => ({ send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as any).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude' }];
+  chat.planEdited('plans/x.md');
+  expect(chat.state().conversation?.items.at(-1)).toMatchObject({ t: 'note' });
+  chat.send('Looks good, continue.');
+  expect(sent[0]).toContain('edited plans/x.md by hand');
+  expect(sent[0]).toContain('Looks good, continue.');
+  (chat as any).runs.get('c1').busy = false;
+  chat.send('And now?');
+  expect(sent[1]).toBe('And now?');
+  chat.close();
+});

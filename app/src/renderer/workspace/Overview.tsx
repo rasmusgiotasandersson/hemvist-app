@@ -415,12 +415,40 @@ function WorkView({ d, a }: { d: ViewData; a: Actions }) {
   return <><Head title="Work" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} finished={a.finished} refresh={() => a.view('work')} /></>;
 }
 
+// The plan page edited where it is shown: the markdown in a box that grows with it. Save writes the file (refused if it changed
+// on disk meanwhile, so an agent's rewrite is never overwritten unseen) and tells the item's conversation, whose agent reads the
+// file before its next reply. ⌘Enter saves, Esc cancels.
+function PlanEditor({ file, text, mine, done }: { file: string; text: string; mine: boolean; done: (saved: string | null) => void }) {
+  const [draft, setDraft] = useState(text), [err, setErr] = useState('');
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  useEffect(() => { const t = ref.current; if (t) { t.style.height = 'auto'; t.style.height = Math.max(240, t.scrollHeight + 2) + 'px'; } }, [draft]);
+  const save = async () => {
+    if (draft === text) return done(null);
+    const q = encodeURIComponent(file);
+    const m = (await (await fetch('/api/stat?path=' + q)).json()).mtime;
+    const r = await fetch('/api/file?path=' + q + '&base=' + m, { method: 'PUT', body: draft });
+    if (r.status === 409) return setErr('This page changed on disk while you were editing it, most likely the agent rewriting it. Copy what you wrote, cancel, and edit again.');
+    if (!r.ok) return setErr('Could not save: ' + r.status);
+    if (mine) window.cp.chat.planEdited(file);
+    done(draft);
+  };
+  return (
+    <div className="planbody editing">
+      <textarea ref={ref} value={draft} spellCheck onChange={e => setDraft(e.target.value)} aria-label="The page, as markdown"
+        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }} />
+      {err && <div className="err">{err}</div>}
+      <div className="planedbar"><span className="hint">Markdown. ⌘Enter saves, Esc cancels.</span><span className="grow" /><button onClick={() => done(null)}>Cancel</button><button className="primary" disabled={draft === text} onClick={save}>Save</button></div>
+    </div>);
+}
+
 // A plan item's own page, in two halves: on the left the item, its plan as the agent last presented it (kept in
 // plans/<item>.md) and the go-ahead; on the right the item's conversation, where feedback on the plan is written.
 function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const item = d.item ?? '';
   const s = useChat();
   const [text, setText] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const c = s?.conversation, linked = planLink(item), key = withoutPlanLink(item);
   const mine = !!c && ((!!linked && c.plan === linked) || c.items.some(i => i.t === 'item' && alike(i.text, key)));
   const onBoard = d.plan.sections.some(x => x.items.some(t => itemKey(t) === itemKey(key)));
@@ -454,7 +482,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
             <button key={o.id} className={o.id === 'go' ? 'primary' : ''} onClick={() => window.cp.chat.answer(waiting.id, o.id)}>{o.label}</button>)}
         </div>
         : answered?.answer && answered.answer !== 'Feedback' && !/keep/i.test(answered.answer) ? <div className="go done"><span>{busy ? 'Working on it: ' : ''}{answered.answer}.</span></div> : null}
-      {text !== null ? <div className="planbody"><Md text={text} go={a.go} /></div>
+      {text !== null && file && editing ? <PlanEditor file={file} text={text} mine={mine} done={t => { setEditing(false); if (t !== null) setText(t); }} />
+        : text !== null ? <div className="planbody"><button className="planedit" title="Edit this page here" onClick={() => setEditing(true)}>✎ Edit</button><Md text={text} go={a.go} /></div>
         : <div className="hint">{failure ? <span className="err">The agent could not start on this item: {failure}</span> : !onBoard && !file ? 'No plan file was kept for this item.' : busy ? 'The agent is reading up on this item and writing its plan…'
           : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
           : 'Opening the item’s conversation…'}</div>}

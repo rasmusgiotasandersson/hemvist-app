@@ -191,6 +191,7 @@ ipcMain.handle('chat:continue-in-claude', (_e, session: string) => {
   void shell.openExternal(`claude://resume?session=${session}`);
   return true;
 });
+ipcMain.handle('chat:plan-edited', (e, file: string) => chatFor(e)?.planEdited(String(file)));
 ipcMain.handle('chat:open-item', (e, item: string) => chatFor(e)?.openItem(String(item)));
 ipcMain.handle('chat:start-item', (e, item: string, takeOver?: boolean) => chatFor(e)?.startItem(String(item), !!takeOver));
 ipcMain.handle('chat:to-phone', e => chatFor(e)?.toPhone());

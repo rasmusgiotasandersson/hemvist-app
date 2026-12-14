@@ -28,7 +28,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; plan?: string; transcript?: string; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -486,7 +486,7 @@ export class Chat {
       c.items.push({ t: 'user', text, at: Date.now() });
       waiting.answer = 'Feedback';
       this.awake(run);
-      run.agent.answer(waiting.id, 'keep', text);
+      run.agent.answer(waiting.id, 'keep', this.withEdits(c, text));
       return this.changed(c, true);
     }
     if (run?.busy) return;
@@ -508,7 +508,21 @@ export class Chat {
     this.awake(r);
     r.busy = true;
     r.before = head(this.dir);
-    r.agent.send(text);
+    r.agent.send(this.withEdits(c, text));
+    this.changed(c, true);
+  }
+  // The person edited the plan page by hand (planEdited): the agent's next message says so, so it works from the file as it is now.
+  private withEdits(c: Conversation, text: string) {
+    if (!c.planEdited) return text;
+    c.planEdited = false;
+    return `(The person edited ${c.plan ?? 'the plan file'} by hand since you last wrote it. Read the file first and work from it, not from your earlier version.)\n\n${text}`;
+  }
+  // The plan file was edited on the item's page: its conversation notes it, and the agent is told with its next message.
+  planEdited(file: string) {
+    const c = this.store.list(this.dir).map(x => this.live.get(x.id) ?? x).find(x => x.plan === file);
+    if (!c) return;
+    c.planEdited = true;
+    c.items.push({ t: 'note', text: 'You edited the plan page directly. The agent is told before its next reply.' });
     this.changed(c, true);
   }
   // The model and effort the conversation on screen runs with ('' is Claude Code's default). A running agent is shut

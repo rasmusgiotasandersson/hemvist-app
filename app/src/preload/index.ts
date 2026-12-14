@@ -35,6 +35,7 @@ const api = {
     answer: call('chat:answer'),
     startItem: call('chat:start-item'),
     openItem: call('chat:open-item'),
+    planEdited: call('chat:plan-edited'),
     continueInClaude: call('chat:continue-in-claude'),
     toPhone: call('chat:to-phone'),
     fromPhone: call('chat:from-phone'),
