@@ -13,7 +13,7 @@ New conversations here are already kept out of git. The earlier ones are still i
 3. Save a full backup of this repository as it is now, history included.
 4. Read through the remaining documents, `brand/brand.md` especially, and move business material to `hemvist-hq`.
 5. Remove `transcripts/` from the whole history with `git filter-repo` (a tool that rewrites past commits), along with anything step 4 found that must leave the history too.
-6. Repoint the other local projects. Each records a commit of this repository in its `.hemvist/upstream`, and the rewrite gives commits new identifiers.
+6. Repoint the other local projects. Each records a commit of this repository in its `.hemvist/upstream`, and the rewrite gives commits new identifiers. Each has also fetched this repository's history, old conversations included, so drop those old copies there.
 
 Publishing to GitHub is not part of this item.
 
@@ -32,3 +32,7 @@ Publishing to GitHub is not part of this item.
 ## After this
 
 Specify how projects connect. The proposal on the table (2026-12-15, not yet decided) has two links, upstream (built) and reads, and no separate concept of an organisation: an organisation's overview is a project that reads the others.
+
+## So far
+
+Done on 2026-12-15: step 1, the first copy of step 2 (38 conversations, counts matching; to be copied again just before removal, since they keep growing), step 3 (`hemvist-backup-2026-12-15.bundle` in the home folder) and the word search part of step 4. Not yet checked: that the conversations open in the app, and whether one can be continued.
