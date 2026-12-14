@@ -1,7 +1,37 @@
 # Open consistency findings
 
-Findings from `/consistency` that haven't been resolved yet. Working notes — not a source of truth about anything, and not meant for anyone skimming the project. `/fix-consistency` works through this list.
+Written by `/consistency` on 2026-12-14, worst first. `/fix-consistency` works through them one at a time and moves each to `consistency-resolved.md`. Scope: every tracked file outside `transcripts/` (which is source material, searched and never read wholesale, and holds what was said, not claims). `scratch/consistency-resolved.md` was empty, so nothing was excluded.
 
-Empty is the normal state. Anything sitting here long enough to feel permanent probably belongs in the resolved log as a deliberate choice instead.
+## Contradicts what the project now does
 
-_Currently empty._
+1. **The kit's update policy.** `README.md:62` says each project "stays on the kit version it was created from until you choose to move it". `PROJECT.md` ("Kit updates from the app, on their own") and `DECISIONS.md` (2026-12-11) say Hemvist takes every project's kit to the upstream's latest on its own, holding back only in listed cases. Fix: README says the app does it, and `update.py` is for working without the app or choosing a version.
+2. **Calls made in this period that `DECISIONS.md` does not log**, though the kit says a call that changes what the project does is logged in the commit that makes it:
+   - Conversations from the Claude app are brought into the project, read-only here, continued through `claude://resume` (commits e732067 and the one after it; `PROJECT.md` "Transcripts" describes it).
+   - Every card on the board gets a page written ahead in the background, a plan for Now and Next and a first look for Waiting on and Later (`PROJECT.md` "A plan in every project").
+   - The development copy shares the everyday copy's data folder for deliverables. This reverses part of the 2026-12-11 call by an agent alone (10c41b6) that the dev copy keeps its own data folder; `DECISIONS.md` (2026-12-14, "A conversation lives in the project") reversed only the conversations part.
+   Each was asked for by Rasmus in conversation; they need entries naming him, with the reason.
+3. **"How the app talks to each agent" is listed under "Open for the app" (`PROJECT.md:46`) although settled and built.** `DECISIONS.md` (2026-12-10) records the call, and `app/src/main/agents.ts:86-87` runs Claude in streaming mode with `--permission-prompt-tool stdio`, which `PROJECT.md:48` still calls something "the next prototype step has to try". Fix: move the result into the "An agent chat" bullet, leave only what really is open (Codex untested; the terms).
+4. **Where the page lives is decided but `PROJECT.md:42` still says it "lives on GitHub or Rasmus's personal domain".** And `DECISIONS.md:29` (2026-12-10) points to `brand/brand.md` "Open", a section that no longer exists (it became "Where the page lives", with the answer). Fix: the sentence says GitHub under Rasmus's account, to begin with; the pointer names the new section.
+
+## The documents of what the app does have fallen behind it
+
+5. **`app/WORKSPACE.md` does not describe** back and forward (← →, ⌘[ ⌘], mouse buttons); the tree opening to the open file; Claude app conversations (read-only, "Continue in the Claude app", the 15-second re-read); chat markdown, code colouring, timestamps and Copy; the kanban board's fixed-width columns, short card titles and full-title hover, Done and Dropped cards opening their page; pages written ahead and first looks; editing a card's page in place. Two lines in it also contradict the app: `app/WORKSPACE.md:18` says `Cmd/Ctrl+K` opens the link picker (it does only while writing a link; otherwise it jumps to a view, file or item, as `PROJECT.md` says), and `app/WORKSPACE.md:30` ends "The project's name at the top of the file tree returns to the overview", which the sidebar no longer has (the Overview row does that). `app/WORKSPACE.md:30` also says a Done or Dropped column shows "the newest entries of `DONE.md`" without saying they open.
+6. **`app/README.md:3` and its "How it is put together" list** call the app one "for projects built from this template" (the project's words are upstream and kit) and list 11 of the 18 files in `src/main/`; missing: `agents.ts`, `chat.ts`, `claudeapp.ts`, `decisions.ts`, `person.ts`, `phone.ts`, `plan.ts`, `planlink.ts`, `transcript.ts`. The description of `hemvist.ts` leaves out the chat calls.
+7. **The generated copy of the kit's rules in `AGENTS.md:73` carries a relative link that breaks from the root**: `[.hemvist/deliverables.md](deliverables.md)` resolves from `.hemvist/AGENTS.md`, not from the root file the sync script copies it into (`.hemvist/AGENTS.md:59`). Fix: write it as a path in backticks, or have the sync script rewrite relative links.
+
+## Indexes against what they index
+
+8. **`README.md` "What's in this repo" table** omits `.hemvist/modules/`, and lists `scripts/` as `eval_tables.py` and `links.py` only (also there: `sync_agent_context.py`, `test_flow.py`); it lists three skeleton files where the skeleton holds nine (`PLAN.md`, `DONE.md`, `DECISIONS.md`, `GEMINI.md`, `pyproject.toml`, `scratch/` and more). `PROJECT.md` (first section) lists `modules/` but not `deliverables.md`. Each omits what the other has.
+9. **`GEMINI.md` is in the skeleton (`.hemvist/skeleton/GEMINI.md`) but this repo's root has none**, while the app offers Gemini CLI as an agent and `README.md` names Gemini among the agents that read the rules. Fix: add it, or say why this repo goes without.
+10. **`DECISIONS.md:3` says entries link the person's profile in `people/`; none does** (one entry links `people/rasmus.md` inside its "Why" and no name is linked). Either link the names or drop the sentence.
+11. **`DONE.md` first line** says each finished item keeps "its plan file, which keeps how and why", but the 2026-12-14 item "Decide where Hemvist's page lives" has none (its conversation failed and the question was settled by Rasmus's answer, now in `brand/brand.md` and `DECISIONS.md`). Either add a short plan file with an Outcome or let the entry stand as an exception noted in it.
+
+## Words and small drifts
+
+12. **"Template" survives as a name for the upstream**: `new_project.py:28,41,46,48,79` ("clone of the template", "Start project from template"), `app/README.md:3`, `README.md:54` ("the template's own repository"). The project's own words are upstream and kit (`PROJECT.md`, `.hemvist/AGENTS.md`).
+13. **`README.md:72` says `contribute.py` pushes a branch "for someone to review and merge"**; `.hemvist/AGENTS.md:55` says that when the person asks for a general change to be contributed, the agent merges the resulting branch into the upstream's base branch itself and reports it. Both can hold (one is the script's behaviour, one the agent's task), but the README reads as the whole process.
+14. **`brand/brand.md:23`** ("The app as it stands already sits on the AI default: an indigo accent...") describes the app before Grove; `app/src/renderer/app.css:12` now carries Grove's green. It is in the brief, so it may be intended as history; if so it needs a date. `brand/brand.md:105` opens "Three directions" and goes on to describe a fourth, D, Grove.
+
+## Said in conversation, in no document
+
+15. From this session's conversation with Rasmus, none of it written down yet: (a) classifying work as project-specific, module or kit with a chain of promotion targets by audience (private, organisation, public), and the open module library; (b) a model for how projects connect, with typed links (upstream, part-of, reads, uses) declared by the dependent project, and a separate project for managing Hemvist and his other software projects; (c) shortening the ten-minute rule for committing a conversation and shutting its agent down, with the proposal to separate them (about 60 seconds to commit, about 5 minutes to shut down). Suggested homes: items under Waiting on in `PLAN.md` for Rasmus to decide, each with a first-look plan page; the project-graph discussion also replaces the "Linked projects" item under Later.
