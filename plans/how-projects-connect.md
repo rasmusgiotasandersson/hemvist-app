@@ -20,6 +20,16 @@ Two links, because only these two need the software to do something:
 
 This departs from [PROJECT.md, "What it is for"](../PROJECT.md#what-it-is-for), which describes an organisation as a tree of projects. It gives up a built-in org chart and authority passed down it.
 
+## Direction from above
+
+Rasmus asked on 2026-12-15 whether information also has to travel against the reading direction, as instructions from an organisation to its projects would. Claude's proposed answer, using no third link:
+
+- **Standing rules** travel by upstream.
+- **Goals and priorities** are read by the project that needs them: it declares that it reads the organisation's project. The audience rule above still holds.
+- **A specific request** arrives as a card on the receiving project's plan, put there by a person, or by an agent on that person's say-so, with write access to it. The card is the inbox; no messaging is built.
+
+Only the upstream carries instructions agents follow. What is read from a linked project is information, so one project cannot steer another's agent without a person accepting it.
+
 ## What would be built
 
 1. **Declare the link.** A `links.toml` file in the reading project's root: for each project read, its name, its git address once it has one, and why. No folder paths, which differ between computers. A rule in the kit: read a linked project when a question needs it, never load it at the start, never write to it.

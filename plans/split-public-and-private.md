@@ -35,4 +35,6 @@ Specify how projects connect. The proposal on the table (2026-12-15, not yet dec
 
 ## So far
 
+The founder helper and the other project's name were taken out of the current documents on 2026-12-15; they are mild enough to stay in the history, unlike the conversations. Rasmus is content for the public documents to call this a hobby project.
+
 Done on 2026-12-15: step 1, the first copy of step 2 (38 conversations, counts matching; to be copied again just before removal, since they keep growing), step 3 (`hemvist-backup-2026-12-15.bundle` in the home folder) and the word search part of step 4. Not yet checked: that the conversations open in the app, and whether one can be continued.
