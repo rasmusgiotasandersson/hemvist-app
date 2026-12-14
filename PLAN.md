@@ -10,6 +10,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Next
 
 1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
+2. A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
 
 ## Waiting on
 
@@ -24,4 +25,3 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 - Parallel agents in one project, each in its own working copy. → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/parallel-agents-in-one-project-each-in-its-own-wor.md)
 - Hemvist on a phone: the laptop serves the app's views to the phone over a private connection between the person's own devices. Most of the cost is securing remote access to an agent that can act on the laptop. → [PROJECT.md, "On a phone"](PROJECT.md#direction-a-desktop-app) · [plan](plans/hemvist-on-a-phone-the-laptop-serves-the-app-s-vie.md)
 - Review when several people work on a project: branches, pull requests and who approves what, following git's usual practice, instead of everything landing on main as it does while Rasmus works alone (Rasmus raised it on 2026-12-11). → [PROJECT.md, "What it is for"](PROJECT.md#what-it-is-for) · [plan](plans/review-when-several-people-work-on-a-project-branc.md)
-- The founder helper, the project that motivated Hemvist, built on it. → [PROJECT.md, "What it is for"](PROJECT.md#what-it-is-for) · [plan](plans/the-founder-helper-the-project-that-motivated-hemv.md)
