@@ -25,6 +25,8 @@ export interface Agent {
   close(): void;
 }
 
+// Which model and how much effort Claude Code uses, as the person chose; empty means Claude Code's own default.
+export interface ModelOpts { model?: string; effort?: string }
 export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[] }
 
 // How a conversation runs: as the person's settings say (Claude Code's auto mode, or asking before each command and
@@ -75,14 +77,15 @@ export class ClaudeAgent implements Agent {
   private stopping = false;
   private auto: boolean;
   constructor(private cwd: string, private emit: (e: AgentEvent) => void, private resume?: string, private command = ['claude'],
-              mode: Mode = 'default', auto = false) {
+              mode: Mode = 'default', auto = false, private opts: ModelOpts = {}) {
     this.auto = auto;
     this.launch(mode === 'plan' ? 'plan' : mode === 'default' && auto ? 'auto' : 'default');
   }
   private launch(mode: string) {
     const { cwd, emit, resume, command } = this;
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-      '--permission-mode', mode, '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : [])];
+      '--permission-mode', mode, '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : []),
+      ...(this.opts.model ? ['--model', this.opts.model] : []), ...(this.opts.effort ? ['--effort', this.opts.effort] : [])];
     const child = this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
@@ -228,6 +231,6 @@ export class AcpAgent implements Agent {
   close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
-export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false): Agent {
-  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto) : new AcpAgent(cwd, emit, info.command, resume);
+export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false, opts: ModelOpts = {}): Agent {
+  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts) : new AcpAgent(cwd, emit, info.command, resume);
 }

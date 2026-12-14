@@ -27,7 +27,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; plan?: string; transcript?: string; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; plan?: string; transcript?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -420,9 +420,10 @@ export class Chat {
     let r = run;
     if (!r) {
       const made: Run = { agent: null as unknown as Agent, busy: false, before: null, idle: null };
-      let auto = true;
-      try { auto = readSettings().auto; } catch { /* the person's file is unreadable: the default, auto mode */ }
-      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto);
+      let auto = true, set = { model: '', effort: '' };
+      try { const s = readSettings(); auto = s.auto; set = s; } catch { /* the person's file is unreadable: the defaults, auto mode */ }
+      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto,
+        { model: c.model ?? set.model, effort: c.effort ?? set.effort });
       this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
       r = made;
     }
@@ -430,6 +431,15 @@ export class Chat {
     r.busy = true;
     r.before = head(this.dir);
     r.agent.send(text);
+    this.changed(c, true);
+  }
+  // The model and effort the conversation on screen runs with ('' is Claude Code's default). A running agent is shut
+  // down so the next message starts it again with the new choice and resumes the session; one mid-turn is left alone.
+  setModel(model: string, effort: string) {
+    const c = this.c;
+    if (!c || this.runs.get(c.id)?.busy) return;
+    c.model = /^[\w.\[\]-]*$/.test(model) ? model : ''; c.effort = /^(low|medium|high|xhigh|max)?$/.test(effort) ? effort : '';
+    if (this.runs.has(c.id)) this.closeRun(c.id);
     this.changed(c, true);
   }
   stop() { const r = this.c && this.runs.get(this.c.id); if (r?.busy) r.agent.stop(); }

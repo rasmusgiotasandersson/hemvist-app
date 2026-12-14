@@ -119,6 +119,14 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
             title={c?.items.length ? 'A conversation keeps its agent; start a new one to switch' : 'Which agent to talk to'}>
             {s.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
+          {s.agents.find(a => a.id === chosen)?.protocol === 'claude' && <>
+            <select value={c?.model ?? ''} disabled={s.busy} title="Which Claude model this conversation uses; a change applies from the next message" onChange={e => window.cp.chat.setModel(e.target.value, c?.effort ?? '')}>
+              <option value="">Model: default</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option>
+              {c?.model && !['opus', 'sonnet', 'haiku'].includes(c.model) && <option value={c.model}>{c.model}</option>}
+            </select>
+            <select value={c?.effort ?? ''} disabled={s.busy} title="How much effort Claude puts in: lower is faster and cheaper, higher is more thorough" onChange={e => window.cp.chat.setModel(c?.model ?? '', e.target.value)}>
+              <option value="">Effort: default</option>{['low', 'medium', 'high', 'xhigh', 'max'].map(x => <option key={x} value={x}>{x}</option>)}
+            </select></>}
           <span className="spacer" />
           {s.busy && !planWaits ? <button onClick={() => window.cp.chat.stop()}>Stop</button> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
         </div>

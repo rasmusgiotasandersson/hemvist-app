@@ -28,6 +28,7 @@ const api = {
   chat: {
     state: call('chat:state'),
     newConversation: call('chat:new'),
+    setModel: call('chat:model'),
     open: call('chat:open'),
     send: call('chat:send'),
     stop: call('chat:stop'),

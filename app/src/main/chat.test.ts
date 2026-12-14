@@ -244,3 +244,26 @@ test('a conversation is committed when it goes quiet, whether or not it is on sc
   expect(g('show', '--name-only', '--format=', 'HEAD').trim().split('\n').map(f => path.extname(f)).sort()).toEqual(['.json', '.md']);
   chat.close();
 });
+
+test('a conversation starts its agent with the model and effort chosen, and changing them restarts it with the session', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const started: { resume?: string; opts?: { model?: string; effort?: string }; emit: (e: AgentEvent) => void; closed: boolean }[] = [];
+  const fake = ((_i: AgentInfo, _c: string, emit: (e: AgentEvent) => void, resume?: string, _m?: string, _a?: boolean, opts?: { model?: string; effort?: string }): Agent => {
+    const a = { resume, opts, emit, closed: false }; started.push(a);
+    return { send: () => {}, stop: () => {}, answer: () => {}, close: () => { a.closed = true; } };
+  }) as typeof startAgent;
+  const chat = new Chat(dir, new Store(root), () => {}, 'p', fake, 60_000);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.setModel('haiku', 'low'); chat.send('quick one');
+  expect(started[0].opts).toEqual({ model: 'haiku', effort: 'low' });
+  started[0].emit({ kind: 'session', id: 's1' });
+  chat.setModel('haiku', 'low; rm -rf');                            // anything but a real effort is dropped
+  chat.setModel('opus', 'high');                                    // mid-turn: left alone
+  expect(started[0].closed).toBe(false);
+  started[0].emit({ kind: 'done', stop: 'end_turn' });
+  chat.setModel('opus', 'high');
+  expect(started[0].closed).toBe(true);
+  chat.send('now think hard');
+  expect(started[1]).toMatchObject({ resume: 's1', opts: { model: 'opus', effort: 'high' } });
+  chat.close();
+});

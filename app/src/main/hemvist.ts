@@ -176,6 +176,7 @@ function chatFor(e: Electron.IpcMainInvokeEvent) {
 }
 ipcMain.handle('chat:state', e => chatFor(e)?.state() ?? null);
 ipcMain.handle('chat:new', (e, agent: string) => chatFor(e)?.newConversation(String(agent)));
+ipcMain.handle('chat:model', (e, model: string, effort: string) => chatFor(e)?.setModel(String(model ?? ''), String(effort ?? '')));
 ipcMain.handle('chat:open', (e, id: string) => chatFor(e)?.open(String(id)));
 ipcMain.handle('chat:send', (e, text: string) => chatFor(e)?.send(String(text)));
 ipcMain.handle('chat:stop', e => chatFor(e)?.stop());

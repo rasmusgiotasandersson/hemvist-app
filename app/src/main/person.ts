@@ -21,12 +21,15 @@ const LINE = (on: boolean) => `- Eager execution: ${on ? 'on' : 'off'}. ${on
 
 // auto: whether conversations run in Claude Code's auto mode, where Claude Code's own safety check lets routine actions
 // go ahead and stops those it judges risky; off asks before each command and edit. On when the line is missing.
-export interface Settings { eager: boolean; auto: boolean; file: string; exists: boolean }
+export interface Settings { eager: boolean; auto: boolean; model: string; effort: string; file: string; exists: boolean }
+// Claude's model and effort for new conversations, as typed to Claude Code (an alias such as opus, or a full name); empty is Claude Code's default.
+const MODEL = /^\s*[-*+]\s*Claude model:\s*([\w.\[\]-]+)/im, EFFORT = /^\s*[-*+]\s*Claude effort:\s*(low|medium|high|xhigh|max)\b/im;
 
 export function readSettings(file = personFile()): Settings {
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   return { eager: (text ? EAGER.exec(text)?.[2].toLowerCase() : 'off') === 'on',
-    auto: (text ? AUTO.exec(text)?.[2].toLowerCase() : undefined) !== 'ask', file, exists: text !== null };
+    auto: (text ? AUTO.exec(text)?.[2].toLowerCase() : undefined) !== 'ask',
+    model: (text && MODEL.exec(text)?.[1]) || '', effort: (text && EFFORT.exec(text)?.[1].toLowerCase()) || '', file, exists: text !== null };
 }
 
 export function setEager(on: boolean, file = personFile()): Settings {
