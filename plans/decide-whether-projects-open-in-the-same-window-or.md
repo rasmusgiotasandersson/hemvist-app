@@ -44,4 +44,4 @@ Rasmus's feedback on the first version of this plan was "1". I read it as choosi
 
 ## Outcome
 
-Rasmus chose option 1, one window per project; no app code changed. `PROJECT.md` now states the behaviour and its reason in place of the open question, `AGENTS.md`'s preload was re-synced, the call is in `DECISIONS.md`, and the item moved to `DONE.md`. It turned out as planned. Option 3 (an opt-in to open in the current window) is left out; it can come back as its own item if the window count becomes a nuisance. Commits: claim 2d61f1d; the decision is the commit that adds this section.
+Rasmus chose option 1, one window per project; no app code changed. `PROJECT.md` now states the behaviour and its reason in place of the open question, `AGENTS.md`'s preload was re-synced, the call is in `DECISIONS.md`, and the item moved to `DONE.md`. It turned out as planned. Option 3 (an opt-in to open in the current window) is left out; it can come back as its own item if the window count becomes a nuisance. Commits: claim 8b666f5; the decision is the commit that adds this section.
