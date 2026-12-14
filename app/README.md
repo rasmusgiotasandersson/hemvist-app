@@ -1,6 +1,6 @@
 # Hemvist
 
-The desktop app for projects built from this template. It lists your projects, finds the ones already on your computer, and opens each in a window whose file tree, editor and overview (from its git history, its deliverables and its README) run inside the app. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
+The desktop app for projects that carry the kit. It lists your projects, finds the ones already on your computer, and opens each in a window whose file tree, editor and overview (from its git history, its deliverables and its README) run inside the app. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
 
 ## Run it from source
 

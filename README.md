@@ -51,7 +51,7 @@ The script turns that clone into a project. It checks that git, uv and an AI cod
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-What the script does to the clone: the reusable parts (the kit) stay in `.hemvist/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the template's own repository.
+What the script does to the clone: the reusable parts (the kit) stay in `.hemvist/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the upstream's own repository.
 
 If you clone an existing project on another machine, run `uv run .hemvist/bootstrap.py` once in it to enable its pre-commit hook.
 
@@ -59,7 +59,7 @@ The kit was developed and tested on macOS. Everything in it is standard-library 
 
 ## Keep it current, and improve it
 
-Each project stays on the kit version it was created from until you choose to move it. Run these from the project folder:
+The app keeps every project's kit at its upstream's latest version on its own (see [PROJECT.md](PROJECT.md), "Kit updates from the app, on their own"). Without the app, a project stays on the kit version it was created from until you move it. Run these from the project folder:
 
 ```bash
 uv run .hemvist/update.py            # take the upstream's latest version of the kit
@@ -69,7 +69,7 @@ uv run .hemvist/contribute.py        # send an improvement you made to .hemvist/
 
 `update.py` applies the changes between your version and the new one to `.hemvist/` and commits them as one commit in your log. Edits you made in `.hemvist/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The upstream's address and version are recorded in `.hemvist/upstream`.
 
-Improve the kit from inside a real project, when you notice something that should work better: change it in `.hemvist/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.hemvist/` with project files), then run `contribute.py`. It applies your `.hemvist/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it for someone to review and merge, so you need permission to push to the upstream's repo. For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
+Improve the kit from inside a real project, when you notice something that should work better: change it in `.hemvist/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.hemvist/` with project files), then run `contribute.py`. It applies your `.hemvist/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it, so you need permission to push to the upstream's repo; the branch is then merged into the upstream's base branch (an agent asked to contribute does that itself and reports the commit). For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
 
 ## What's in this repo
 
@@ -78,11 +78,12 @@ This repo is laid out as a project itself, and is the upstream of every project 
 | Path | Role |
 |---|---|
 | `.hemvist/AGENTS.md` | The process rules the agent follows, tool-agnostic. |
-| `.hemvist/scripts/` | `eval_tables.py` (deterministic table formulas), `links.py` (rename-safe link rewriting) and their tests. |
+| `.hemvist/scripts/` | `eval_tables.py` (deterministic table formulas), `links.py` (rename-safe link rewriting), `check_links.py` (finds broken links), `sync_agent_context.py` (keeps the rules copied into `AGENTS.md` current), `test_flow.py` (the whole workflow, end to end) and their tests. |
 | `.hemvist/deliverables.md` | The format of `deliverables.toml`, where a project declares what it produces. |
-| `.hemvist/githooks/` | Pre-commit: stale tables and failing tests block a commit, as does a commit that mixes `.hemvist/` with project files. |
+| `.hemvist/githooks/` | Pre-commit: broken links, stale tables and failing tests block a commit, as does a commit that mixes `.hemvist/` with project files. |
 | `.hemvist/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
-| `.hemvist/skeleton/` | Files each project owns (`PROJECT.md`, its `AGENTS.md`, `CLAUDE.md`), copied once. |
+| `.hemvist/modules/` | Optional working instructions a project adopts, such as `design`. |
+| `.hemvist/skeleton/` | Files each project owns (`PROJECT.md`, `PLAN.md`, `DONE.md`, `DECISIONS.md`, its `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `pyproject.toml`, `scratch/` and the files other agents read), copied once. |
 | `.hemvist/update.py`, `contribute.py` | Take kit changes into a project; send improvements back. |
 | `.hemvist/bootstrap.py`, `lib.py` | Wire a repo to the kit (run by `new_project.py`), and the helpers the scripts share. |
 | `app/` | The desktop app. |
