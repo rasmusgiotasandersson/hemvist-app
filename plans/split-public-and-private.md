@@ -9,7 +9,7 @@ New conversations here are already kept out of git. The earlier ones are still i
 ## What will change
 
 1. Create `hemvist-hq` beside this repository, with this repository as its upstream.
-2. Copy the conversations so far, and any private notes, into it and commit them there.
+2. Move every conversation so far (dev ones included, and the one in which the split was decided) and any private notes into it, and commit them there. Check that each arrived, and that they open in its Conversations view, before removing them here. Try whether one can still be continued from the new folder: Claude Code keeps its saved sessions per folder, so this may need the session files copied too.
 3. Save a full backup of this repository as it is now, history included.
 4. Read through the remaining documents, `brand/brand.md` especially, and move business material to `hemvist-hq`.
 5. Remove `transcripts/` from the whole history with `git filter-repo` (a tool that rewrites past commits), along with anything step 4 found that must leave the history too.
@@ -20,6 +20,7 @@ Publishing to GitHub is not part of this item.
 ## How it is checked
 
 - No file or commit message anywhere in the history holds the material moved out: search all of it for the terms found beforehand, and read the list of commit messages.
+- `hemvist-hq` holds as many conversations as this repository did.
 - Every other project takes a kit update cleanly with `.hemvist/update.py`.
 - The tests in [PROJECT.md, "Verifying a change"](../PROJECT.md#verifying-a-change) pass.
 
