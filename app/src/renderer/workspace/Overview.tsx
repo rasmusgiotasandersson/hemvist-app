@@ -467,7 +467,8 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
     <div className="itempage"><div className="ileft">
       <div className="vhead"><button onClick={() => a.view('work')} title="Back to the board">← Work</button><span className="grow" />
         {file && text !== null && <button onClick={() => a.go(file)} title={'Show ' + file + ' itself, to read or edit it'}>Show the plan file</button>}</div>
-      <h1><Inline text={parseItem(key).what} go={a.go} /></h1>
+      <h1><Inline text={gist(parseItem(key).what)} go={a.go} /></h1>
+      {parseItem(key).what.length > gist(parseItem(key).what).length + 1 && <p className="itemfull"><Inline text={parseItem(key).what} go={a.go} /></p>}
       <Meta text={key} go={a.go} />
       {!onBoard && <div className="go done"><span>This item is no longer on the board: it was done or dropped, here or outside the app.</span></div>}
       {away && <div className="go"><span>This item is being worked on outside the app: it is claimed in <code>PLAN.md</code> and its plan is below. Take it over to carry on here, in a conversation that starts from this plan.</span>
