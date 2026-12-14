@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-14** · Done · Navigation: the tree opens the path to the file you are on, and back/forward buttons walk the places you have been (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/navigation-tree-and-history.md)
 - **2026-12-14** · Done · Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app) · [plan](plans/decide-whether-projects-open-in-the-same-window-or.md) Decided: one window per project, as the app already does.
 - **2026-12-14** · Done · Let the person choose Claude Code's model and effort per conversation, with a default in `person.md` (agent, for Rasmus). → [plan](plans/choose-model-and-effort-per-conversation.md) Built for Claude Code; ACP agents (Codex, Gemini) keep their own default until their model option is tried.
 - **2026-12-14** · Done · Transparency by default: transcripts of conversations and meetings, and records like them, are committed to the repo unless marked sensitive (agent). → [PROJECT.md, "Transcripts are plain text in the project"](PROJECT.md#direction-a-desktop-app) · [plan](plans/transparency-by-default.md) Built for conversations; linked projects are under Later in `PLAN.md`, and meeting transcripts wait until something brings them in.

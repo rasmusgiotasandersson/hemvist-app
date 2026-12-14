@@ -130,6 +130,14 @@ async function loadTree(force) {
   if (!force && raw === treeJson) return;
   treeJson = raw;
   const el = $('#tree'); el.innerHTML = ''; render(JSON.parse(raw).children, el, 0);
+  if (reveal) { const row = el.querySelector('.row.sel'); if (row) { row.scrollIntoView({ block: 'nearest' }); reveal = false; } }
+}
+// Opening a file expands the folders above it in the tree and scrolls to its row, so the tree always shows where you are.
+let reveal = false;
+function revealInTree(p) {
+  const parts = p.split('/'); parts.pop();
+  for (let i = 1; i <= parts.length; i++) open.add(parts.slice(0, i).join('/'));
+  localStorage.setItem('open', JSON.stringify([...open])); reveal = true;
 }
 async function toggle(n) {
   open.has(n.path) ? open.delete(n.path) : open.add(n.path);
@@ -697,11 +705,30 @@ async function openFile(p) {
   await imagesReady; current = imageDoc = p; load(p, text);   // the path first: images resolve against it
   history.replaceState(null, '', '#' + p); applyEditable();
   $('#path').textContent = p; $('#status').textContent = ''; $('#rename').hidden = false; $('#delete').hidden = false;
-  loadTree(true); placeHandles();
+  revealInTree(p); visit({ file: p }); loadTree(true); placeHandles();
 }
 function moved(p) { // the server renamed the open file (an untitled note got its name, or a rename)
-  current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; loadTree(true);
+  for (const e of hist) if (e.file === current) e.file = p;
+  current = p; history.replaceState(null, '', '#' + p); $('#path').textContent = p; revealInTree(p); loadTree(true);
 }
+// Back and forward walk one history of the places you have opened: files, views and plan items' pages.
+const hist = []; let hpos = -1, replaying = false;
+function drawNav() { $('#back').disabled = hpos <= 0; $('#fwd').disabled = hpos >= hist.length - 1; }
+function visit(e) {
+  if (replaying) return;
+  if (hist[hpos] && JSON.stringify(hist[hpos]) === JSON.stringify(e)) return;
+  hist.length = hpos + 1; hist.push(e); hpos = hist.length - 1; drawNav();
+}
+async function step(d) {
+  const i = hpos + d; if (i < 0 || i >= hist.length) return;
+  hpos = i; replaying = true;
+  try { const e = hist[i]; if (e.file) await openFile(e.file); else { if (e.item) currentItem = e.item; await showView(e.view); } }
+  catch (err) { $('#status').textContent = 'could not go there'; }
+  finally { replaying = false; drawNav(); }
+}
+$('#back').onclick = () => step(-1); $('#fwd').onclick = () => step(1);
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === '[' || e.key === ']')) { e.preventDefault(); step(e.key === '[' ? -1 : 1); } });
+document.addEventListener('mouseup', e => { if (e.button === 3) step(-1); else if (e.button === 4) step(1); });
 // Notes (files under notes/) are committed to git when you finish editing them (Done, opening another file, closing the page)
 // and when you delete one. Autosaving while you write goes to disk only, never to git.
 const autocommit = () => localStorage.getItem('autocommit') !== 'off';
@@ -909,7 +936,7 @@ const go = href => /^[a-z][a-z0-9+.-]*:/i.test(href) ? window.open(href, '_blank
   : openFile(decodeURIComponent(href.split('#')[0]).replace(/^\.\//, '')).catch(() => { $('#status').textContent = 'link target not found'; });
 async function showView(v = 'overview') {
   if (v === 'chat') return showChat();
-  leaveChat(); lastView = v;
+  leaveChat(); lastView = v; visit({ view: v, item: v === 'item' ? currentItem : null });
   await save(true); await flushCommits();
   clearTimeout(timer); timer = null; dirty = false; editing = false; conflicted = false; current = null; currentView = v;
   for (const id of ['editor', 'codewrap', 'tools', 'views', 'conflict', 'front', 'empty']) $('#' + id).hidden = true;
@@ -946,7 +973,7 @@ const showOverview = () => showView('overview');
 let inChat = false, lastView = 'overview', lastFile = null, chatFocus = 0;
 async function showChat() {
   if (!inChat) { lastFile = current; await save(true); await flushCommits(); }
-  inChat = true; chatFocus++;
+  inChat = true; chatFocus++; visit({ view: 'chat' });
   $('#main').hidden = true; $('#convos').hidden = false; navSel('chat');
   renderConversations($('#convos'), go, closeChat, chatFocus);
 }

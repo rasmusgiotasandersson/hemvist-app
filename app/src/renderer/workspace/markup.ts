@@ -20,7 +20,7 @@ export default `<div id="side">
 </div>
 <div id="main">
   <div id="head">
-    <div class="grow"><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
+    <div class="grow"><button id="back" title="Back (⌘[)" aria-label="Back" disabled>←</button><button id="fwd" title="Forward (⌘])" aria-label="Forward" disabled>→</button><span id="path"></span><button id="rename" hidden>Rename</button><button id="delete" hidden title="Delete this file">Delete</button></div>
     <span id="status"></span>
     <span id="editing" hidden>Editing</span><button id="edit" hidden title="Start editing (or double-click the text)">✎ Edit</button><button id="revert" hidden>Revert</button><button id="cancel" hidden title="Undo everything since you pressed Edit, and stop editing">Cancel</button><button id="done" hidden title="Stop editing and keep your changes (Esc)">Done</button>
     <button id="viewbtn" title="How documents are shown: text size, alignment, width" aria-label="View settings" aria-expanded="false">Aa</button>
