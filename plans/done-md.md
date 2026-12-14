@@ -15,3 +15,7 @@ Finished work used to leave the repo: an item was removed from `PLAN.md` when do
 
 - `npm test` and `npm run typecheck` in `app/`: entries are read newest first and capped, older finished work still comes from git, and finishing a card writes `DONE.md` and keeps its plan file, in one commit.
 - `uv run .hemvist/scripts/test_flow.py`, since the skeleton changes.
+
+## Outcome
+
+Done on 2026-12-14. The kit's rule and starter `DONE.md` are in `de6af32`; the app, this repo's `DONE.md` and the docs in the commit that moved this item there. As planned, with one addition: the commit the board makes when a card is finished now writes several files through its own index (`PLAN.md` and `DONE.md`), and a `DONE.md` that git does not have yet is created from the kit's starter text. Older finished work, from before `DONE.md`, is still read from git and shown after it. `GET /api/plan/finished` takes a `limit` (default 40, at most 500), so the board caps what it fetches. Checked with `npm test` (two new tests and one changed) and `npm run typecheck`; the plan file of "Conversations live in the project", deleted under the old rule, came back with an Outcome section.

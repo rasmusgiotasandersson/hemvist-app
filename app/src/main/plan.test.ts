@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { addItem, editItem, finishedFromLog, moveItem, parsePlan, plan, removeItem } from './plan';
+import { DONE_HEAD, addDone, addItem, editItem, finishedFromDone, finishedFromLog, moveItem, parsePlan, plan, removeItem } from './plan';
 
 const items = (text: string) => Object.fromEntries(parsePlan(text).map(s => [s.name, s.items]));
 
@@ -90,4 +90,14 @@ describe('editing a card', () => {
     expect(editItem('## Next\n\n' + n + '\n', 'Decide it (Rasmus; the agent brings the options). → [a](a.md)', 'Decide it soon', 'agent'))
       .toBe('## Next\n\n1. Decide it soon (agent; the agent brings the options). → [a](a.md)\n');
   });
+});
+
+test('DONE.md: a finished item goes to the top of its entries, and reading takes the newest first, capped', () => {
+  const at = new Date(2026, 11, 14, 9).getTime();
+  const one = addDone('', 'First (agent). → [plan](plans/first.md)', 'done', at);
+  expect(one).toBe(DONE_HEAD + '\n- **2026-12-14** · Done · First (agent). → [plan](plans/first.md)\n');
+  const two = addDone(one, 'Second (Rasmus).', 'dropped', at);
+  expect(two.split('\n').filter(l => l.startsWith('- '))).toEqual(['- **2026-12-14** · Dropped · Second (Rasmus).', '- **2026-12-14** · Done · First (agent). → [plan](plans/first.md)']);
+  expect(finishedFromDone(two).map(f => [f.text, f.how])).toEqual([['Second (Rasmus).', 'dropped'], ['First (agent).', 'done']]);
+  expect(finishedFromDone(two, 1)).toHaveLength(1);
 });

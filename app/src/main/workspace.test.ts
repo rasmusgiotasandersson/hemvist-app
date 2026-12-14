@@ -184,16 +184,27 @@ describe('the Work board', () => {
     expect(fs.readFileSync(path.join(root, 'PLAN.md'), 'utf8')).toContain('1. Second (agent).\n2. First (agent).\n\n## Waiting on\n\n## Later\n\n- Old idea, edited elsewhere.\n');
     expect(git(root, 'status', '--porcelain')).toBe(' M PLAN.md\n');
   });
-  test('adding a card, then dropping one and finishing another: the board reads them back from git', async () => {
+  test('adding a card, then dropping one and finishing another: they move to the top of DONE.md, plan files kept', async () => {
     const root = repo();
     expect((await call(root, 'POST', '/api/plan/add', { section: 'Waiting on', what: 'Sign in.', who: 'Rasmus' })).json()).toMatchObject({ committed: true });
     expect((await call(root, 'GET', '/api/plan')).json()).toMatchObject({ user: 'Rasmus', sections: [{ name: 'Now' }, { name: 'Next' }, { name: 'Waiting on', items: ['Sign in (Rasmus).'] }, { name: 'Later' }] });
     await call(root, 'POST', '/api/plan/finish', { item: 'Old idea.', how: 'dropped' });
     await call(root, 'POST', '/api/plan/finish', { item: 'Build it (agent). → [plan](plans/build-it.md)', how: 'done' });
-    expect(fs.existsSync(path.join(root, 'plans/build-it.md'))).toBe(false);    // its plan file went with it
+    expect(fs.existsSync(path.join(root, 'plans/build-it.md'))).toBe(true);     // its plan file stays, for the record
     expect(git(root, 'status', '--porcelain')).toBe('');
+    const done = git(root, 'show', 'HEAD:DONE.md').split('\n').filter(l => l.startsWith('- '));
+    expect(done).toEqual([expect.stringMatching(/^- \*\*\d{4}-\d\d-\d\d\*\* · Done · Build it \(agent\)\. → \[plan\]\(plans\/build-it\.md\)$/), expect.stringMatching(/ · Dropped · Old idea\.$/)]);
     const f = (await call(root, 'GET', '/api/plan/finished')).json();
     expect(f.map((x: any) => [x.text, x.how])).toEqual([['Build it (agent).', 'done'], ['Old idea.', 'dropped']]);
+    expect((await call(root, 'GET', '/api/plan/finished?limit=1')).json()).toHaveLength(1);
     expect(git(root, 'log', '-1', '--format=%an')).toBe('Rasmus\n');
+  });
+  test('work finished before DONE.md, read from git, still shows beside what DONE.md holds', async () => {
+    const root = repo();
+    fs.writeFileSync(path.join(root, 'PLAN.md'), PLAN.replace('- Old idea.\n', ''));
+    git(root, 'commit', '-qam', 'Drop the old idea', '-m', 'Plan-Dropped: Old idea.');
+    await call(root, 'POST', '/api/plan/finish', { item: 'Second (agent).', how: 'done' });
+    const f = (await call(root, 'GET', '/api/plan/finished')).json();
+    expect(f.map((x: any) => [x.text, x.how]).sort()).toEqual([['Old idea.', 'dropped'], ['Second (agent).', 'done']]);
   });
 });

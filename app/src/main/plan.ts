@@ -126,10 +126,47 @@ export function removeItem(text: string, item: string) {
   return renumber(lines).join('\n');
 }
 
-// ── What left the board: read from git ─────────────────────────────────────────────────────────────────────────────
-// An item that leaves PLAN.md in a commit, and does not come back reworded in that commit or stand on the board
-// today, was done, or dropped when the commit says so in a "Plan-Dropped: <item>" trailer (the kit's rule).
+// ── What left the board: DONE.md, and git for what left before it ───────────────────────────────────────────────────
+// The kit's rule: a done or dropped item's line moves to the top of DONE.md, newest first, as
+// "- **<date>** · Done · <the item's line>" (or Dropped, then a sentence on why).
 export interface Finished { text: string; how: 'done' | 'dropped'; sha: string; when: number; subject: string }
+const ENTRY = /^[-*+]\s+\*\*(\d{4})-(\d{2})-(\d{2})\*\*\s+·\s+(Done|Dropped)\s+·\s+(.*)$/i;
+export const DONE_HEAD = `# DONE.md
+
+The work that has been finished or given up, newest first: each item's line as it stood in \`PLAN.md\`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in \`.hemvist/AGENTS.md\`.
+`;
+// The newest entries of DONE.md, at most `limit`, in the order the file has them (newest first).
+export function finishedFromDone(text: string, limit = 40): Finished[] {
+  const out: Finished[] = [];
+  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const m = ENTRY.exec(line);
+    if (!m) continue;
+    out.push({ text: itemKey(m[5].trim()), how: m[4].toLowerCase() === 'dropped' ? 'dropped' : 'done', sha: '', when: new Date(+m[1], +m[2] - 1, +m[3], 12).getTime(), subject: '' });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Puts an item's line at the top of DONE.md's entries, under its heading and introduction; a missing file starts
+// from the kit's.
+export function addDone(text: string, item: string, how: 'done' | 'dropped', when = Date.now()) {
+  const lines = split(text.trim() ? text : DONE_HEAD);
+  const entry = `- **${day(when)}** · ${how === 'done' ? 'Done' : 'Dropped'} · ${item.replace(/\s+/g, ' ').trim()}`;
+  let at = lines.findIndex(l => /^[-*+]\s/.test(l));
+  if (at < 0) {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    lines.push('', entry, '');
+  } else lines.splice(at, 0, entry);
+  return lines.join('\n');
+}
+// What left the board: DONE.md's entries first, then what git shows leaving PLAN.md before DONE.md held it.
+export function finished(fromDone: Finished[], fromLog: Finished[], limit = 40) {
+  const older = fromLog.filter(g => !fromDone.some(d => alike(d.text, g.text)));
+  return [...fromDone, ...older].sort((a, b) => b.when - a.when).slice(0, limit);
+}
+
+// An item that leaves PLAN.md in a commit, and does not come back reworded in that commit or stand on the board
+// today, was done, or dropped when the commit says so in a "Plan-Dropped: <item>" trailer (the kit's earlier rule).
 export function finishedFromLog(log: string, current: string[], limit = 40): Finished[] {
   const out: Finished[] = [];
   for (const chunk of log.split('\x1e').slice(1)) {

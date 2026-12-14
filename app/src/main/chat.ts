@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
-import { FINISHED_LOG, finishedFromLog, parsePlan } from './plan';
+import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, parsePlan, type Finished } from './plan';
 import { commitsTranscripts, readSettings } from './person';
 import { FOLDER, commitTranscript, excludeTranscripts, hasContent, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
@@ -66,7 +66,7 @@ ${item}
 
 Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
   ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
-  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the kit's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and when the item is done delete it in the same commit that removes the item from PLAN.md.`;
+  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the kit's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and keep it: when the item is done, add an Outcome section to it (what was actually done, how and why, what turned out differently, the commits) and move the item's line from PLAN.md to the top of DONE.md, as the kit's rules say, in the same commit.`;
 
 // Whether an item stands in Now with its plan file written: claimed, in the kit's sense. Who claimed it is for the
 // caller to say: an item no conversation here owns was claimed outside the app.
@@ -244,7 +244,7 @@ export class Chat {
     let text: string;
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return false; }
     const board = parsePlan(text).flatMap(x => x.items);
-    let changed = false, finished: ReturnType<typeof finishedFromLog> | null = null;
+    let changed = false, finished: Finished[] | null = null;
     for (const stored of this.store.list(this.dir)) {
       if (this.elsewhere(stored.id)) continue;       // its own copy of Hemvist keeps it in step
       const c = this.live.get(stored.id) ?? stored;
@@ -257,10 +257,15 @@ export class Chat {
       if (!waiting) continue;               // nothing waits on it: what the conversation says stays as it was
       if (this.runs.has(c.id)) this.closeRun(c.id);
       waiting.answer = 'No longer on the board';
-      finished ??= (() => { try { return finishedFromLog(execFileSync('git', FINISHED_LOG, { cwd: this.dir, stdio: 'pipe', maxBuffer: 64 << 20 }).toString(), board); } catch { return []; } })();
+      finished ??= (() => {
+        let done: Finished[] = [], log: Finished[] = [];
+        try { done = finishedFromDone(fs.readFileSync(path.join(this.dir, 'DONE.md'), 'utf8')); } catch { /* no DONE.md yet */ }
+        try { log = finishedFromLog(execFileSync('git', FINISHED_LOG, { cwd: this.dir, stdio: 'pipe', maxBuffer: 64 << 20 }).toString(), board); } catch { /* not a git repository */ }
+        return allFinished(done, log);
+      })();
       const f = finished.find(x => alike(x.text, item.text));
       c.items.push({ t: 'note', text: f
-        ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha} ${f.subject}), so its plan no longer waits for your go-ahead.`
+        ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha ? `${f.sha} ${f.subject}` : 'see DONE.md'}), so its plan no longer waits for your go-ahead.`
         : 'This item is no longer in PLAN.md, so its plan no longer waits for your go-ahead.' });
       c.updated = Date.now(); this.store.save(this.dir, c); this.record(c); changed = true;
     }
