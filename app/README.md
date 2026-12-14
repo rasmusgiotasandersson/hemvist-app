@@ -13,7 +13,7 @@ npm start
 
 `npm start` builds the app and runs the build; `npm run dev` runs it with the pages reloading as you edit them. `npm test` runs the unit tests and `npm run typecheck` checks the types.
 
-`npm run release` builds Hemvist as an app of its own, `Hemvist.app`, and installs it in `~/Applications`, replacing an earlier one (macOS only for now, unsigned, for this computer). That is the copy to use every day: it changes only when you run `release` again, so work on Hemvist never restarts the Hemvist you work in. The copy run from source (`npm run dev`, `npm start`) keeps its data in a folder of its own, `Hemvist Dev` beside the everyday `Hemvist` in the app data folder, starting from a copy of the everyday project list, so restarting it leaves the everyday app's conversations and running deliverables alone.
+`npm run release` builds Hemvist as an app of its own, `Hemvist.app`, and installs it in `~/Applications`, replacing an earlier one (macOS only for now, unsigned, for this computer). That is the copy to use every day: it changes only when you run `release` again, so work on Hemvist never restarts the Hemvist you work in. The copy run from source (`npm run dev`, `npm start`) keeps its data in a folder of its own, `Hemvist Dev` beside the everyday `Hemvist` in the app data folder, starting from a copy of the everyday project list, so restarting it leaves the everyday app's own state alone. Deliverables are the exception: they keep their browser storage and running records in the everyday folder, so one opened from the dev copy has the same data as from the everyday app.
 
 ## How it is put together
 
