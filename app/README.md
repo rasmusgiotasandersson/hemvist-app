@@ -21,8 +21,11 @@ It is TypeScript, built with electron-vite; the pages use React, and everything 
 
 - `src/main/`: the Electron main process, the only part that touches the disk or runs commands, and only for folders in the registry.
   - `index.ts`: the entry. It starts a deliverable's own process (`standalone.ts`) when launched with `--hemvist-deliverable=`, and the app (`hemvist.ts`) otherwise.
-  - `hemvist.ts`: the home window, one window per project, and the calls the pages may make.
+  - `hemvist.ts`: the home window, one window per project, and the calls the pages may make (the chat's among them).
   - `projects.ts`: the registry (`projects.json` in the app's data folder, or in `HEMVIST_DATA` when set), finding projects under the home folder by their `.hemvist/AGENTS.md` (or an older layout, `.soredia/` or `.template/`), and reading a project's state from git.
+  - `chat.ts`: the conversations: each one's items, saved session and state, the agent started for it and shut down when idle, the plan pages written ahead, and committing transcripts. `agents.ts` finds the agents the person has installed and talks to them (Claude Code's streaming mode, and ACP for the others); `claudeapp.ts` reads Claude app sessions into conversations; `transcript.ts` writes a conversation as markdown.
+  - `plan.ts` and `planlink.ts`: reading and changing `PLAN.md` and `DONE.md` for the board and keeping each item's link to its plan file; `decisions.ts` reads `DECISIONS.md`.
+  - `person.ts`: the person's own settings in `~/.config/hemvist/person.md`. `phone.ts`: handing a conversation to the Claude phone app.
   - `workspace.ts`: the workspace's backend: the tree, reading and saving files (refusing a save when the file changed since it was read), new files and notes, deleting, renaming, and committing notes. The page calls it as `/api/...` through the preload bridge; there is no server.
   - `kit.ts` and `python/kit_bridge.py`: one long-running Python process that runs the kit's own scripts (`eval_tables.py` for formula tables, `links.py` for renames and what links to a file), so the app and agents share one implementation.
   - `create.ts`: making a new project from an upstream (its kit, pinned, the starter files and one commit), built beside the destination and moved into place only when it has worked.
