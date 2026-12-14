@@ -18,7 +18,7 @@ It's open source and needs no account. Your files stay readable without the app.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
-- **A way of working that spreads.** The rules, scripts and checks live in a kit (`.hemvist/`) that each project carries, pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
+- **A way of working that spreads.** The rules, scripts and checks live in a kit, the `.hemvist/` folder that each project carries a copy of: the process rules, helper scripts, commit hook, slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about, and each copy is pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
 
 ## Before you start
 

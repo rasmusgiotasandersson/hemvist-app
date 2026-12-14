@@ -14,7 +14,7 @@ Rules that apply to this project only and add to the kit's. Keep process in `.he
 ### .hemvist/AGENTS.md
 # AGENTS.md (process)
 
-How to work in any project that carries this kit (`.hemvist/`). Project-specific rules live in the root `AGENTS.md`; what the project is about lives in `PROJECT.md`.
+How to work in any project that carries this kit (`.hemvist/`). The kit is the folder every project holds a copy of: the process rules (this file), the helper scripts, the commit hook, the slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about. Each project's copy is pinned to one version of its upstream, takes newer versions from it and sends improvements back. Project-specific rules live in the root `AGENTS.md`; what the project is about lives in `PROJECT.md`.
 
 ## How to work here
 
