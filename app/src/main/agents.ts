@@ -120,6 +120,10 @@ export class ClaudeAgent implements Agent {
         if (r.permission_suggestions?.length) options.push({ id: 'always', label: 'Always allow' });
         options.push({ id: 'deny', label: 'Deny' });
         emit({ kind: 'permission', id, title: toolTitle(r.display_name ?? r.tool_name, r.input), detail: r.description ?? r.decision_reason ?? '', options });
+      } else if (m.type === 'result' && m.is_error) {
+        // Claude Code answered with an error (a model it does not know, a limit reached, no sign-in): the person is told, not left waiting.
+        endText(); this.stopping = false;
+        emit({ kind: 'error', message: String(m.result || m.error || 'Claude Code reported an error without saying which.').slice(0, 600) });
       } else if (m.type === 'result') { endText(); const stop = this.stopping ? 'cancelled' : m.subtype === 'success' ? 'end_turn' : m.subtype; this.stopping = false; emit({ kind: 'done', stop }); }
     });
   }

@@ -29,7 +29,8 @@ export function readSettings(file = personFile()): Settings {
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   return { eager: (text ? EAGER.exec(text)?.[2].toLowerCase() : 'off') === 'on',
     auto: (text ? AUTO.exec(text)?.[2].toLowerCase() : undefined) !== 'ask',
-    model: (text && MODEL.exec(text)?.[1]) || '', effort: (text && EFFORT.exec(text)?.[1].toLowerCase()) || '', file, exists: text !== null };
+    model: ((text && MODEL.exec(text)?.[1]) || '').replace(/\.+$/, ''),   // "sonnet." at the end of a sentence is sonnet
+    effort: (text && EFFORT.exec(text)?.[1].toLowerCase()) || '', file, exists: text !== null };
 }
 
 export function setEager(on: boolean, file = personFile()): Settings {

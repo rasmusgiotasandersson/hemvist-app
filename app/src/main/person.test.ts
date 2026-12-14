@@ -42,3 +42,12 @@ test('agent permissions: auto unless the file says ask, and switching changes on
   expect(setAuto(true, f).auto).toBe(true);
   expect(fs.readFileSync(f, 'utf8')).toBe(before.replace('permissions: ask', 'permissions: auto'));
 });
+
+test('a model named at the end of a sentence is the model without the full stop', () => {
+  const f = tmp();
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, '# Me\n\n## Settings\n\n- Claude model: sonnet. Cheaper by default.\n- Claude effort: low.\n');
+  expect(readSettings(f)).toMatchObject({ model: 'sonnet', effort: 'low' });
+  fs.writeFileSync(f, '- Claude model: claude-sonnet-5-5\n');
+  expect(readSettings(f).model).toBe('claude-sonnet-5-5');
+});

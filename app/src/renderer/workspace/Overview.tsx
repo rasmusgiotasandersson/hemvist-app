@@ -434,6 +434,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
   const waiting = cards.find(i => !i.answer), answered = [...cards].reverse().find(i => i.answer);
   const asks = mine ? c!.items.find((i): i is Extract<ChatItem, { t: 'perm' }> => i.t === 'perm' && !i.answer) : undefined;
   const busy = mine && s!.busy;
+  const failure = mine ? [...c!.items].reverse().find((i): i is Extract<ChatItem, { t: 'note' }> => i.t === 'note' && !!i.error)?.text : undefined;   // an error that left the page empty
   return (
     <div className="itempage"><div className="ileft">
       <div className="vhead"><button onClick={() => a.view('work')} title="Back to the board">← Work</button><span className="grow" />
@@ -454,7 +455,7 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
         </div>
         : answered?.answer && answered.answer !== 'Feedback' && !/keep/i.test(answered.answer) ? <div className="go done"><span>{busy ? 'Working on it: ' : ''}{answered.answer}.</span></div> : null}
       {text !== null ? <div className="planbody"><Md text={text} go={a.go} /></div>
-        : <div className="hint">{!onBoard && !file ? 'No plan file was kept for this item.' : busy ? 'The agent is reading up on this item and writing its plan…'
+        : <div className="hint">{failure ? <span className="err">The agent could not start on this item: {failure}</span> : !onBoard && !file ? 'No plan file was kept for this item.' : busy ? 'The agent is reading up on this item and writing its plan…'
           : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
           : 'Opening the item’s conversation…'}</div>}
     </div>
