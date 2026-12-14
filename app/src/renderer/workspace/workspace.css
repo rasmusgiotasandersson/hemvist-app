@@ -408,3 +408,6 @@
   #overview .addform textarea { overflow:hidden; }
   #overview .lane .item .away { margin-top:6px; font-size:11.5px; color:var(--fg); display:flex; align-items:center; gap:6px; }
   #overview .lane .item .away::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); flex:none; }
+
+  /* Board cards show a short title: at most three lines, the rest on the item's page. */
+  #overview .lane .item .what { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }

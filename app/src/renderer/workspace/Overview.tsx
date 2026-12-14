@@ -207,14 +207,22 @@ function Item({ text, n, go, open, drag, edit, away }: { text: string; n: number
     <div className={'item' + (open ? ' opens' : '')} title={open ? 'Open this item: its plan and its conversation' : undefined} {...drag}
       onClick={e => { if (open && !(e.target as Element).closest('a, button')) open(text); }}>
       {edit && <button className="cardedit" title="Edit this card" onClick={e => { e.stopPropagation(); edit(); }}>✎</button>}
-      <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={parseItem(text).what} go={go} /></div>
-      <Meta text={text} go={go} />
+      <div className="what" title={plain(parseItem(text).what)}>{n > 0 && <span className="n">{n}</span>}<Inline text={gist(parseItem(text).what)} go={go} /></div>
+      <Meta text={text} go={go} compact />
       {away && <div className="away" title="Claimed in PLAN.md by an agent or person working outside this app">In progress outside the app</div>}
     </div>
   );
 }
-function Meta({ text, go }: { text: string; go: (href: string) => void }) {
+// A card's title is the gist of the item: its first sentence, cut at a word when it is still long. The whole text, and
+// the links, are on the item's page and in the tooltip.
+const plain = (t: string) => t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '');
+function gist(what: string) {
+  const m = /^(.*?[.:;])(\s|$)/.exec(what), first = (m ? m[1] : what).replace(/[.:;]$/, '');
+  return first.length > 110 ? first.slice(0, 110).replace(/\s+\S*$/, '') + '…' : first;
+}
+function Meta({ text, go, compact }: { text: string; go: (href: string) => void; compact?: boolean }) {
   const { who, note, link } = parseItem(text);
+  if (compact) return who ? <div className="meta"><span className={'who' + (isAgent(who) ? ' agent' : ' person')}>{who}</span></div> : null;
   return (who || link) ? <div className="meta">{who && <span className={'who' + (isAgent(who) ? ' agent' : ' person')}>{who}</span>}{note && <span className="note">{note}</span>}{link && <span className="to"><Inline text={link} go={go} /></span>}</div> : null;
 }
 
