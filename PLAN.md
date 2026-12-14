@@ -7,7 +7,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
-1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
+1. Split the public repository from the private `hemvist-hq` project and clear the conversations from this history, before anything is published (agent, on Rasmus's go). → [plan](plans/split-public-and-private.md)
+2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 
 ## Waiting on
 
