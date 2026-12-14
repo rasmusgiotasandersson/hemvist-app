@@ -33,6 +33,7 @@ const quote = (t: string) => t.trim().split('\n').map(l => l ? '> ' + l : '>').j
 export function transcriptMarkdown(c: Conversation, person: string, agent: string) {
   const item = c.items.find(i => i.t === 'item');
   const head = [`# ${c.title}`, '', `- Date: ${day(c.created)}`, `- Taking part: ${person || 'the person'}, ${agent}`];
+  if (c.source === 'claude-app') head.push('- From: the Claude app (Claude Code), brought in from its saved session');
   if (item?.t === 'item') {
     const plan = c.plan ?? planLink(item.text);
     head.push(`- Plan item: ${withoutPlanLink(item.text).split(/\s+→\s+/)[0]}${plan ? ` ([plan](../../${plan}))` : ''}`);

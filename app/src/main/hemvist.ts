@@ -199,6 +199,7 @@ app.whenReady().then(() => {
   registry = new Registry(path.join(app.getPath('userData'), 'projects.json'));
   runner = new Runner(registry, ui, app.getPath('userData'), ICON);
   chatStore = new Store(path.join(app.getPath('userData'), 'conversations'));
+  chatStore.claudeSessions = true;
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
     registry.adopt(discover());
     registry.data.scanned = true;

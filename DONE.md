@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-14** · Done · Bring the Claude app's sessions from this folder into the project's Conversations and transcripts (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/import-claude-app-sessions.md)
 - **2026-12-14** · Done · Conversation UX on par with chat apps: clear user and agent turns, rich-text rendering, standard input behaviour (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/conversation-ux-on-par.md)
 - **2026-12-14** · Done · Navigation: the tree opens the path to the file you are on, and back/forward buttons walk the places you have been (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/navigation-tree-and-history.md)
 - **2026-12-14** · Done · Decide whether projects open in the same window or new ones (Rasmus; the agent brings the options). → [PROJECT.md, "A project window is its workspace"](PROJECT.md#direction-a-desktop-app) · [plan](plans/decide-whether-projects-open-in-the-same-window-or.md) Decided: one window per project, as the app already does.

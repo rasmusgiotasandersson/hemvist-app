@@ -12,6 +12,7 @@ import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, parsePlan, type Finished } from './plan';
 import { readSettings } from './person';
+import { importSessions } from './claudeapp';
 import { FOLDER, commitTranscript, hasContent, keepEarlierLocal, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
@@ -27,7 +28,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; plan?: string; transcript?: string; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; plan?: string; transcript?: string; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -109,8 +110,25 @@ export class Store {
       try { const c = JSON.parse(fs.readFileSync(path.join(f, n), 'utf8')) as Conversation; return c?.id && Array.isArray(c.items) ? [c] : []; } catch { return []; }
     });
   }
+  // Set by the app: the Claude app's sessions from a project's folder are brought in as conversations (claudeapp.ts).
+  claudeSessions = false;
+  private seen = new Map<string, number>(); private lastImport = new Map<string, number>();
+  private importClaude(dir: string) {
+    if (!this.claudeSessions || Date.now() - (this.lastImport.get(dir) ?? 0) < 15000) return;
+    this.lastImport.set(dir, Date.now());
+    const have = this.read(dir), byId = new Map(have.map(c => [c.id, c]));
+    for (const c of importSessions(dir, have, this.seen)) {
+      const mine = byId.get(c.id);
+      if (mine) c.transcript = mine.transcript;
+      this.save(dir, c);
+      writeTranscript(dir, c, '', 'Claude');
+      // Committed once the session has been quiet for ten minutes, as the panel's own conversations are.
+      if (Date.now() - c.updated > 600000) void commitTranscript(dir, c.transcript!, c.title);
+    }
+  }
   list(dir: string): Conversation[] {
     this.adopt(dir);
+    this.importClaude(dir);
     return this.read(dir).sort((a, b) => b.updated - a.updated);
   }
   save(dir: string, c: Conversation) {
