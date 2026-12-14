@@ -23,7 +23,12 @@ Option 1 for what a smaller group should share, with one rule from option 3 for 
 
 Unchanged from the first proposal, whichever option: committed when the person leaves a conversation, not per message; transcripts written under the old default stay uncommitted; the policy is the project's rather than each person's setting.
 
+## Decided
+
+- Option 1 (Rasmus, 2026-12-14): a narrower group gets a linked project of its own, and transparency holds within every project.
+- Meeting recordings and transcripts are postponed until something brings them in; nothing for them is built yet.
+
 ## Needs deciding
 
-1. Which option: a linked project per narrower group (recommended), encryption in the repository, or outside git.
-2. Where a linked project lives: a sibling folder with its own repository (simplest, and works with any tool), or a folder inside the main one that its `.gitignore` excludes (one place to open, and the app shows both).
+1. When a conversation is committed. Until now (with the person's setting on) it was when the person leaves it: opens another conversation, starts a new one, or closes the window or the app. That kept the log to one commit per stretch of conversation, but only the conversation on screen is ever left, so one that carries on in the background after the person moves away goes uncommitted until it is opened and left again. Recommendation: commit when the conversation goes quiet, when its agent is shut down after ten idle minutes, and when the window or the app closes.
+2. Where a linked project lives, a sibling folder with its own repository or an ignored folder inside the main one; this can wait until linked projects are built.
