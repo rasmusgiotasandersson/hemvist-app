@@ -8,6 +8,7 @@ Rules that apply to this project only and add to the kit's. Keep process in `.he
 
 - This repo is the upstream of every project and is itself laid out as a project: everything reusable lives in `.hemvist/` (the kit), and the root holds this repo's own content (`README.md`, `new_project.py`, `PROJECT.md`, the app in `app/`). It has no `.hemvist/upstream`: its kit is the source. `.hemvist/` must stay generic; verify changes as described in [PROJECT.md](PROJECT.md) before committing.
 - Design work, Hemvist's own brand and identity included, follows the design module, [.hemvist/modules/design/design.md](.hemvist/modules/design/design.md). Its record is [brand/brand.md](brand/brand.md).
+- A change to what the app does lands with its description in the same commit: the user-facing behaviour in [app/WORKSPACE.md](app/WORKSPACE.md), a new file in `app/src/main/` in the list in [app/README.md](app/README.md) (a test fails without it), and a call Rasmus makes in conversation in `DECISIONS.md`. Counts, file lists and statuses are written in one document and linked from the others, not restated.
 
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
