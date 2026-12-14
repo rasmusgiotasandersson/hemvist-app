@@ -951,7 +951,7 @@ async function showView(v = 'overview') {
   $('#overview').classList.toggle('split', v === 'item');   // set with the content, so the view before never shows split
   currentItem = sameItem(plan, currentItem);
   viewData = { o, dl, plan, decisions, item: currentItem };
-  viewActions = { open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read };
+  viewActions = { finished: openFinished, open: d => d.kind === 'doc' ? openFile(d.open) : window.cp.deliverable(d.index), go, view: showView, chat: openItem, ask, read };
   planStat().then(m => { planMtime = m; }).catch(() => {});
   renderView($('#dash'), v, viewData, viewActions);
   // The README (or PROJECT.md when there is none) below the overview, read-only; Open takes you to the file itself.
@@ -995,6 +995,12 @@ async function openItem(item) {
   currentItem = item;
   await showView('item');
   await window.cp.chat.startItem(item);
+}
+// A finished card opens the same page, with the plan kept for it and its conversation if there is one; no agent is started.
+async function openFinished(item) {
+  currentItem = item;
+  await showView('item');
+  await window.cp.chat.openItem(item);
 }
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') { e.preventDefault(); inChat ? closeChat() : showChat(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && inChat && $('#jump').hidden && !e.defaultPrevented) closeChat(); });

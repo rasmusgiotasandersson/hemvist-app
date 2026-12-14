@@ -238,6 +238,40 @@ export class Chat {
       this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null; });
     } catch { /* not watchable: changes from elsewhere show on the next refresh */ }
   }
+  // Plans in advance: every card in Now and Next that has no plan yet gets its conversation started in the background,
+  // one at a time, so its plan is written by the time the person opens the card. What is on screen stays where it was.
+  // Items that already have a plan file, a conversation, or a claim from outside the app are left alone.
+  private preparing = new Set<string>();
+  private prepareTimer: NodeJS.Timeout | null = null;
+  startPreparing() {
+    if (this.prepareTimer) return;
+    this.prepareTimer = setInterval(() => this.prepareNext(), 4000);
+    this.prepareTimer.unref();
+    this.prepareNext();
+  }
+  prepareNext() {
+    for (const id of this.preparing) if (!this.runs.get(id)?.busy) this.preparing.delete(id);
+    if (this.preparing.size || !this.agents.length) return;
+    let text: string;
+    try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return; }
+    const known = this.store.list(this.dir);
+    for (const sec of parsePlan(text)) {
+      if (sec.name !== 'Now' && sec.name !== 'Next') continue;
+      for (const item of sec.items) {
+        const file = planLink(item), key = withoutPlanLink(item);
+        if (file && fs.existsSync(path.join(this.dir, file))) continue;
+        if (known.some(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key))) continue;
+        const shown = this.c;
+        if (shown && !shown.items.length) this.c = null;       // an empty conversation on screen would be reused for the item
+        const r = this.startItem(item);
+        const made = this.c;
+        if (r === 'started' && made) this.preparing.add(made.id);
+        this.c = shown && shown.id !== made?.id ? this.get(shown.id) ?? shown : made;
+        this.push(this.state());
+        return;                                                // one at a time
+      }
+    }
+  }
   // Whether another copy of Hemvist runs this conversation; it is then read-only here.
   private elsewhere(id: string) { return !this.live.has(id) && this.holds.elsewhere(id); }
   private get planFile() { return path.join(this.dir, 'PLAN.md'); }
@@ -395,6 +429,12 @@ export class Chat {
     c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
     this.send(itemBrief(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
     return 'started';
+  }
+  // Opens the conversation an item already has, if any: for a finished item, whose page shows its kept plan and never starts an agent.
+  openItem(item: string) {
+    const file = planLink(item), key = withoutPlanLink(item);
+    const had = this.store.list(this.dir).find(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key));
+    if (had) this.open(had.id);
   }
   // plans/<item>.md, or with a number added when another item's plan already has that name.
   private freePlanFile(item: string) {

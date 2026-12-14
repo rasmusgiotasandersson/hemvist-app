@@ -267,3 +267,22 @@ test('a conversation starts its agent with the model and effort chosen, and chan
   expect(started[1]).toMatchObject({ resume: 's1', opts: { model: 'opus', effort: 'high' } });
   chat.close();
 });
+
+test('cards in Now and Next get their plans started in the background, one at a time, leaving the screen where it was', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- First thing (agent).\n\n## Next\n\n1. Second thing (Rasmus).\n\n## Waiting on\n\n- Third thing (Rasmus).\n\n## Later\n\n- Fourth thing.\n');
+  store.save(dir, { id: 'on-screen', agent: 'claude', title: 'x', created: 1, updated: 1, items: [{ t: 'user', text: 'hi' }] });
+  const sent: string[] = [];
+  const fake = ((_i: AgentInfo, _c: string, _e: (e: AgentEvent) => void): Agent => ({ send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as any).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude' }];
+  chat.prepareNext();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('First thing');
+  expect(chat.state().conversation?.id).toBe('on-screen');
+  // the first one's agent is still busy: the next waits its turn
+  chat.prepareNext();
+  expect(sent).toHaveLength(1);
+  chat.close();
+});

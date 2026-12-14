@@ -175,6 +175,7 @@ function chatFor(e: Electron.IpcMainInvokeEvent) {
     const wc = e.sender;
     c = new Chat(dir, chatStore, s => { if (!wc.isDestroyed()) wc.send('chat:state', s); }, displayName(dir));
     chats.set(dir, c);
+    c.startPreparing();     // the plans of the cards in Now and Next are written ahead, one at a time
   }
   return c;
 }
@@ -184,6 +185,7 @@ ipcMain.handle('chat:model', (e, model: string, effort: string) => chatFor(e)?.s
 ipcMain.handle('chat:open', (e, id: string) => chatFor(e)?.open(String(id)));
 ipcMain.handle('chat:send', (e, text: string) => chatFor(e)?.send(String(text)));
 ipcMain.handle('chat:stop', e => chatFor(e)?.stop());
+ipcMain.handle('chat:open-item', (e, item: string) => chatFor(e)?.openItem(String(item)));
 ipcMain.handle('chat:start-item', (e, item: string, takeOver?: boolean) => chatFor(e)?.startItem(String(item), !!takeOver));
 ipcMain.handle('chat:to-phone', e => chatFor(e)?.toPhone());
 ipcMain.handle('chat:from-phone', e => chatFor(e)?.fromPhone());

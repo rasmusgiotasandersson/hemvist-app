@@ -123,17 +123,16 @@
   #overview .rlabel button { padding:2px 9px; font-size:12px; }
   #ov-readme .ProseMirror { min-height:0; }
   #overview .planhead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; } #overview .planhead button { font-size:12px; padding:3px 9px; }
-  #overview .lanes { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)) minmax(0, .9fr); gap:10px; align-items:start; }
-  #overview .lanes.shut { grid-template-columns:repeat(4, minmax(0, 1fr)) 38px; }
+  /* A kanban board: fixed-width columns side by side, scrolling sideways when they do not all fit. */
+  #overview .lanes { display:flex; gap:14px; align-items:flex-start; overflow-x:auto; padding:2px 2px 16px; margin:0 -2px; scroll-padding:0 12px; }
   /* Columns by the room the board has, not the window: the sidebar takes its share first. */
   #overview { container-type:inline-size; }
-  @container (max-width: 880px) { #overview .lanes { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-  @container (max-width: 480px) { #overview .lanes { grid-template-columns:1fr; } }
-  #overview .lane { background:var(--side); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
+  #overview .lane { flex:0 0 300px; width:300px; background:var(--side); border:1px solid var(--line); border-radius:12px; padding:12px; min-width:0; }
+  #overview .lane.finished.shut { flex-basis:44px; width:44px; }
   #overview .lane.now { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent-soft); }
-  #overview .lane h3 { display:flex; justify-content:space-between; font-size:12px; font-weight:650; margin:0 0 8px; } #overview .lane h3 span { color:var(--muted); font-weight:500; font-variant-numeric:tabular-nums; }
+  #overview .lane h3 { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; margin:0 2px 10px; } #overview .lane h3 span { color:var(--muted); font-weight:500; font-variant-numeric:tabular-nums; }
   #overview .lane .items { display:flex; flex-direction:column; gap:8px; }
-  #overview .lane .item { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.45; box-shadow:0 1px 2px rgba(0,0,0,.06); overflow-wrap:anywhere; }
+  #overview .lane .item { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px 13px; font-size:13px; line-height:1.45; box-shadow:0 1px 2px rgba(0,0,0,.06); overflow-wrap:anywhere; }
   #overview .lane.now .item { border-color:var(--accent-soft); }
   #overview .lane .item .n { display:inline-block; min-width:18px; margin-right:6px; font:600 11px var(--mono); color:var(--muted); }
   #overview .lane .item .meta { display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:6px; font-size:11.5px; color:var(--muted); }

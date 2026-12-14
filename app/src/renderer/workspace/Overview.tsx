@@ -204,10 +204,10 @@ function parseItem(text: string) {
 const isAgent = (who?: string) => !!who && /^(the )?agent\b/i.test(who.trim());
 function Item({ text, n, go, open, drag, edit, away }: { text: string; n: number; go: (href: string) => void; open?: (item: string) => void; drag?: React.HTMLAttributes<HTMLDivElement>; edit?: () => void; away?: boolean }) {
   return (
-    <div className={'item' + (open ? ' opens' : '')} title={open ? 'Open this item: its plan and its conversation' : undefined} {...drag}
+    <div className={'item' + (open ? ' opens' : '')} title={plain(parseItem(text).what)} {...drag}
       onClick={e => { if (open && !(e.target as Element).closest('a, button')) open(text); }}>
       {edit && <button className="cardedit" title="Edit this card" onClick={e => { e.stopPropagation(); edit(); }}>✎</button>}
-      <div className="what" title={plain(parseItem(text).what)}>{n > 0 && <span className="n">{n}</span>}<Inline text={gist(parseItem(text).what)} go={go} /></div>
+      <div className="what">{n > 0 && <span className="n">{n}</span>}<Inline text={gist(parseItem(text).what)} go={go} /></div>
       <Meta text={text} go={go} compact />
       {away && <div className="away" title="Claimed in PLAN.md by an agent or person working outside this app">In progress outside the app</div>}
     </div>
@@ -265,7 +265,7 @@ function AddCard({ section, user, done }: { section: string; user: string; done:
 // The project's PLAN.md as a kanban board: Now, Next (in order), Waiting on and Later, and a folded column of what
 // left it, done or dropped, read from git. Cards are dragged between columns and within one; dropping one on Done or
 // Dropped takes it off. Each change is written to PLAN.md and committed at once, so the file stays the board's source.
-function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go: (href: string) => void; chat?: (item: string) => void; refresh?: () => void }) {
+function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & { user?: string }; go: (href: string) => void; chat?: (item: string) => void; finished?: (item: string) => void; refresh?: () => void }) {
   const [sections, setSections] = useState(plan.sections);
   const [finished, setFinished] = useState<Finished[] | null>(null);   // null until read from git
   const [drag, setDrag] = useState<string | null>(null);
@@ -347,13 +347,13 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
             <h3>Done<span>{done.length || ''}</span>{!drag && <button className="fold" title="Fold away" onClick={toggle}>‹</button>}</h3>
             <div className={'zone' + (over?.to === 'done' ? ' over' : '')} {...zone('done')}>
               {drag ? <div className="dropzone">Drop here when it's done</div> : null}
-              <div className="items">{done.map(f => <FinishedCard key={f.text + f.when} f={f} go={go} />)}</div>
+              <div className="items">{done.map(f => <FinishedCard key={f.text + f.when} f={f} go={go} open={openDone} />)}</div>
               {!drag && finished && !done.length && <div className="hint">Drag a card here when it's done.</div>}
             </div>
             <h3 className="sub">Dropped<span>{dropped.length || ''}</span></h3>
             <div className={'zone' + (over?.to === 'dropped' ? ' over' : '')} {...zone('dropped')}>
               {drag ? <div className="dropzone">Drop here to drop it</div> : null}
-              <div className="items">{dropped.map(f => <FinishedCard key={f.text + f.when} f={f} go={go} />)}</div>
+              <div className="items">{dropped.map(f => <FinishedCard key={f.text + f.when} f={f} go={go} open={openDone} />)}</div>
               {!drag && finished && !dropped.length && <div className="hint">Work given up on, without doing it.</div>}
             </div>
           </>}
@@ -362,10 +362,11 @@ function Board({ plan, go, chat, refresh }: { plan: Plan & { user?: string }; go
     </>
   );
 }
-function FinishedCard({ f, go }: { f: Finished; go: (href: string) => void }) {
+function FinishedCard({ f, go, open }: { f: Finished; go: (href: string) => void; open?: (item: string) => void }) {
   return (
-    <div className={'item ' + f.how} title={f.subject ? `${f.sha} ${f.subject}` : undefined}>
-      <div className="what"><Inline text={parseItem(f.text).what} go={go} /></div>
+    <div className={'item ' + f.how + (open ? ' opens' : '')} title={plain(parseItem(f.text).what) + (f.subject ? `\n\n${f.sha} ${f.subject}` : '')}
+      onClick={e => { if (open && !(e.target as Element).closest('a, button')) open(f.text); }}>
+      <div className="what"><Inline text={gist(parseItem(f.text).what)} go={go} /></div>
       <div className="meta"><span>{shortAgo(f.when)}</span>{f.sha && <code>{f.sha}</code>}</div>
     </div>
   );
@@ -374,7 +375,7 @@ function FinishedCard({ f, go }: { f: Finished; go: (href: string) => void }) {
 type Manifest = { items: Deliverable[]; manifest: boolean; error?: string };
 export type View = 'overview' | 'work' | 'item' | 'decisions' | 'deliverables' | 'chat';
 export interface ViewData { o: Summary; dl: Manifest; plan: Plan; decisions: Decisions; item?: string }
-export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; ask: (text: string, agent: string) => void; read: (file: string) => Promise<string | null> }
+export interface Actions { open: (d: Deliverable) => void; go: (href: string) => void; view: (v: View) => void; chat?: (item: string) => void; finished?: (item: string) => void; ask: (text: string, agent: string) => void; read: (file: string) => Promise<string | null> }
 
 // A view's heading, with the file it is drawn from one click away: every view is a view of files.
 function Head({ title, file, go, children }: { title: string; file?: string; go: (href: string) => void; children?: React.ReactNode }) {
@@ -409,7 +410,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
 }
 
 function WorkView({ d, a }: { d: ViewData; a: Actions }) {
-  return <><Head title="Work" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} refresh={() => a.view('work')} /></>;
+  return <><Head title="Work" file={d.plan.exists ? 'PLAN.md' : undefined} go={a.go} /><Board plan={d.plan} go={a.go} chat={a.chat} finished={a.finished} refresh={() => a.view('work')} /></>;
 }
 
 // A plan item's own page, in two halves: on the left the item, its plan as the agent last presented it (kept in
@@ -450,11 +451,11 @@ function ItemView({ d, a }: { d: ViewData; a: Actions }) {
         </div>
         : answered?.answer && answered.answer !== 'Feedback' && !/keep/i.test(answered.answer) ? <div className="go done"><span>{busy ? 'Working on it: ' : ''}{answered.answer}.</span></div> : null}
       {text !== null ? <div className="planbody"><Md text={text} go={a.go} /></div>
-        : <div className="hint">{busy ? 'The agent is reading up on this item and writing its plan…'
+        : <div className="hint">{!onBoard && !file ? 'No plan file was kept for this item.' : busy ? 'The agent is reading up on this item and writing its plan…'
           : mine && c!.items.some(i => i.t === 'text') ? 'No plan file for this item yet: what the agent has said so far is in the chat.'
           : 'Opening the item’s conversation…'}</div>}
     </div>
-    <div className="iright">{mine ? <Thread s={s!} go={a.go} onPage /> : <div className="cempty">{away ? 'No conversation here: the work on this item is happening outside the app.' : 'Opening the item’s conversation…'}</div>}</div>
+    <div className="iright">{mine ? <Thread s={s!} go={a.go} onPage /> : <div className="cempty">{away ? 'No conversation here: the work on this item is happening outside the app.' : !onBoard ? 'No conversation about this item is kept in this project.' : 'Opening the item’s conversation…'}</div>}</div>
     </div>
   );
 }
