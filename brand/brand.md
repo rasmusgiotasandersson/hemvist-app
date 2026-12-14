@@ -20,7 +20,7 @@ The brand and visual identity of Hemvist, worked through the design module ([.he
 - Note and knowledge apps (Obsidian, Notion, Logseq): neutral greys, a system font, one purple or blue accent, minimal to the point of anonymous.
 - Developer tools (Nimbalyst and other agent desktop apps): dark, monospace, terminal green or electric blue.
 
-The app as it stands already sits on the AI default: an indigo accent (#4a5fcf, #8aa4ff in dark mode), navy dark mode, and the system font throughout. Its warm off-white background (#fbfaf7) is the one choice that already points somewhere of its own.
+When this brief was written (10 December 2026) the app already sat on the AI default: an indigo accent (#4a5fcf, #8aa4ff in dark mode), navy dark mode, and the system font throughout. Its warm off-white background (#fbfaf7) is the one choice that already points somewhere of its own.
 
 **Neighbours it must not be mistaken for.** Obsidian (a vault of notes), Notion (a team wiki), the AI labs' always-on agents (Grok Bot, dots, Claude Cowork, Gemini Spark), OpenClaw, and Operator by Concept.
 
@@ -102,7 +102,7 @@ Checked so far: npm free; hemvist.ai and hemvist.dev show no DNS, while hemvist.
 
 ## Directions
 
-Three directions, each a rendered board in `brand/directions/`, sharing Rasmus's palette territory (forest green, pastel beige, a little steel blue) and the rounded, quiet shapes, and each betting on a different signature element. Every text colour pair passes WCAG AA contrast (the accessibility guidelines' minimum for body text, 4.5:1), checked with the module's `contrast.py`; the results are on each board.
+Three directions, A to C, were drawn first, and a fourth, D, followed from the responses to them; each is a rendered board in `brand/directions/`, sharing Rasmus's palette territory (forest green, pastel beige, a little steel blue) and the rounded, quiet shapes, and each betting on a different signature element. Every text colour pair passes WCAG AA contrast (the accessibility guidelines' minimum for body text, 4.5:1), checked with the module's `contrast.py`; the results are on each board.
 
 - **A, Cabin** ([cabin.html](directions/cabin.html)): oat paper, dark forest green, a book serif (Newsreader) for headings and the wordmark, a humanist sans (Source Sans 3) for the interface. Warmest; risks reading as old-fashioned or as a writing app.
 - **B, Lake** ([lake.html](directions/lake.html)): birch white, lake blue and moss, one grotesque (Hanken Grotesk) throughout and monospace (JetBrains Mono) for paths and versions. Most technological; risks sliding back toward the developer-tool default, with less of the green.
