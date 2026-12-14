@@ -21,12 +21,18 @@ const waitsForYou = (s: ChatState) => !!s.conversation?.items.some(i => (i.t ===
 const working = (s: ChatState) => s.busy && !waitsForYou(s);
 const STATE = { working: ' · working', waiting: ' · waiting for you', idle: '', elsewhere: ' · in another Hemvist' } as const;
 
+// Copy a message's text; shown on hover.
+function Copy({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return <button className="copy" title="Copy" aria-label="Copy message" onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? 'Copied' : 'Copy'}</button>;
+}
+
 const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
 // onPage: the thread sits beside its item's page, which holds the go-ahead, so the plan card only points to it.
 function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void; plan?: string; onPage?: boolean }) {
   switch (it.t) {
-    case 'user': return <div className="cu">{it.text}</div>;
-    case 'text': return <div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>;
+    case 'user': return <div className="cmsg user"><div className="cu">{it.text}</div><Copy text={it.text} /></div>;
+    case 'text': return <div className="cmsg agent"><div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>{!it.open && <Copy text={it.text} />}</div>;
     case 'tool': return <Tools calls={[it]} />;
     case 'perm': return (
       <div className="cp">
@@ -90,7 +96,12 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   const [agent, setAgent] = useState('');
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
   const c = s.conversation;
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [c?.id, c?.items.length, c?.items.at(-1)]);
+  const body = useRef<HTMLDivElement>(null), stick = useRef(true), [away_, setAway] = useState(false);
+  // Follow the newest message, unless you have scrolled up to read: then a button takes you back down.
+  const onScroll = () => { const b = body.current!; const near = b.scrollHeight - b.scrollTop - b.clientHeight < 80; stick.current = near; setAway(!near); };
+  useEffect(() => { stick.current = true; setAway(false); }, [c?.id]);
+  useEffect(() => { if (stick.current) end.current?.scrollIntoView({ block: 'end' }); }, [c?.id, c?.items.length, c?.items.at(-1)]);
+  useEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 220) + 'px'; } }, [text]);
   useEffect(() => { if (focus) box.current?.focus(); }, [focus]);
   if (!s.agents.length) return <div className="thread"><div className="cempty">{NO_AGENT}</div></div>;
   const chosen = agent || c?.agent || s.agents[0]?.id || '';
@@ -99,20 +110,22 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   const send = () => { if (!text.trim() || (s.busy && !planWaits) || away || elsewhere) return; window.cp.chat.send(text); setText(''); };
   return (
     <div className="thread">
-      <div className="cbody"><div className="cin">
+      <div className="cbodywrap"><div className="cbody" ref={body} onScroll={onScroll}><div className="cin">
         {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, and committed when it goes quiet, so everyone on the project can read it.</div>}
         {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
           : <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}
         <div ref={end} />
       </div></div>
+      {away_ && <button className="tolatest" onClick={() => { stick.current = true; end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }}>↓ Latest</button>}
+      </div>
       {elsewhere && !away && <div className="cphone"><span>Another copy of Hemvist on this computer is running this conversation. It shows here as it goes; write to it there.</span></div>}
       {away && <div className="cphone">
         <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
       <div className="cfoot"><div className="cin">
-        <textarea ref={box} value={text} rows={3} disabled={away || elsewhere} placeholder={away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={1} disabled={away || elsewhere} placeholder={away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}

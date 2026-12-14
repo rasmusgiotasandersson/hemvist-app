@@ -1,7 +1,9 @@
 // The project window's views, drawn from the project's files: the overview, the work (PLAN.md as a board, and a
 // page for each item), the decision log and the deliverables. Each view links to the file it shows, so the files stay the place things live.
 // The README below it, and switching between overview and files, stay in workspace.ts for now.
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Children, Fragment, useEffect, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
@@ -165,32 +167,25 @@ export function Inline({ text, go }: { text: string; go: (href: string) => void 
   return <>{parts}</>;
 }
 
-// The agent's markdown, as elements and never as HTML: paragraphs, headings, lists, code blocks, and inline links, code and bold.
+// Markdown as elements and never as HTML, rendered by react-markdown with GitHub's extras (tables, task lists,
+// strikethrough, bare addresses as links). Links go through `go`, so a project file opens in the workspace; code blocks get a copy button.
+function CodeBlock({ children }: { children?: React.ReactNode }) {
+  const [done, setDone] = useState(false);
+  const code = Children.toArray(children)[0] as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
+  const text = String(code?.props?.children ?? '').replace(/\n$/, '');
+  const lang = /language-(\S+)/.exec(code?.props?.className ?? '')?.[1];
+  return (
+    <div className="codeblock">
+      <div className="cbtop"><span>{lang ?? ''}</span><button onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? 'Copied' : 'Copy'}</button></div>
+      <pre>{children}</pre>
+    </div>);
+}
 export function Md({ text, go }: { text: string; go: (href: string) => void }) {
-  const blocks: React.ReactNode[] = [];
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length;) {
-    const l = lines[i];
-    if (/^```/.test(l)) {
-      const body: string[] = [];
-      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) body.push(lines[i]);
-      i++;
-      blocks.push(<pre key={blocks.length}>{body.join('\n')}</pre>);
-    } else if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
-      const items: string[] = [], ordered = /^\s*\d/.test(l);
-      for (; i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i]); i++) items.push(lines[i].replace(/^\s*([-*+]|\d+[.)])\s+/, ''));
-      const L = ordered ? 'ol' : 'ul';
-      blocks.push(<L key={blocks.length}>{items.map((t, k) => <li key={k}><Inline text={t} go={go} /></li>)}</L>);
-    } else if (/^#{1,6}\s/.test(l)) {
-      blocks.push(<h4 key={blocks.length}><Inline text={l.replace(/^#+\s*/, '')} go={go} /></h4>); i++;
-    } else if (!l.trim()) i++;
-    else {
-      const para: string[] = [];
-      for (; i < lines.length && lines[i].trim() && !/^(```|#{1,6}\s|\s*([-*+]|\d+[.)])\s+)/.test(lines[i]); i++) para.push(lines[i]);
-      blocks.push(<p key={blocks.length}>{para.map((t, k) => <span key={k}>{k > 0 && <br />}<Inline text={t} go={go} /></span>)}</p>);
-    }
-  }
-  return <>{blocks}</>;
+  return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+    a: ({ href = '', children }) => <a href={href} title={href} onClick={e => { e.preventDefault(); go(href); }}>{children}</a>,
+    pre: CodeBlock,
+    table: ({ children }) => <div className="tablewrap"><table>{children}</table></div>,
+  }}>{text}</ReactMarkdown>;
 }
 
 // A plan item in the kit's line format, "What it is (who holds it). → links": what it is, who holds it with any note

@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Conversation UX on par with chat apps: clear user and agent turns, rich-text rendering, standard input behaviour (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/conversation-ux-on-par.md)
 - Bring the Claude app's sessions from this folder into the project's Conversations and transcripts (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/import-claude-app-sessions.md)
 
 ## Next
