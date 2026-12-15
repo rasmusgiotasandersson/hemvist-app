@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-16** · Done · Split the public repository from the private `hemvist-hq` project and clear the conversations from this history, before anything is published (agent, on Rasmus's go). → [plan](plans/split-public-and-private.md)
 - **2026-12-15** · Done · Shorten the ten-minute rules: commit a conversation about 60 seconds after its last activity and shut its agent down after about 5 minutes, instead of ten for both (Rasmus). → [plan](plans/shorten-the-ten-minute-rules-commit-a-conversation.md)
 - **2026-12-14** · Done · Decide where Hemvist's page lives: GitHub under Rasmus's account, or Rasmus's personal domain (Rasmus; the agent brings the options). → [brand/brand.md, "Where the page lives"](brand/brand.md#where-the-page-lives) Decided: GitHub under Rasmus's account, to begin with. [plan](plans/decide-where-hemvists-page-lives.md)
 - **2026-12-14** · Done · Bring the Claude app's sessions from this folder into the project's Conversations and transcripts (agent; Rasmus's feedback of 2026-12-14). → [plan](plans/import-claude-app-sessions.md)
