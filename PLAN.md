@@ -14,9 +14,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Waiting on
 
-- Install Codex and sign in, so its ACP adapter can be tried too (Rasmus).
-- Classify work by reach: project-specific, module or kit, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet).
-- Shorten the ten-minute rules: commit a conversation about 60 seconds after its last activity and shut its agent down after about 5 minutes, instead of ten for both (Rasmus; proposal of 2026-12-14, not decided).
+- Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
+- Classify work by reach: project-specific, module or kit, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
 
 ## Later
 
