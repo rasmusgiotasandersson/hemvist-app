@@ -245,6 +245,26 @@ test('a conversation is committed when it goes quiet, whether or not it is on sc
   chat.close();
 });
 
+test('a conversation is committed soon after its turn ends, while its agent is still running, and never mid-turn', async () => {
+  const dir = project();
+  const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@t', ...a], { cwd: dir }).toString();
+  g('commit', '-q', '--allow-empty', '-m', 'start');
+  let emit: (e: AgentEvent) => void = () => {}, closed = false;
+  const fake = ((_i: AgentInfo, _d: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: () => {}, stop: () => {}, answer: () => {}, close: () => { closed = true; } }; }) as typeof startAgent;
+  process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'T'; process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@t';
+  const chat = new Chat(dir, new Store(), () => {}, 'p', fake, 60_000, 30);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('Hello');
+  emit({ kind: 'text', text: 'Hi.' });
+  await new Promise(r => setTimeout(r, 200));                       // mid-turn: nothing committed
+  expect(g('log', '--format=%s')).toBe('start\n');
+  emit({ kind: 'done', stop: 'end_turn' });
+  await new Promise(r => setTimeout(r, 400));                       // quiet for the commit delay, agent not yet shut down
+  expect(g('log', '-1', '--format=%s')).toBe('Add conversation: Hello\n');
+  expect(closed).toBe(false);
+  chat.close();
+});
+
 test('a conversation starts its agent with the model and effort chosen, and changing them restarts it with the session', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
   const started: { resume?: string; opts?: { model?: string; effort?: string }; emit: (e: AgentEvent) => void; closed: boolean }[] = [];

@@ -132,8 +132,8 @@ export class Store {
       if (mine) c.transcript = mine.transcript;
       this.save(dir, c);
       writeTranscript(dir, c, '', 'Claude');
-      // Committed once the session has been quiet for ten minutes, as the panel's own conversations are.
-      if (Date.now() - c.updated > 600000) void commitTranscript(dir, c.transcript!, c.title);
+      // Committed once the session has been quiet as long as the panel's own conversations are.
+      if (Date.now() - c.updated > COMMIT_QUIET_MS) void commitTranscript(dir, c.transcript!, c.title);
     }
   }
   list(dir: string): Conversation[] {
@@ -202,7 +202,9 @@ export class Holds {
 // A conversation's agent while it runs: started when a message is sent, kept while it works or waits on a permission
 // prompt, and shut down by the app once it has sat idle (its turn done, or a plan waiting for the go-ahead) for a
 // while. The conversation's memory is its saved session, so the next message resumes it; nobody has to close anything.
-interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS.Timeout | null }
+interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS.Timeout | null; commit?: NodeJS.Timeout | null }
+// How long a conversation sits quiet before it is committed, and before its idle agent is shut down (PROJECT.md, "Chat design").
+export const COMMIT_QUIET_MS = 60_000, AGENT_IDLE_MS = 5 * 60_000;
 
 // The chat for one project window: its conversations, any number of them running at once, the one on screen, and
 // what the page is sent.
@@ -222,7 +224,7 @@ export class Chat {
   private watcher: fs.FSWatcher | null = null;
   private seen: NodeJS.Timeout | null = null;
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
-              private start: typeof startAgent = startAgent, private idleMs = 10 * 60_000) {
+              private start: typeof startAgent = startAgent, private idleMs = AGENT_IDLE_MS, private commitMs = COMMIT_QUIET_MS) {
     this.holds = new Holds(dir);
     // Transcripts: those written while the app kept them on this computer stay there; the rest are committed. Each
     // conversation gets one if it has none (moved in from the app's data folder), and one left uncommitted when the
@@ -368,7 +370,7 @@ export class Chat {
     try { writeTranscript(this.dir, c, this.person, this.agents.find(a => a.id === c.agent)?.name ?? c.agent); } catch { /* a transcript that cannot be written never stops the conversation */ }
   }
   private save(c: Conversation) { this.store.save(this.dir, c); if (c.transcript) this.dirty.add(c.id); }
-  // A conversation is committed when it goes quiet: when its agent is shut down after sitting idle, and, for every
+  // A conversation is committed when it goes quiet: a minute after its agent finishes a turn or presents a plan, when the agent is shut down, and, for every
   // conversation changed since, when the window or the app closes. One commit per stretch of conversation, never one
   // per message, whichever conversation is on screen. Commits run one at a time.
   private quiet(id: string, closing = false) {
@@ -392,7 +394,7 @@ export class Chat {
   }
   private closeRun(id: string) {
     const r = this.runs.get(id);
-    if (r) { if (r.idle) clearTimeout(r.idle); r.agent.close(); this.runs.delete(id); }
+    if (r) { if (r.idle) clearTimeout(r.idle); if (r.commit) clearTimeout(r.commit); r.agent.close(); this.runs.delete(id); }
     if (this.phoneId !== id) { this.live.delete(id); this.holds.release(id); }
   }
   // Shuts an idle agent down after a while; sending, answering or a new turn cancels it.
@@ -401,8 +403,11 @@ export class Chat {
     if (!r) return;
     if (r.idle) clearTimeout(r.idle);
     r.idle = setTimeout(() => { this.closeRun(id); this.quiet(id); this.push(this.state()); }, this.idleMs);
+    // The conversation is committed sooner than the agent is shut down: other clones can have it while the agent still waits.
+    if (r.commit) clearTimeout(r.commit);
+    r.commit = setTimeout(() => { r.commit = null; this.quiet(id); }, Math.min(this.commitMs, this.idleMs));
   }
-  private awake(r: Run) { if (r.idle) { clearTimeout(r.idle); r.idle = null; } }
+  private awake(r: Run) { if (r.idle) { clearTimeout(r.idle); r.idle = null; } if (r.commit) { clearTimeout(r.commit); r.commit = null; } }
   // A fresh conversation, with the agent asked for, else the one the current conversation uses. An empty current
   // conversation is reused rather than left behind. Whatever else is running carries on.
   newConversation(agent: string) {
