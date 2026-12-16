@@ -1,5 +1,5 @@
 // Conversations started from plan items.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -336,4 +336,33 @@ test('a plan page edited by hand is mentioned to the agent with the next message
   chat.send('And now?');
   expect(sent[1]).toBe('And now?');
   chat.close();
+});
+
+test('agents at work move no row and leave the selection alone; only the person writing does', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const emits: ((e: AgentEvent) => void)[] = [];
+  const fake = ((_info: AgentInfo, _cwd: string, emit: (e: AgentEvent) => void): Agent => {
+    emits.push(emit);
+    return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} };
+  }) as typeof startAgent;
+  let now = 1000;
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => ++now);
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('first');
+  const one = chat.state().conversation!.id;
+  chat.newConversation('claude'); chat.send('second');
+  const two = chat.state().conversation!.id;
+  const order = () => chat.state().list.map(x => x.id);
+  emits[0]({ kind: 'text', text: 'still at it' });
+  expect(order()).toEqual([two, one]);
+  expect(chat.state().conversation!.id).toBe(two);
+  emits[0]({ kind: 'done', stop: 'end_turn' });
+  chat.open(one);
+  expect(order()).toEqual([two, one]);                           // looking moves nothing either
+  chat.send('more');
+  expect(order()).toEqual([one, two]);
+  chat.close();
+  clock.mockRestore();
 });

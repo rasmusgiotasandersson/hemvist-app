@@ -206,6 +206,9 @@ interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS
 // How long a conversation sits quiet before it is committed, and before its idle agent is shut down (PROJECT.md, "Chat design").
 export const COMMIT_QUIET_MS = 60_000, AGENT_IDLE_MS = 5 * 60_000;
 
+// When the person last wrote in a conversation; its start, if they haven't.
+const lastSaid = (c: Conversation) => c.items.reduce((t, i) => i.t === 'user' && i.at ? Math.max(t, i.at) : t, c.created);
+
 // The chat for one project window: its conversations, any number of them running at once, the one on screen, and
 // what the page is sent.
 export class Chat {
@@ -358,7 +361,8 @@ export class Chat {
     const c = this.c;
     return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy, elsewhere: !!c && this.elsewhere(c.id),
       phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
-      list: list.map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
+      // Ordered by the person's own last message, so an agent at work never moves a row from under them.
+      list: list.sort((a, b) => lastSaid(b) - lastSaid(a)).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
   }
   private person: string | null = null;
   // Writes the conversation's transcript, naming it the first time it has something said in it.

@@ -280,6 +280,10 @@
   .clrow { display:flex; flex-direction:column; gap:1px; padding:6px 9px; border-radius:7px; cursor:pointer; min-width:0; }
   .clrow:hover { background:var(--hover); } .clrow.sel { background:var(--accent); color:var(--on-accent); }
   .clrow .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; } .clrow .m { font-size:11.5px; color:var(--muted); } .clrow.sel .m { color:inherit; opacity:.8; }
+  .clrow .st { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; box-sizing:border-box; color:var(--accent); }
+  .clrow .st.working { border:1.5px solid currentColor; border-right-color:transparent; animation:spin .9s linear infinite; }
+  .clrow .st.waiting { background:currentColor; } .clrow.sel .st { color:inherit; }
+  @media (prefers-reduced-motion:reduce) { .clrow .st.working { animation:none; } }
   .cmain { flex:1; min-width:0; display:flex; flex-direction:column; min-height:0; }
   .cmain .chead { background:var(--bg); padding:8px 20px; }
   .ctitle { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

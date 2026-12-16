@@ -158,7 +158,7 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   );
 }
 
-// The Conversations view: the conversations, newest first, beside the open one. Close (or Esc, or ⌘J) returns to where you were.
+// The Conversations view: the conversations, the one you last wrote in first, beside the open one. Close (or Esc, or ⌘J) returns to where you were.
 function ConversationsView({ go, close, focus }: { go: (href: string) => void; close: () => void; focus: number }) {
   const s = useChat();
   if (!s) return null;
@@ -174,7 +174,7 @@ function ConversationsView({ go, close, focus }: { go: (href: string) => void; c
         <div className="clrows">
           {c && !s.list.some(x => x.id === c.id) && <div className="clrow sel"><span className="t">{c.title}</span><span className="m">not started</span></div>}
           {s.list.map(x => <div key={x.id} className={'clrow' + (x.id === c?.id ? ' sel' : '')} onClick={() => pick(x.id)} title={x.title}>
-            <span className="t">{x.title}</span><span className="m">{s.agents.find(a => a.id === x.agent)?.name ?? x.agent} · {ago(x.updated)}{STATE[x.state]}</span>
+            <span className="t">{(x.state === 'working' || x.state === 'waiting') && <span className={'st ' + x.state} aria-hidden="true" />}{x.title}</span><span className="m">{s.agents.find(a => a.id === x.agent)?.name ?? x.agent} · {ago(x.updated)}{STATE[x.state]}</span>
           </div>)}
           {!s.list.length && !c && <div className="cempty">No conversations yet.</div>}
         </div>

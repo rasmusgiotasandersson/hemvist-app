@@ -5,7 +5,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
-- The Conversations list holds still while agents work, and shows which ones are working (agent). → [plan](plans/conversation-list-holds-still.md)
 
 ## Next
 
