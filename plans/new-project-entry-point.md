@@ -86,3 +86,20 @@ A new project opened any other way, such as one made with `new_project.py`, star
 
 - The wizard begins when starting a new project; a fresh installation opens on the normal home screen.
 - Pressing **Get started** is the go-ahead: the agent asks its first question with no further click, which spends a few tokens of your agent subscription.
+
+## Outcome
+
+Built as planned, on the branch `new-project-wizard`, then rebased onto `master`.
+
+- The kit: the starter `PROJECT.md` is a title and an empty heading, the interview is in `.hemvist/interview.md`, the starter plan has no interview card (commits 3f1e6be, 8f800a7, 2a128ff).
+- The app: the full-window **New project** screen, the empty home screen, the first conversation, **Skip for now** and **Finish setting up** (21f44a2); the "used Hemvist before?" question and the tour, revertible alone (b5d3768).
+
+Checked by the app's tests and type check, and by walking through the running app on empty test data with Claude on Sonnet, then by greeting `claude` in a project made with `new_project.py`, which asked what the project was about.
+
+What turned out differently: the first conversation hides the agent and model pickers. The interview instructions now give the line format for plan cards, because the agent's first cards did not show who holds them on the board.
+
+Noticed along the way, and left as it was:
+
+- The write-up in the first conversation shows file changes as diffs, as the kit's rules ask, which is a lot for someone new.
+- Three kit update tests in `kitupdate.test.ts` fail on this computer on `master` too: their throwaway projects have no `.gitignore`, so Python's cache folder counts as an uncommitted change. They pass with `PYTHONDONTWRITEBYTECODE=1`.
+- `test_flow.py` passes only when run from a branch named `master`.

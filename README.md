@@ -12,7 +12,7 @@ It's open source and needs no account. Your files stay readable without the app.
 
 ## What you get
 
-- **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is an interview: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
+- **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is a conversation: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
 - **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. The rules are plain `AGENTS.md`, the convention most coding agents read (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot, Antigravity and others), so you aren't tied to one tool.
 - **A desktop app for your projects.** It lists them (finding the ones already on your computer), shows each one's activity from git, and opens it in a workspace: a file tree, a markdown editor where typing `##` and a space makes a heading, one-click notes that name themselves from what you write, and links between documents that survive renames. The tree shows the project exactly as it is on disk, dotfiles included. What the project produces, such as an app or a report, opens from its overview, in a window of its own. The app is in [app/](app/README.md); everything else works without it.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
@@ -37,7 +37,7 @@ Check with `git --version` and `uv --version` in a new terminal window (PowerShe
 
 ## Start a project
 
-In the desktop app, **New project** on the home view asks for a name, a folder and the upstream, which is this repo unless you name another, and makes the project in one step.
+In the desktop app, **New project** on the home view asks for a name and a folder (and, under Advanced, the upstream, which is this repo unless you name another), makes the project, and opens it on a first conversation with your agent.
 
 Without the app, clone this repo under your project's name, then run the script inside it. The commands are the same on every OS. For a project called `my-project`:
 
@@ -47,7 +47,7 @@ cd my-project
 uv run new_project.py
 ```
 
-The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. Then open the project in the app, or start your agent in the folder and answer its questions.
+The script turns that clone into a project. It checks that git, uv and an AI coding agent are installed (and tells you where to get any that are missing), then asks you to confirm. Then open the project in the app, or start your agent in the folder and say hello.
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 

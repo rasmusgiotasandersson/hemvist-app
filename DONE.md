@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-16** · Done · A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
 - **2026-12-16** · Done · Rewrite the opening of `PROJECT.md`, which the overview shows as the project's summary and which is out of date (agent). → [plan](plans/rewrite-project-summary.md)
 - **2026-12-16** · Done · A conversation takes only its own claims and commits, not those of other sessions working in the project (agent). → [plan](plans/conversation-takes-only-its-own-claims.md)
 - **2026-12-16** · Done · The Conversations list holds still while agents work, and shows which ones are working (agent). → [plan](plans/conversation-list-holds-still.md)
