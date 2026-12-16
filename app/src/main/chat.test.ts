@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Chat, Holds, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
+import { mergeCopy } from './copies';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
 test('a plan item that already has a conversation reopens it instead of starting another', () => {
@@ -48,6 +49,74 @@ test("the plan's link goes on the item's line, after its other links, once", () 
   expect(planLink('Second (Rasmus). → [plan](plans/second.md)')).toBe('plans/second.md');
   expect(withoutPlanLink('First (agent). → [PROJECT.md](PROJECT.md#x) · [plan](plans/first.md)')).toBe('First (agent). → [PROJECT.md](PROJECT.md#x)');
 });
+
+test("the go-ahead claims the item and makes its working copy, where the agent resumes; its commits are listed once, transcripts stay in the project", async () => {
+  const dir = fs.realpathSync(project()), kit = path.resolve(__dirname, '..', '..', '..', '.hemvist');
+  Object.assign(process.env, { GIT_AUTHOR_NAME: 'T', GIT_COMMITTER_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_EMAIL: 't@t' });
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' });
+  git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  fs.mkdirSync(path.join(dir, '.hemvist/scripts'), { recursive: true });
+  fs.copyFileSync(path.join(kit, 'lib.py'), path.join(dir, '.hemvist/lib.py'));
+  fs.copyFileSync(path.join(kit, 'scripts/task.py'), path.join(dir, '.hemvist/scripts/task.py'));
+  const item = 'Build it (agent).';
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), `# PLAN.md\n\n## Now\n\n## Next\n\n1. ${item}\n`);
+  fs.writeFileSync(path.join(dir, '.gitignore'), '__pycache__/\n');
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'start');
+  const started: { cwd: string; resume?: string; sent: string[]; closed: boolean; mark?: string; emit: (e: AgentEvent) => void }[] = [];
+  const fake = ((_i: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, _m?: string, _a?: boolean, _o?: unknown, mark?: string): Agent => {
+    const a = { cwd, resume, emit, mark, sent: [] as string[], closed: false }; started.push(a);
+    return { send: t => { a.sent.push(t); }, stop: () => {}, answer: () => {}, close: () => { a.closed = true; } };
+  }) as typeof startAgent;
+  const chat = new Chat(dir, new Store(), () => {}, 'p', fake);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.startItem(item);
+  expect(started[0].cwd).toBe(dir);                               // planning happens in the project's folder
+  started[0].emit({ kind: 'session', id: 's1' });
+  started[0].emit({ kind: 'tool', id: 't', title: 'ExitPlanMode', status: 'running' });
+  started[0].emit({ kind: 'plan', id: 'p1', plan: '# Build it' });
+  chat.answer('p1', 'go');
+  expect(chat.state().busy).toBe(true);                           // while the copy is made
+  await vi.waitFor(() => expect(started).toHaveLength(2), { timeout: 20000 });
+  const wc = path.join(dir, '.worktrees', 'build-it');
+  expect(started[0].closed).toBe(true);
+  expect(chat.state().conversation!.items.find(i => i.t === 'tool')).toMatchObject({ status: 'done' });
+  expect(started[1]).toMatchObject({ cwd: wc, resume: 's1' });
+  expect(started[1].sent[0]).toMatch(/working copy/);
+  expect(git(dir, 'log', '-1', '--format=%s')).toBe('Claim: Build it\n');
+  expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual(['PLAN.md', 'plans/build-it.md']);
+  expect(fs.readFileSync(path.join(wc, 'PLAN.md'), 'utf8')).toMatch(/## Now\n\n- Build it \(agent\)\. → \[plan\]\(plans\/build-it\.md\)/);
+
+  const work = (file: string, message: string) => {
+    fs.writeFileSync(path.join(wc, file), message);
+    git(wc, 'add', file);
+    execFileSync('git', ['commit', '-q', '-m', message], { cwd: wc, env: { ...process.env, GIT_REFLOG_ACTION: started.at(-1)!.mark } });
+  };
+  const listed = () => chat.state().conversation!.items.flatMap(i => i.t === 'commit' ? [i.subject] : []);
+  work('one', 'first');
+  started[1].emit({ kind: 'done', stop: 'end_turn' });
+  expect(listed()).toEqual(['first']);
+  chat.send('more');
+  work('two', 'second');
+  started[1].emit({ kind: 'done', stop: 'end_turn' });
+  expect(listed()).toEqual(['first', 'second']);
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'main moves on');
+  chat.send('rebase');
+  execFileSync('git', ['rebase', '-q', 'main'], { cwd: wc, env: { ...process.env, GIT_REFLOG_ACTION: started.at(-1)!.mark } });
+  started[1].emit({ kind: 'done', stop: 'end_turn' });
+  expect(listed()).toEqual(['first', 'second']);                   // new names, same commits
+
+  expect(chat.state().conversation!.transcript).toBeTruthy();
+  expect(fs.existsSync(path.join(dir, chat.state().conversation!.transcript!))).toBe(true);
+  expect(fs.existsSync(path.join(wc, 'transcripts'))).toBe(false);
+  expect(chat.releaseCopy('build-it')).toBe(true);
+  expect(started[1].closed).toBe(true);
+  const r = await mergeCopy(dir, 'build-it');
+  expect(r.ok, r.output).toBe(true);
+  expect(fs.existsSync(wc)).toBe(false);
+  chat.send('after the merge');
+  expect(started.at(-1)).toMatchObject({ cwd: dir, resume: 's1' });
+  chat.close();
+}, 60000);
 
 test('conversations run side by side; an idle agent is shut down by itself and the next message resumes its session', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));

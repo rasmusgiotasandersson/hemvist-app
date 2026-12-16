@@ -146,20 +146,22 @@ async function commitNow(root: string, given: string[]) {
 // the change committed at once, with the person as its author. Only this change goes in: it is applied to the
 // committed files too and committed through an index of its own, so another session's uncommitted edits to them, and
 // anything staged, stay as they were. The pre-commit hook still runs. An item's plan file stays (the kit's rule).
-async function changePlan(root: string, changes: Record<string, (text: string) => string>, message: string) {
+// A file in `whole` is committed as it is on disk (an item's plan file, new to git when its item is claimed).
+export async function changePlan(root: string, changes: Record<string, (text: string) => string>, message: string, whole: string[] = []) {
   const job = commitQueue.then(async () => {
     const files = Object.keys(changes);
     const read = (f: string) => { const p = path.join(root, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
     const now = Object.fromEntries(files.map(f => [f, read(f)]));
     const next = Object.fromEntries(files.map(f => [f, changes[f](now[f])]));     // throws when the item is gone: nothing is written
-    if (files.every(f => next[f] === now[f])) return { committed: false, reason: '' };   // dropped back where it was
+    if (!whole.length && files.every(f => next[f] === now[f])) return { committed: false, reason: '' };   // dropped back where it was
     // What each file becomes on top of its committed version, so uncommitted edits to it are never swept in. A file
     // git does not have yet starts empty, unless one is already on disk, uncommitted.
     const committedNext: Record<string, string | null> = {}, was: Record<string, string> = {};
     for (const f of files) {
       const head = await git(root, 'show', `HEAD:${f}`);
       was[f] = head.code ? '' : (await git(root, 'rev-parse', `HEAD:${f}`)).stdout.trim();
-      if (!head.code) { try { committedNext[f] = changes[f](head.stdout); } catch { committedNext[f] = null; } }
+      if (whole.includes(f)) committedNext[f] = next[f];
+      else if (!head.code) { try { committedNext[f] = changes[f](head.stdout); } catch { committedNext[f] = null; } }
       else committedNext[f] = fs.existsSync(path.join(root, f)) ? null : changes[f]('');
     }
     for (const f of files) if (next[f] !== now[f]) fs.writeFileSync(path.join(root, f), next[f]);
@@ -176,6 +178,7 @@ async function changePlan(root: string, changes: Record<string, (text: string) =
         blobs[f] = (await run('git', ['-C', root, 'hash-object', '-w', blobFile])).stdout.trim();
         await run('git', ['-C', root, 'update-index', '--add', '--cacheinfo', `100644,${blobs[f]},${f}`], undefined, env);
       }
+      if (!(await run('git', ['-C', root, 'diff', '--cached', '--quiet'], undefined, env)).code) return { committed: true };   // already so
       const r = await run('git', ['-C', root, 'commit', '-q', '-m', message], undefined, env);
       if (r.code) {
         const lines = (r.stdout + r.stderr).trim().split('\n').filter(l => l.trim());
@@ -196,7 +199,8 @@ async function changePlan(root: string, changes: Record<string, (text: string) =
 const whatOf = (item: string) => item.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').slice(0, 60);
 const sectionOf = (s: unknown): SectionName => { const n = SECTIONS.find(x => x === s); if (!n) throw new HttpError(400, 'no such section'); return n; };
 
-export async function handle(root: string, kit: Kit, method: string, url: string, body: string | null): Promise<Reply> {
+// `release` shuts down the app's agents in a working copy before it is merged and removed (copies.ts).
+export async function handle(root: string, kit: Kit, method: string, url: string, body: string | null, release?: (copy: string) => boolean): Promise<Reply> {
   const u = new URL(url, 'http://workspace');
   const q = Object.fromEntries(u.searchParams);
   const route = `${method} ${u.pathname}`;
@@ -245,7 +249,7 @@ export async function handle(root: string, kit: Kit, method: string, url: string
       }
       case 'GET /api/copies': return json(200, await copies(root));      // working copies (git worktrees) made by the kit's task.py
       case 'GET /api/copies/diff': { const d = await copyDiff(root, String(q.name ?? '')); return d === null ? json(404, { error: 'no such working copy' }) : text(d); }
-      case 'POST /api/copies/merge': return json(200, await mergeCopy(root, String(JSON.parse(body!).name ?? '')));
+      case 'POST /api/copies/merge': return json(200, await mergeCopy(root, String(JSON.parse(body!).name ?? ''), release));
       case 'GET /api/decisions': return json(200, decisions(root));
       case 'GET /api/file': return text(readText(safe(root, q.path)));
       case 'GET /api/stat': return json(200, { mtime: mtime(safe(root, q.path)) });

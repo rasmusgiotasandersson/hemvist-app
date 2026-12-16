@@ -1,7 +1,8 @@
 // A project's working copies: the second folders (git worktrees) the kit's `task.py` makes for work that runs beside
 // other work, each on a branch `task/NAME`. NAME is the item's plan file without `.md`, so a copy and its card find each
 // other. The board shows a copy that is ahead of the main branch as ready for review, with its diff and a Merge button;
-// merging runs the kit's own `task.py finish --merge`, so the app and agents share one implementation.
+// merging runs the kit's own `task.py finish --merge`, so the app and agents share one implementation. A copy merged here
+// is removed with `task.py drop`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -19,6 +20,19 @@ export interface MergeResult { ok: boolean; output: string; stage?: 'rebase' | '
 const run = (cmd: string, args: string[], cwd: string) => new Promise<{ code: number; stdout: string; stderr: string }>(res =>
   execFile(cmd, args, { cwd, maxBuffer: 64 << 20 }, (e, stdout, stderr) => res({ code: e ? (typeof (e as any).code === 'number' ? (e as any).code : 1) : 0, stdout: String(stdout), stderr: String(stderr) })));
 const git = (root: string, ...a: string[]) => run('git', ['-C', root, ...a], root);
+
+// The working copy a plan item's work runs in, named after its plan file, when there is one.
+export function copyFolder(root: string, plan: string | undefined): string | null {
+  if (!plan) return null;
+  const folder = path.join(root, '.worktrees', path.basename(plan, '.md'));
+  return fs.existsSync(path.join(folder, '.git')) ? folder : null;
+}
+export const hasTaskScript = (root: string) => fs.existsSync(path.join(root, '.hemvist', 'scripts', 'task.py'));
+// `task.py start`: resolves to the script's own words when it fails.
+export async function startCopy(root: string, plan: string): Promise<string | null> {
+  const r = await run('uv', ['run', path.join(root, '.hemvist', 'scripts', 'task.py'), 'start', path.basename(plan, '.md')], root);
+  return r.code ? (r.stderr + r.stdout).trim().split('\n').at(-1) || 'task.py start failed' : null;
+}
 
 export async function mainBranch(root: string): Promise<string> {
   for (const b of ['main', 'master']) if (!(await git(root, 'rev-parse', '-q', '--verify', `refs/heads/${b}`)).code) return b;
@@ -56,14 +70,21 @@ export async function copyDiff(root: string, name: string): Promise<string | nul
 
 // Rebase, test and move the main branch forward, as `task.py finish --merge` does. A conflict or a failing test stops it
 // with the script's own words, for the agent to resolve in that copy.
-export async function mergeCopy(root: string, name: string): Promise<MergeResult> {
+// `release` is asked first to shut down the agents working in the copy; it says no while one is mid-turn.
+export async function mergeCopy(root: string, name: string, release: (name: string) => boolean = () => true): Promise<MergeResult> {
   const c = (await copies(root)).find(x => x.name === name);
   if (!c) return { ok: false, output: 'No such working copy.' };
   if (c.dirty) return { ok: false, output: 'The copy has uncommitted changes: its agent has not finished.' };
   if (!c.ahead) return { ok: false, output: 'Nothing to merge: the branch has no commits the main branch lacks.' };
   const script = path.join(c.folder, '.hemvist', 'scripts', 'task.py');
   if (!fs.existsSync(script)) return { ok: false, output: 'The copy has no .hemvist/scripts/task.py: the project\'s kit is older than working copies.' };
+  if (!release(name)) return { ok: false, output: 'Its agent is still working: merge when the turn has ended.' };
   const r = await run('uv', ['run', script, 'finish', '--merge'], c.folder);
-  const output = (r.stdout + r.stderr).trim();
+  let output = (r.stdout + r.stderr).trim();
+  if (r.code === 0) {
+    // Run from the main folder, since the copy goes away. It refuses files git does not track or ignore, which stay safe.
+    const d = await run('uv', ['run', path.join(root, '.hemvist', 'scripts', 'task.py'), 'drop', name], root);
+    if (d.code) output += `\nThe copy was kept: ${(d.stderr + d.stdout).trim()}`;
+  }
   return r.code === 0 ? { ok: true, output } : { ok: false, output, stage: r.code === 2 ? 'rebase' : r.code === 3 ? 'tests' : 'merge' };
 }

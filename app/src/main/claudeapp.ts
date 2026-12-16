@@ -1,6 +1,7 @@
 // Sessions held in the Claude app (Claude Code) from a project's folder, brought into the project as conversations.
 // Claude Code keeps each session as a JSONL file under ~/.claude/projects/<folder>/, the folder's path with every
-// character outside letters and digits replaced by "-". Each one becomes a conversation in transcripts/conversations/
+// character outside letters and digits replaced by "-". The project's working copies have folders of their own, read
+// too. Each one becomes a conversation in transcripts/conversations/
 // like any other (id "claudeapp-<session>", so a later import updates it in place); the sessions Hemvist's own chat
 // started are already conversations, found by their session id, and are left alone. Tool results and the agent's
 // thinking are left out: a transcript says who said what and what was done, as the panel's own conversations do.
@@ -49,12 +50,15 @@ export function sessionToConversation(file: string): Conversation | null {
 // project already holds, by conversation id; the sessions Hemvist's own chat started are skipped by their session id.
 // Returns the conversations to save.
 export function importSessions(dir: string, have: Conversation[], seen: Map<string, number>, home?: string): Conversation[] {
-  const folder = claudeFolder(dir, home);
-  if (!fs.existsSync(folder)) return [];
+  // Sessions held in the project's working copies count too, the kit's (.worktrees/) and the Claude app's own
+  // (.claude/worktrees/). Claude Code keeps them after the copy is removed.
+  const main = claudeFolder(dir, home), all = path.dirname(main), slug = path.basename(main);
+  if (!fs.existsSync(all)) return [];
+  const folders = fs.readdirSync(all).filter(n => n === slug || n.startsWith(slug + '--worktrees-') || n.startsWith(slug + '--claude-worktrees-'));
   const own = new Set(have.filter(c => !c.source && c.session).map(c => c.session));
   const out: Conversation[] = [];
-  for (const n of fs.readdirSync(folder).filter(n => n.endsWith('.jsonl'))) {
-    const f = path.join(folder, n), id = n.slice(0, -6), m = fs.statSync(f).mtimeMs;
+  for (const f of folders.flatMap(d => fs.readdirSync(path.join(all, d)).filter(n => n.endsWith('.jsonl')).map(n => path.join(all, d, n)))) {
+    const id = path.basename(f, '.jsonl'), m = fs.statSync(f).mtimeMs;
     if (own.has(id) || seen.get(f) === m) continue;
     seen.set(f, m);
     try { const c = sessionToConversation(f); if (c) out.push(c); } catch { /* unreadable: skipped */ }

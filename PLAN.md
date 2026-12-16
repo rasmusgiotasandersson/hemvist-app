@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- A conversation's agent runs inside its item's working copy: its commit lists, the Claude app import (a different folder path), transcripts written to the main folder, and the copy removed after its merge (agent). → [plan](plans/the-app-uses-working-copies.md)
 
 ## Next
 

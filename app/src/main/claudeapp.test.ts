@@ -33,5 +33,11 @@ describe('Claude app sessions', () => {
     expect(importSessions(dir, [], seen, home)).toHaveLength(0);
     expect(importSessions(dir, [{ id: 'x', session: 'aaa', agent: 'claude', title: '', created: 0, updated: 0, items: [] }], new Map(), home)).toHaveLength(0);
     expect(new Store().list(dir)).toEqual([]);
+    // sessions held in a working copy count too; a sibling folder whose name only starts alike does not
+    for (const [where, id] of [[path.join(dir, '.worktrees', 'x'), 'ccc'], [path.join(dir, '.claude', 'worktrees', 'y'), 'ddd'], [dir + '-other', 'eee']]) {
+      const d = claudeFolder(where, home); fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, id + '.jsonl'), line({ type: 'user', entrypoint: 'claude-desktop', timestamp: ts(0), message: { content: id } }));
+    }
+    expect(importSessions(dir, [], new Map(), home).map(x => x.session).sort()).toEqual(['aaa', 'ccc', 'ddd']);
   });
 });

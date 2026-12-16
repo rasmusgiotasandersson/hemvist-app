@@ -10,7 +10,9 @@ import { execFileSync } from 'node:child_process';
 import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
-import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, parsePlan, type Finished } from './plan';
+import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, moveItem, parsePlan, type Finished } from './plan';
+import { copyFolder, hasTaskScript, startCopy } from './copies';
+import { changePlan } from './workspace';
 import { readSettings } from './person';
 import { isNew } from './projects';
 import { importSessions } from './claudeapp';
@@ -29,7 +31,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; interview?: boolean; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; interview?: boolean; look?: boolean; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -41,27 +43,49 @@ const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', '
 // What a conversation's agent stamps its commits with in git's reflog (startAgent).
 const markOf = (id: string) => `hemvist/${id}`;
 // The commits since `from` that carry this stamp, oldest first. Other sessions commit in the same folder, so what
-// landed during a turn is not all this conversation's.
+// landed during a turn is not all this conversation's. A rebase's "(start)" entry is the commit it moves onto, which
+// carries the stamp without being the agent's.
 const commitsBy = (dir: string, from: string, mark: string) => {
   const rows = (...a: string[]) => execFileSync('git', ['log', ...a], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean).map(l => l.split('\x1f'));
   try {
-    const made = new Set(rows('-g', '-n', '2000', '--format=%H%x1f%gs', 'HEAD').filter(([, how]) => how.startsWith(`${mark}:`) || how.startsWith(`${mark} `)).map(([full]) => full));
+    const made = new Set(rows('-g', '-n', '2000', '--format=%H%x1f%gs', 'HEAD').filter(([, how]) => how.startsWith(`${mark}:`) || how.startsWith(`${mark} `) && !how.startsWith(`${mark} (start)`)).map(([full]) => full));
     return rows('--format=%H%x1f%h%x1f%s', `${from}..HEAD`).filter(([full]) => made.has(full)).map(([full, sha, subject]) => ({ full, sha, subject })).reverse();
   } catch { return []; }
 };
 
 // A plan item's own plan lives in the repo at plans/<item>.md, linked from the item's line in PLAN.md, so the
 // people on the project and any agent can read it. The app writes it each time the agent presents its plan.
-// Adds the plan's link to the item's line in PLAN.md, after its other links. Leaves the file alone when the line
+// Adds the plan's link to the item's line in PLAN.md, after its other links. Leaves the text alone when the line
 // cannot be found as written (an item spread over several lines, or edited meanwhile).
+const withLink = (text: string, item: string, file: string) => {
+  const lines = text.split('\n');
+  const i = lines.findIndex(l => { const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); return !!m && withoutPlanLink(m[1].trim()) === withoutPlanLink(item); });
+  if (i < 0 || planLink(lines[i])) return text;
+  lines[i] = lines[i].replace(/\s+$/, '') + (/\s→\s/.test(lines[i]) ? ' · ' : ' → ') + `[plan](${file})`;
+  return lines.join('\n');
+};
 export function linkPlan(dir: string, item: string, file: string) {
   const p = path.join(dir, 'PLAN.md');
   if (!fs.existsSync(p)) return;
-  const lines = fs.readFileSync(p, 'utf8').split('\n');
-  const i = lines.findIndex(l => { const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); return !!m && withoutPlanLink(m[1].trim()) === withoutPlanLink(item); });
-  if (i < 0 || planLink(lines[i])) return;
-  lines[i] = lines[i].replace(/\s+$/, '') + (/\s→\s/.test(lines[i]) ? ' · ' : ' → ') + `[plan](${file})`;
-  fs.writeFileSync(p, lines.join('\n'));
+  const text = fs.readFileSync(p, 'utf8'), next = withLink(text, item, file);
+  if (next !== text) fs.writeFileSync(p, next);
+}
+// The kit's claim, made at the go-ahead: the item moves to Now and that is committed with its plan file, on its own.
+// Resolves to why it could not be, or null.
+export async function claimItem(dir: string, item: string, file: string): Promise<string | null> {
+  let line: string | undefined;
+  const claim = (text: string) => {
+    const board = parsePlan(text), same = (x: string) => planLink(x) === file || itemKey(x) === itemKey(item);
+    line = board.flatMap(x => x.items).find(same);
+    if (!line) throw new Error('That item is no longer in PLAN.md.');
+    const moved = board.find(x => x.name === 'Now')?.items.includes(line) ? text : moveItem(text, line, 'Now', Infinity);
+    return withLink(moved, line, file);
+  };
+  const what = withoutPlanLink(item).split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '');
+  try {
+    const r = await changePlan(dir, { 'PLAN.md': claim, [file]: t => t }, `Claim: ${what}`, [file]) as { committed: boolean; reason?: string; error?: string };
+    return r.committed ? null : r.error ?? r.reason ?? 'the claim was not committed';
+  } catch (e) { return (e as Error).message; }
 }
 
 // The opening brief for a conversation started from a plan item: the agent reads what it needs, proposes, and waits.
@@ -212,7 +236,9 @@ export class Holds {
 // A conversation's agent while it runs: started when a message is sent, kept while it works or waits on a permission
 // prompt, and shut down by the app once it has sat idle (its turn done, or a plan waiting for the go-ahead) for a
 // while. The conversation's memory is its saved session, so the next message resumes it; nobody has to close anything.
-interface Run { agent: Agent; busy: boolean; before: string | null; idle: NodeJS.Timeout | null; commit?: NodeJS.Timeout | null }
+// `folder` is where its agent works: the project's, or its item's working copy. `before` holds each one's head when
+// the turn began.
+interface Run { agent: Agent; folder: string; busy: boolean; before: { main: string; copy?: string } | null; idle: NodeJS.Timeout | null; commit?: NodeJS.Timeout | null }
 // How long a conversation sits quiet before it is committed, and before its idle agent is shut down (PROJECT.md, "Chat design").
 export const COMMIT_QUIET_MS = 60_000, AGENT_IDLE_MS = 5 * 60_000;
 
@@ -225,6 +251,8 @@ export class Chat {
   private c: Conversation | null = null;            // the conversation on screen
   private live = new Map<string, Conversation>();   // conversations with a running agent or on the phone, held here so their agent's events land in one copy
   private runs = new Map<string, Run>();
+  private starting = new Set<string>();             // conversations whose working copy is being made
+  private closed = false;
   private timer: NodeJS.Timeout | null = null;
   private agents = installedAgents();
   private phone: Phone = { state: 'off' };
@@ -310,7 +338,7 @@ export class Chat {
     for (const [id, r] of this.runs) {
       const c = this.live.get(id);
       if (!c || c.plan || !r.before) continue;
-      const claim = claimIn(this.dir, commitsBy(this.dir, r.before, markOf(id)).map(k => k.full), new Set(this.store.list(this.dir).map(x => x.plan).filter(Boolean) as string[]));
+      const claim = claimIn(this.dir, commitsBy(this.dir, r.before.main, markOf(id)).map(k => k.full), new Set(this.store.list(this.dir).map(x => x.plan).filter(Boolean) as string[]));
       if (!claim) continue;
       c.plan = claim.file;
       c.items.push({ t: 'item', text: withoutPlanLink(claim.item) });
@@ -361,7 +389,7 @@ export class Chat {
     if (this.elsewhere(c.id)) return 'elsewhere';
     const live = this.live.get(c.id) ?? c, run = this.runs.get(c.id);
     const waits = live.items.some(i => !(i.t === 'plan' || i.t === 'perm') ? false : !i.answer && (i.t === 'plan' || !!run));
-    return waits ? 'waiting' : run?.busy ? 'working' : 'idle';
+    return waits ? 'waiting' : run?.busy || this.starting.has(c.id) ? 'working' : 'idle';
   }
   state(): ChatState {
     this.watch();
@@ -369,7 +397,7 @@ export class Chat {
     // The conversation on screen as saved, unless this copy runs it: another copy may have moved it on.
     if (this.c && !this.live.has(this.c.id)) this.c = list.find(x => x.id === this.c!.id) ?? this.c;
     const c = this.c;
-    return { agents: this.agents, conversation: c, busy: !!c && !!this.runs.get(c.id)?.busy, elsewhere: !!c && this.elsewhere(c.id),
+    return { agents: this.agents, conversation: c, busy: !!c && (!!this.runs.get(c.id)?.busy || this.starting.has(c.id)), elsewhere: !!c && this.elsewhere(c.id),
       phone: c && this.phoneId === c.id ? this.phone : { state: 'off' },
       // Ordered by the person's own last message, so an agent at work never moves a row from under them.
       list: list.sort((a, b) => lastSaid(b) - lastSaid(a)).map(x => ({ id: x.id, title: x.title, agent: x.agent, updated: x.updated, state: this.stateOf(x), plan: x.plan })) };
@@ -472,6 +500,7 @@ export class Chat {
     c.plan = file ?? this.freePlanFile(key);
     const planMode = this.agents.find(a => a.id === c.agent)?.protocol === 'claude';
     if (planMode) c.mode = 'plan';
+    c.look = notYet;
     c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
     this.send((notYet ? lookBrief : itemBrief)(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
     return 'started';
@@ -511,8 +540,10 @@ export class Chat {
     text = text.trim();
     if (!text) return;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
-    const c = this.c;
-    if (!c || this.phoneId === c.id || this.elsewhere(c.id)) return;
+    if (this.c) this.sendTo(this.c, text, hidden);
+  }
+  private sendTo(c: Conversation, text: string, hidden: boolean) {
+    if (this.phoneId === c.id || this.elsewhere(c.id) || this.starting.has(c.id)) return;
     if (c.source === 'claude-app') return;      // lives in the Claude app: carrying it on here would fork its timeline
     const run = this.runs.get(c.id);
     // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
@@ -532,17 +563,18 @@ export class Chat {
     if (!hidden) c.items.push({ t: 'user', text, at: Date.now() });
     let r = run;
     if (!r) {
-      const made: Run = { agent: null as unknown as Agent, busy: false, before: null, idle: null };
+      const folder = copyFolder(this.dir, c.plan) ?? this.dir;
+      const made: Run = { agent: null as unknown as Agent, folder, busy: false, before: null, idle: null };
       let auto = true, set = { model: '', effort: '' };
       try { const s = readSettings(); auto = s.auto; set = s; } catch { /* the person's file is unreadable: the defaults, auto mode */ }
-      made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto,
+      made.agent = this.start(info, folder, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto,
         { model: c.model ?? set.model, effort: c.effort ?? set.effort }, markOf(c.id));
       this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
       r = made;
     }
     this.awake(r);
     r.busy = true;
-    r.before = head(this.dir);
+    r.before = this.heads(c);
     r.agent.send(this.withEdits(c, text));
     this.changed(c, true);
   }
@@ -564,7 +596,7 @@ export class Chat {
   // down so the next message starts it again with the new choice and resumes the session; one mid-turn is left alone.
   setModel(model: string, effort: string) {
     const c = this.c;
-    if (!c || this.runs.get(c.id)?.busy) return;
+    if (!c || this.runs.get(c.id)?.busy || this.starting.has(c.id)) return;
     c.model = /^[\w.\[\]-]*$/.test(model) ? model : ''; c.effort = /^(low|medium|high|xhigh|max)?$/.test(effort) ? effort : '';
     if (this.runs.has(c.id)) this.closeRun(c.id);
     this.changed(c, true);
@@ -578,12 +610,66 @@ export class Chat {
     if (!c || !p || p.answer || this.elsewhere(c.id)) return;
     p.answer = p.options.find(o => o.id === option)?.label ?? option;
     if (p.t === 'plan' && option !== 'keep') c.mode = option === 'go-ask' ? 'ask' : 'default';   // a resumed agent no longer plans
+    if (p.t === 'plan' && option !== 'keep') {
+      // A first look's go-ahead only asks for the full plan; the go-ahead on that one starts the work.
+      if (c.look) c.look = false;
+      else if (this.wantsCopy(c)) { void this.goInCopy(c); return; }
+    }
     const r = this.runs.get(c.id);
     // A plan whose agent has been shut down (idle, or the app closed) has no one to answer: the go-ahead becomes a
     // message to a resumed agent.
     if (!r && p.t === 'plan' && option !== 'keep') { this.changed(c, true); return this.send(`Go ahead with the plan${c.plan ? ` in ${c.plan}` : ''}.`); }
     if (r) { this.awake(r); r.agent.answer(id, option); }
     this.changed(c, true);
+  }
+  private wantsCopy(c: Conversation) {
+    return !!c.plan && c.items.some(i => i.t === 'item') && !copyFolder(this.dir, c.plan) && hasTaskScript(this.dir);
+  }
+  // The go-ahead on an item's plan: the app claims the item and makes its working copy, and the agent, shut down
+  // where it planned, resumes inside it. When either cannot be done it carries on in the project's folder.
+  private async goInCopy(c: Conversation) {
+    this.closeRun(c.id);
+    for (const i of c.items) if (i.t === 'tool' && i.status === 'running') i.status = 'done';    // the plan tool, whose agent is gone
+    this.starting.add(c.id); this.live.set(c.id, c); this.holds.hold(c.id);
+    this.changed(c, true);
+    const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }>;
+    const unclaimed = await claimItem(this.dir, item.text, c.plan!);
+    const failed = unclaimed ?? await startCopy(this.dir, c.plan!);
+    this.starting.delete(c.id);
+    if (this.closed) return;                       // the window closed meanwhile: the next message carries on
+    const name = path.basename(c.plan!, '.md'), go = `Go ahead with the plan in ${c.plan}.`;
+    c.items.push(failed
+      ? { t: 'note', text: `No working copy, so the agent works in the project's folder: ${failed}`, error: true }
+      : { t: 'note', text: `The item is claimed, and the work runs in its own copy, .worktrees/${name} (branch task/${name}).` });
+    this.sendTo(c, failed ? go : `${go} The app has claimed the item on the main branch and made its working copy, which you are now in (.worktrees/${name}, branch task/${name}). Work and commit here; do not claim the item or run task.py start again. Do not merge: the person does that.`, true);
+    if (!this.runs.has(c.id)) { this.live.delete(c.id); this.holds.release(c.id); this.changed(c, true); }
+  }
+  // Before a working copy is merged and removed: shuts down the agents of its item's conversations, unless one is
+  // mid-turn or on the phone.
+  releaseCopy(name: string) {
+    const mine = [...this.live.values()].filter(c => c.plan && path.basename(c.plan, '.md') === name);
+    if (mine.some(c => this.starting.has(c.id) || this.runs.get(c.id)?.busy || this.phoneId === c.id)) return false;
+    for (const c of mine) { this.closeRun(c.id); this.quiet(c.id); }
+    return true;
+  }
+  private heads(c: Conversation) {
+    const main = head(this.dir), copy = copyFolder(this.dir, c.plan);
+    return main ? { main, copy: copy ? head(copy) ?? undefined : undefined } : null;
+  }
+  // The turn's commits, in the project's folder and in the item's working copy, each once. A rebase gives commits of
+  // earlier turns new names: those keep their author time and subject, and are not listed again.
+  private turnCommits(c: Conversation, r: Run) {
+    if (!r.before) return [];
+    const copy = copyFolder(this.dir, c.plan), mark = markOf(c.id);
+    const found = [...commitsBy(this.dir, r.before.main, mark), ...(copy ? commitsBy(copy, r.before.copy ?? r.before.main, mark) : [])];
+    if (!found.length) return [];
+    const key = (shas: string[]) => {
+      try { return execFileSync('git', ['log', '--no-walk=unsorted', '--format=%at %s', ...shas, '--'], { cwd: this.dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean); }
+      catch { return []; }
+    };
+    const had = c.items.flatMap(i => i.t === 'commit' ? [i.sha] : []);
+    const seen = new Set(had.length ? key(had) : []), keys = key(found.map(k => k.full));
+    return found.filter((_, i) => { if (seen.has(keys[i])) return false; seen.add(keys[i]); return true; });
   }
   private on(c: Conversation, r: Run, e: AgentEvent) {
     const last = c.items[c.items.length - 1];
@@ -613,7 +699,7 @@ export class Chat {
       case 'done':
         for (const i of c.items) if (i.t === 'text') delete i.open;
         if (e.stop === 'cancelled') c.items.push({ t: 'note', text: 'Stopped.' });
-        if (r.before) for (const k of commitsBy(this.dir, r.before, markOf(c.id))) c.items.push({ t: 'commit', sha: k.sha, subject: k.subject });
+        for (const k of this.turnCommits(c, r)) c.items.push({ t: 'commit', sha: k.sha, subject: k.subject });
         this.adoptClaims();
         r.busy = false;
         this.idleSoon(c.id);
@@ -630,7 +716,7 @@ export class Chat {
     this.phone = { state: 'starting' };
     this.phoneSince = Date.now();
     const name = `${this.project} · ${c.title}`.replace(/\s+/g, ' ').slice(0, 60);
-    const ps = new PhoneSession(this.dir, c.session, name, e => {
+    const ps = new PhoneSession(copyFolder(this.dir, c.plan) ?? this.dir, c.session, name, e => {
       if (this.phoneSession !== ps) return;
       if (e.kind === 'live') {
         this.phone = { state: 'live', url: e.url };
@@ -663,5 +749,5 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); for (const id of [...this.dirty]) this.quiet(id, true); }
+  close() { this.closed = true; fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); for (const id of [...this.dirty]) this.quiet(id, true); }
 }

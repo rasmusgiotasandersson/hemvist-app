@@ -167,7 +167,7 @@ ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summa
 // The workspace's requests, answered for the project of the window that asks.
 ipcMain.handle('project:api', (e, method: string, url: string, body: string | null) => {
   const d = byWindow(e);
-  return d ? handle(d, kit, method, url, body) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
+  return d ? handle(d, kit, method, url, body, name => chats.get(d)?.releaseCopy(name) ?? true) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
 // The project's kit against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:kit', async e => { const d = byWindow(e); if (!d) return null; await updateKit(d); return kitStatus(d); });

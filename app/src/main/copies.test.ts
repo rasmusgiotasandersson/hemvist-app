@@ -22,6 +22,7 @@ function project() {
   fs.copyFileSync(path.join(KIT, 'lib.py'), path.join(root, '.hemvist', 'lib.py'));
   fs.copyFileSync(path.join(KIT, 'scripts', 'task.py'), path.join(root, '.hemvist', 'scripts', 'task.py'));
   fs.writeFileSync(path.join(root, 'a.txt'), 'one\n');
+  fs.writeFileSync(path.join(root, '.gitignore'), '__pycache__/\n');
   commit(root, 'start');
   return root;
 }
@@ -43,10 +44,12 @@ describe('working copies', () => {
     fs.writeFileSync(path.join(wc, 'b.txt'), 'bb\n');
     expect((await mergeCopy(root, 'wizard')).output).toMatch(/uncommitted/);
     commit(wc, 'edit b');
+    expect((await mergeCopy(root, 'wizard', () => false)).output).toMatch(/still working/);
     const r = await mergeCopy(root, 'wizard');
     expect(r.ok, r.output).toBe(true);
     expect(fs.existsSync(path.join(root, 'b.txt'))).toBe(true);
-    expect((await copies(root))[0].ahead).toBe(0);
+    expect(await copies(root), r.output).toEqual([]);            // the copy and its branch are removed
+    expect(fs.existsSync(wc)).toBe(false);
   });
 
   test('a conflict stops the merge and says where', async () => {

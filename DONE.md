@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-16** · Done · A conversation's agent runs inside its item's working copy: its commit lists, the Claude app import (a different folder path), transcripts written to the main folder, and the copy removed after its merge (agent). → [plan](plans/the-app-uses-working-copies.md)
 - **2026-12-16** · Done · The app shows working copies: a Review column on the board with each copy's diff and a Merge button that rebases, tests and moves the main branch forward (agent). → [plan](plans/the-app-shows-working-copies.md) Agents running inside a copy are the next item.
 - **2026-12-16** · Done · Parallel agents in one project, each in its own working copy: a kit script does the routine steps and the agent steps in only for conflicts and failing tests (agent, under Rasmus's coordination). → [plan](plans/parallel-agents-in-one-project-each-in-its-own-wor.md) The script and rules are done; the app does not use working copies yet, which is the first item in Next.
 - **2026-12-16** · Done · A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)

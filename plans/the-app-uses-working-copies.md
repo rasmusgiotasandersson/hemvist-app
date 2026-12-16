@@ -38,3 +38,22 @@ If the first fails in a way that changes the design, I will stop and come back w
 ## Left out
 
 Setting up what a fresh copy lacks, such as `app/node_modules/`: the agent installs it when its tests need it.
+
+## Outcome (2026-12-16)
+
+Built as planned, with the two recommendations accepted:
+
+- At the go-ahead the app commits the claim, runs `task.py start` and resumes the agent in the copy (`app/src/main/chat.ts`); a conversation with a copy always starts there, "Continue on phone" included. Commit lists take in the copy's commits.
+- A merged copy is removed (`copies.ts`), after its idle agent is shut down. The Claude app import reads sessions held in working copies.
+- Kit: `finish --merge` ignores uncommitted `transcripts/`.
+
+The trial with Claude Code 2.1.345 showed that a session started in the main folder resumes inside a copy and again after the copy is removed, and that a copy loads only its own `CLAUDE.md`, so nothing was needed for either.
+
+Turned up along the way:
+
+- A rebase recorded the commit it moved onto under the agent's stamp, so someone else's commit could be listed as the agent's. Fixed.
+- Four tests failed on the main branch too, because their throwaway projects did not ignore Python's cache files. Fixed in the tests.
+
+Checked with a run of the chat on the real Claude Code (Haiku) from plan to Merge on a throwaway project, and in the built app by pressing Merge in the Review column on a second one, whose copy was made by hand.
+
+Commits: the claim, aec61e5 (kit), and the commit that adds this section.

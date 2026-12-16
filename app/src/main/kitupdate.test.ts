@@ -20,6 +20,7 @@ function setup() {
   git(proj, 'init', '-q');
   fs.cpSync(path.join(up, '.hemvist'), path.join(proj, '.hemvist'), { recursive: true });
   fs.writeFileSync(path.join(proj, '.hemvist', 'upstream'), `[upstream]\n\turl = ${up}\n\tcommit = ${base}\n`);
+  fs.writeFileSync(path.join(proj, '.gitignore'), '__pycache__/\n');       // as a project's starter files have it
   git(proj, 'add', '-A'); git(proj, 'commit', '-qm', 'start');
   return { up, proj, base };
 }
