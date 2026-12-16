@@ -140,7 +140,7 @@ Open for the app:
 - A project is its own git repo with its own history. `.hemvist/` in it is a copy of its upstream's `.hemvist/`, pinned to one upstream commit recorded in `.hemvist/upstream` (address and commit, git-config format). This repo has no such file: its kit is the source.
 - The upstream's history is fetched into the project as a remote named `upstream`: fetch-only, branches as `upstream/*`, tags under `refs/upstream-tags/` (outside `refs/tags/`, so `git push --tags` never sends them). It never appears in the project's log and is never pushed to the project's `origin`. A remote named `upstream` that the person set up for something else is left alone, and the scripts say so.
 - `uv run .hemvist/update.py [version]` applies the changes between the pinned commit and the new one to `.hemvist/` as a three-way patch, then commits. Local edits survive; conflicts are left for the person to resolve.
-- `uv run .hemvist/contribute.py` applies the project's `.hemvist/`-only commits, with their messages, to a branch cut from the upstream's latest master and pushes it (a fork and pull request when the upstream is on GitHub, which is untested).
+- `uv run .hemvist/contribute.py` applies the project's `.hemvist/`-only commits, with their messages, to a branch cut from the upstream's latest master and pushes it. When the upstream is on GitHub it opens a pull request, from a fork unless the upstream is the person's own, pushing with the GitHub CLI's sign-in; both routes were run against real GitHub on 2026-12-16 ([plans/run-contribute-py-s-fork-and-pull-request-path-aga.md](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)).
 
 ## Verifying a change
 
@@ -152,7 +152,6 @@ Commit your work first (the tests clone what is committed), and run from the rep
 
 ## Open
 
-- The GitHub fork and pull-request path in `contribute.py` has never run against real GitHub.
 - A fresh clone of an existing project needs `uv run .hemvist/bootstrap.py` once, to enable the hook.
 
 <!-- END GENERATED AGENT CONTEXT -->
