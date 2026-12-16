@@ -44,3 +44,12 @@ These are suggestions, not agreed steps.
 1. Try two agents in the shared folder and see what goes wrong, including the two effects above. This shows whether working copies are needed, or whether fixing how commits and claims are attributed is enough for now.
 2. Try one piece of work in a working copy by hand, from claim to merge, and note what breaks on the board, in transcripts and in setup.
 3. Bring Rasmus the choices above with their costs and a recommendation, then write the full plan.
+
+## Since this first look (2026-12-16)
+
+Rasmus: agents should work in parallel on different things, without being in each other's way, and merge to `master` when done. Rasmus is unsure how much complicated logic or model judgement that takes. The item is now first in Next.
+
+Claude's proposal, not yet agreed: every task session gets its own worktree; a script does the routine steps (commit the claim on `master`, create the worktree; at the end rebase onto `master`, test, move `master` forward), and the agent steps in only for conflicts and failing tests.
+
+Tried by hand once, merging the get-started wizard: `DECISIONS.md` and `DONE.md` conflicted only because both sides added entries at the top, which git's `merge=union` setting could settle. A merge commit that mixes `.hemvist/` with project files is refused by the pre-commit hook, so the branch has to be rebased rather than merged.
+
