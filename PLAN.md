@@ -4,11 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
 
 ## Next
 
 1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
-2. A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
 
 ## Waiting on
 

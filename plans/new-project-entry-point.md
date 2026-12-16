@@ -1,21 +1,88 @@
 # A gentle way into a new project
 
-## What it is about
+## Context
 
-Feedback from Rasmus, 2026-12-15: a new project opens on text that tells the reader to interview the people starting it. It is written to the agent, but the person is the one reading it, and it should be a far better experience than that.
+Rasmus's feedback (2026-12-15): a new project opens on text that tells the reader to interview the people starting it. It is written to the agent, but the person is the one reading it. On the first version of this plan, Rasmus asked for a get-started wizard (a short series of screens, shown before the whole interface) rather than a goal stated in a markdown file, followed by a tour of the interface for someone new to Hemvist.
 
-The text is the starter `PROJECT.md` in `.hemvist/skeleton/`, and the overview shows a project's first paragraph from that file.
+The aim: a person who starts a new project is led to a first conversation about their project, and only then meets the full interface.
 
-## What will change (a first sketch)
+A project is something people and agents build together, one or several of each. It is about something and may have goals. The screens and the first conversation speak of it that way, as shared work, rather than as a tool that helps one person with a task.
 
-- The starter `PROJECT.md` says to a person what this page will become. The agent's interview instructions move to where only agents read them.
-- The overview of a new project welcomes the person and offers one action that starts the conversation, with the agent asking the first question.
-- It still works without the app: an agent started in the folder knows to run the interview.
+## The wizard (mock-up)
 
-## How it is checked
+**The home screen** stays the normal starting screen, also on a fresh installation. When it lists no projects, **New project** sits large in the middle of the empty list, one of only a few controls there and impossible to miss:
 
-Create a project and open it: nothing on screen is addressed to the agent, and one click starts the interview. Then start an agent in another new project outside the app and see that it begins the interview.
+```
+   Hemvist                                                   ⚙
 
-## Needs deciding
+                        No projects yet.
+                   [    + New project    ]
+             Find or add one that is already on this computer
+```
 
-- What the welcome says and offers, shown as a mock-up before it is built.
+The wizard begins when you press **New project**. It takes the whole window: no sidebar, files or cards.
+
+**1. Start.** This replaces today's New project dialog.
+
+```
+            New project
+  Projects that people and AI agents build together.
+  They stay on your computer as plain text files that are yours,
+  so you can use any agent, and change whenever you like.
+
+  Name your project        [ Seating Planner                 ]
+  Where should it live?    [ ~/                    ] [Choose…]
+  ▸ Advanced (the upstream: the project it takes its way of working from)
+
+             [ Get started ]     Cancel
+```
+
+If git, `uv` (which runs the kit's scripts) or an agent is missing, this screen says which and where to get it.
+
+**2. The first conversation.** The agent speaks first, with a greeting and one question.
+
+```
+  Seating Planner                                    Skip for now
+  ─────────────────────────────────────────────────────────────
+   Hi! I'll be working on this with you. What is the project about?
+
+   [ Write here…                                        ] [Send]
+```
+
+The conversation goes on from the answer: what the project is about, any goals it has, who else is on it and who decides what, what is settled and what is open.
+
+When the agent has written up what you agreed on, a **Continue** button appears under the conversation. Nothing moves until you press it.
+
+**3. Have you used Hemvist before?** Asked only when the app cannot tell: **Yes** or **Show me around**.
+
+It can tell, and skips the question, when your settings file (`~/.config/hemvist/person.md`, outside every project) says you have answered or seen the tour, or when another listed project holds a conversation with your name on it.
+
+**4. The tour.** Now the full interface appears, with four short bubbles pointing at it, one at a time (Next, Skip): the overview and its ask box; **Work**, the plan board; **Conversations** and **Decisions**; your files and ⌘K (jump to anything). **Show me around** stays in the ⌘K list to replay it.
+
+A new project opened any other way, such as one made with `new_project.py`, starts at step 2. **Skip for now** shows the normal interface, with a **Finish setting up** button on the overview.
+
+## What I will change
+
+**The kit (`.hemvist/`, the files every project carries; its own commit)**
+- The starter `PROJECT.md` becomes a title and an empty "What this repo is" heading. No instructions and no welcome text.
+- The interview instructions move to a new `interview.md`, which only agents read. They are reworded to match: the agent joins as a co-worker, asks what the project is about and whether it has goals (without assuming it does), and who else, people or agents, takes part. One rule in the kit's `AGENTS.md` sends an agent there while that heading is empty (or the older "First task" section is still present). An agent started outside the app therefore still runs the interview.
+- The starter `PLAN.md` loses its "Interview the people" card, and `update.py` loses the function that only filtered it (`drop_first_task`). The closing messages of `bootstrap.py` and `new_project.py` say to start your agent and say hello.
+
+**The app**
+- The home screen's empty state, with the large **New project** button (`renderer/home/main.tsx`).
+- A new `Wizard.tsx` for the screens. Step 1 takes over from the New project dialog, reusing its creation code (`create.ts`), and step 2 the existing conversation view (`Thread` in `Chat.tsx`).
+- `projects.ts` reports a project as new from the empty heading. `chat.ts` gets `startInterview()`, which starts the "Getting started" conversation or reopens it, so closing the app midway loses nothing. No plan pages are written in the background while a project is new.
+- `person.ts` records that the tour was answered or seen.
+- The tour, in a commit of its own, so it can be reverted alone.
+- `app/WORKSPACE.md`, `app/README.md`, `README.md`, and `DECISIONS.md` (the wizard, as your call).
+
+## How I will check it
+
+- Tests: which projects count as new; the interview starts once and reopens; no background pages while new; when the "used before" question is skipped. Then `npm test`, `npm run typecheck`, `test_flow.py` and the kit's quick tests.
+- Run the app with empty test data, so it behaves as a fresh installation, and go from the empty home screen through every step in light and dark. I show you screenshots of each screen for feedback.
+- Outside the app: in another new project, say "hi" to `claude` and check that it begins the interview. This and the walk-through spend a few tokens on Sonnet.
+
+## Decided in feedback
+
+- The wizard begins when starting a new project; a fresh installation opens on the normal home screen.
+- Pressing **Get started** is the go-ahead: the agent asks its first question with no further click, which spends a few tokens of your agent subscription.
