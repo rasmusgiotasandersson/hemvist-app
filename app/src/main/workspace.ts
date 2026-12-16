@@ -10,6 +10,7 @@ import { deliverables } from './deliverables';
 import os from 'node:os';
 import { FINISHED_LOG, addDone, addItem, editItem, finished, finishedFromDone, finishedFromLog, moveItem, parsePlan, plan, removeItem, SECTIONS, type SectionName } from './plan';
 import { decisions } from './decisions';
+import { copies, copyDiff, mergeCopy } from './copies';
 
 export interface Reply { status: number; body: string; type: string }
 
@@ -242,6 +243,9 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         const msg = how === 'dropped' ? `PLAN.md: drop "${whatOf(item)}"` : `PLAN.md: "${whatOf(item)}" is done`;
         return json(200, await changePlan(root, { 'PLAN.md': t => removeItem(t, item), 'DONE.md': t => addDone(t, item, how) }, msg));
       }
+      case 'GET /api/copies': return json(200, await copies(root));      // working copies (git worktrees) made by the kit's task.py
+      case 'GET /api/copies/diff': { const d = await copyDiff(root, String(q.name ?? '')); return d === null ? json(404, { error: 'no such working copy' }) : text(d); }
+      case 'POST /api/copies/merge': return json(200, await mergeCopy(root, String(JSON.parse(body!).name ?? '')));
       case 'GET /api/decisions': return json(200, decisions(root));
       case 'GET /api/file': return text(readText(safe(root, q.path)));
       case 'GET /api/stat': return json(200, { mtime: mtime(safe(root, q.path)) });

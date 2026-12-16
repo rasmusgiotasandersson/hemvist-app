@@ -345,6 +345,7 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
             </div>
             <AddCard section={s.name} user={plan.user ?? ''} done={after} />
           </section>)}
+        <ReviewLane plan={plan} go={go} refresh={refresh} />
         <section className={'lane finished' + (shut && !drag ? ' shut' : '')} onClick={shut && !drag ? toggle : undefined}
           title={shut && !drag ? 'Show what is done or dropped' : undefined}>
           {shut && !drag ? <div className="vert">Done {done.length}{dropped.length ? ` · Dropped ${dropped.length}` : ''}</div> : <>
@@ -364,6 +365,42 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
         </section>
       </div>
     </>
+  );
+}
+// Work that runs in a working copy of its own (the kit's task.py): the lane shows each copy with what it changes, and
+// once its agent has committed everything, a Merge button, which rebases it onto the main branch, runs the tests and moves
+// the main branch forward. A conflict or failing test is shown as the script said it, for the agent to resolve in the copy.
+interface Copy { name: string; branch: string; folder: string; ahead: number; behind: number; dirty: boolean; plan: string; subject: string }
+function ReviewLane({ plan, go, refresh }: { plan: Plan; go: (href: string) => void; refresh?: () => void }) {
+  const [list, setList] = useState<Copy[]>([]);
+  const [diff, setDiff] = useState<{ name: string; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ name: string; text: string } | null>(null);
+  const load = () => fetch('/api/copies').then(r => r.json()).then(setList).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [plan]);
+  if (!list.length) return null;
+  const show = (name: string) => diff?.name === name ? setDiff(null) : fetch('/api/copies/diff?name=' + encodeURIComponent(name)).then(r => r.text()).then(text => setDiff({ name, text }));
+  const merge = (name: string) => { setBusy(name); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(null); setSaid({ name, text: r.ok ? 'Merged.' : r.output }); load(); if (r.ok) refresh?.(); }); };
+  return (
+    <section className="lane review">
+      <h3>Review<span>{list.length}</span></h3>
+      <div className="items">
+        {list.map(c => <div key={c.name} className="item">
+          <div className="what">{c.subject && c.ahead ? c.subject : c.name}</div>
+          <div className="meta">
+            <span className="who">{c.dirty ? 'agent working' : c.ahead ? 'ready for review' : 'no changes yet'}</span>
+            <span>{c.ahead} commit{c.ahead === 1 ? '' : 's'}{c.behind ? ` · ${c.behind} behind` : ''}</span>
+            <a href={c.plan} onClick={e => { e.preventDefault(); go(c.plan); }}>plan</a>
+          </div>
+          {c.ahead > 0 && <div className="actions">
+            <button onClick={() => show(c.name)}>{diff?.name === c.name ? 'Hide diff' : 'Show diff'}</button>
+            <button className="primary" disabled={c.dirty || busy === c.name} onClick={() => merge(c.name)}>{busy === c.name ? 'Merging…' : 'Merge'}</button>
+          </div>}
+          {diff?.name === c.name && <pre className="copydiff">{diff.text}</pre>}
+          {said?.name === c.name && <pre className="copysaid">{said.text}</pre>}
+        </div>)}
+      </div>
+    </section>
   );
 }
 function FinishedCard({ f, go, open }: { f: Finished; go: (href: string) => void; open?: (item: string) => void }) {

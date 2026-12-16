@@ -4,11 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- The app uses working copies: a conversation can run in its own (`task.py start`), and the board, claims, commit lists and Claude app import follow it there; finishing asks Rasmus to look before merging (agent). → [plan](plans/parallel-agents-in-one-project-each-in-its-own-wor.md)
 
 ## Next
 
-1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
+1. A conversation's agent runs inside its item's working copy: its commit lists, the Claude app import (a different folder path), transcripts written to the main folder, and the copy removed after its merge (agent). → [plan](plans/the-app-uses-working-copies.md)
+2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 
 ## Waiting on
 
