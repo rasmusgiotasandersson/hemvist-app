@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- A card moves from Now to Review when its work is ready, instead of showing in both (agent). → [plan](plans/a-card-moves-from-now-to-review.md)
 
 ## Next
 

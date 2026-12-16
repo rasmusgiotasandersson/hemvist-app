@@ -266,6 +266,20 @@ function AddCard({ section, user, done }: { section: string; user: string; done:
     submit={(what, who) => post('/api/plan/add', { section, what, who }).then(done)} close={() => setOpen(false)} />;
 }
 
+// Work that runs in a working copy of its own (the kit's task.py). An item's card is in one column: it stays where
+// PLAN.md has it while the agent works (a conversation mid-turn or asking something, uncommitted changes, nothing
+// committed yet), and moves to Review once there is finished work to look at. PLAN.md itself is not changed by that. A
+// copy no card stands for is listed in Review whatever its state, so none goes unseen.
+export interface Copy { name: string; branch: string; folder: string; ahead: number; behind: number; dirty: boolean; plan: string; subject: string }
+export interface InReview { copy: Copy; item?: string }
+export function inReview(copies: Copy[], cards: string[], conversations: { plan?: string; state: string }[]): InReview[] {
+  return copies.flatMap(copy => {
+    const item = cards.find(t => planLink(t) === copy.plan);
+    const busy = conversations.some(c => c.plan === copy.plan && (c.state === 'working' || c.state === 'waiting'));
+    return !item || (!busy && !copy.dirty && copy.ahead > 0) ? [{ copy, item }] : [];
+  });
+}
+
 // The project's PLAN.md as a kanban board: Now, Next (in order), Waiting on and Later, and a folded column of what
 // left it, done or dropped, read from git. Cards are dragged between columns and within one; dropping one on Done or
 // Dropped takes it off. Each change is written to PLAN.md and committed at once, so the file stays the board's source.
@@ -278,6 +292,12 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
   const [note, setNote] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const cs = useChat();
+  const [copies, setCopies] = useState<Copy[]>([]);
+  const loadCopies = () => fetch('/api/copies').then(r => r.json()).then(setCopies).catch(() => {});
+  useEffect(() => { loadCopies(); const t = setInterval(loadCopies, 5000); return () => clearInterval(t); }, [plan]);
+  const review = inReview(copies, sections.flatMap(x => x.items), cs?.list ?? []);
+  const moved = new Set(review.map(r => r.item));
+  const shown = (items: string[]) => items.filter(t => !moved.has(t));
   // A card in Now whose plan file no conversation here owns was claimed outside the app (the kit's claim).
   const away = (section: string, t: string) => !!cs && section === 'Now' && !!planLink(t) && !cs.list.some(x => x.plan === planLink(t));
   useEffect(() => setSections(plan.sections), [plan]);
@@ -291,9 +311,12 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
     const i = cards.findIndex(c => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; });
     return i < 0 ? cards.length : i;
   };
-  const dropOn = (to: string, index: number) => {
+  const dropOn = (to: string, at: number) => {
     const item = drag; setDrag(null); setOver(null);
     if (!item) return;
+    // `at` counts the cards on screen; PLAN.md's column also holds those that are in Review.
+    const column = sections.find(x => x.name === to)!.items, before = shown(column)[at];
+    const index = before === undefined ? column.length : column.indexOf(before);
     // Shown at once; the board is read again from PLAN.md once the change is written.
     setSections(sections.map(x => ({ ...x, items: x.items.filter(t => t !== item) })).map(x => {
       if (x.name !== to) return x;
@@ -324,9 +347,9 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
             onDragOver={e => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const index = indexAt(e.currentTarget, e.clientY); if (over?.to !== s.name || over.index !== index) setOver({ to: s.name, index }); }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
             onDrop={e => { e.preventDefault(); dropOn(s.name, indexAt(e.currentTarget, e.clientY)); }}>
-            <h3>{s.name}<span>{s.items.length || ''}</span></h3>
+            <h3>{s.name}<span>{shown(s.items).length || ''}</span></h3>
             <div className="items">
-              {s.items.map((t, i) => <Fragment key={t}>
+              {shown(s.items).map((t, i) => <Fragment key={t}>
                 {over?.to === s.name && over.index === i && <div className="slot" />}
                 {editing === t ? <CardForm what={parseItem(t).what} who={parseItem(t).who} user={plan.user ?? ''} label="Save" close={() => setEditing(null)}
                   submit={(what, who) => {
@@ -335,17 +358,17 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
                     if (what.trim() === p.what && (who ?? '') === (isAgent(p.who) ? 'agent' : p.who ?? '')) return;
                     post('/api/plan/edit', { item: t, what, who }).then(after);
                   }} /> :
-                <Item text={t} n={s.name === 'Next' ? i + 1 : 0} go={go} open={chat} edit={() => setEditing(t)} away={away(s.name, t)} drag={{
+                <Item text={t} n={s.name === 'Next' ? s.items.indexOf(t) + 1 : 0} go={go} open={chat} edit={() => setEditing(t)} away={away(s.name, t)} drag={{
                   draggable: true, className: 'item' + (chat ? ' opens' : '') + (drag === t ? ' dragging' : ''),
                   onDragStart: e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t); setTimeout(() => setDrag(t)); },
                   onDragEnd: () => { setDrag(null); setOver(null); },
                 }} />}
               </Fragment>)}
-              {over?.to === s.name && over.index >= s.items.length && <div className="slot" />}
+              {over?.to === s.name && over.index >= shown(s.items).length && <div className="slot" />}
             </div>
             <AddCard section={s.name} user={plan.user ?? ''} done={after} />
           </section>)}
-        <ReviewLane plan={plan} go={go} refresh={refresh} />
+        <ReviewLane review={review} go={go} open={chat} reload={loadCopies} refresh={refresh} />
         <section className={'lane finished' + (shut && !drag ? ' shut' : '')} onClick={shut && !drag ? toggle : undefined}
           title={shut && !drag ? 'Show what is done or dropped' : undefined}>
           {shut && !drag ? <div className="vert">Done {done.length}{dropped.length ? ` · Dropped ${dropped.length}` : ''}</div> : <>
@@ -367,28 +390,25 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
     </>
   );
 }
-// Work that runs in a working copy of its own (the kit's task.py): the lane shows each copy with what it changes, and
-// once its agent has committed everything, a Merge button, which rebases it onto the main branch, runs the tests and moves
-// the main branch forward. A conflict or failing test is shown as the script said it, for the agent to resolve in the copy.
-interface Copy { name: string; branch: string; folder: string; ahead: number; behind: number; dirty: boolean; plan: string; subject: string }
-function ReviewLane({ plan, go, refresh }: { plan: Plan; go: (href: string) => void; refresh?: () => void }) {
-  const [list, setList] = useState<Copy[]>([]);
+// The Review column: each card with what its branch changes and a Merge button, which rebases it onto the main branch,
+// runs the tests and moves the main branch forward. A conflict or failing test is shown as the script said it, for the
+// agent to resolve in the copy.
+function ReviewLane({ review, go, open, reload, refresh }: { review: InReview[]; go: (href: string) => void; open?: (item: string) => void; reload: () => void; refresh?: () => void }) {
   const [diff, setDiff] = useState<{ name: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ name: string; text: string } | null>(null);
-  const load = () => fetch('/api/copies').then(r => r.json()).then(setList).catch(() => {});
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [plan]);
-  if (!list.length) return null;
+  if (!review.length) return null;
   const show = (name: string) => diff?.name === name ? setDiff(null) : fetch('/api/copies/diff?name=' + encodeURIComponent(name)).then(r => r.text()).then(text => setDiff({ name, text }));
-  const merge = (name: string) => { setBusy(name); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(null); setSaid({ name, text: r.ok ? 'Merged.' : r.output }); load(); if (r.ok) refresh?.(); }); };
+  const merge = (name: string) => { setBusy(name); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(null); setSaid({ name, text: r.ok ? 'Merged.' : r.output }); reload(); if (r.ok) refresh?.(); }); };
   return (
     <section className="lane review">
-      <h3>Review<span>{list.length}</span></h3>
+      <h3>Review<span>{review.length}</span></h3>
       <div className="items">
-        {list.map(c => <div key={c.name} className="item">
-          <div className="what">{c.subject && c.ahead ? c.subject : c.name}</div>
+        {review.map(({ copy: c, item }) => <div key={c.name} className={'item' + (item && open ? ' opens' : '')}
+          onClick={e => { if (item && open && !(e.target as Element).closest('a, button, pre')) open(item); }}>
+          <div className="what">{item ? <Inline text={gist(parseItem(item).what)} go={go} /> : c.subject && c.ahead ? c.subject : c.name}</div>
           <div className="meta">
-            <span className="who">{c.dirty ? 'agent working' : c.ahead ? 'ready for review' : 'no changes yet'}</span>
+            <span className="who">{c.dirty ? 'uncommitted changes' : c.ahead ? 'ready for review' : 'no changes yet'}</span>
             <span>{c.ahead} commit{c.ahead === 1 ? '' : 's'}{c.behind ? ` · ${c.behind} behind` : ''}</span>
             <a href={c.plan} onClick={e => { e.preventDefault(); go(c.plan); }}>plan</a>
           </div>

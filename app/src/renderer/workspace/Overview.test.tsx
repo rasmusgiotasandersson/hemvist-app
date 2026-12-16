@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Inline } from './Overview';
+import { Inline, inReview, type Copy } from './Overview';
 
 const html = (text: string) => renderToStaticMarkup(<Inline text={text} go={() => {}} />);
 const a = (url: string) => `<a href="${url.replace(/&/g, '&amp;')}" title="${url.replace(/&/g, '&amp;')}">${url.replace(/&/g, '&amp;')}</a>`;
@@ -19,4 +19,16 @@ test('an address in angle brackets, in a markdown link or in code stays as writt
   expect(html('See <https://example.com>.')).toBe(`See ${a('https://example.com')}.`);
   expect(html('[the build](https://example.com/b)')).toBe('<a href="https://example.com/b" title="https://example.com/b">the build</a>');
   expect(html('run `curl https://example.com`')).toBe('run <code>curl https://example.com</code>');
+});
+
+test('a card moves to Review only when its copy holds finished work and its agent is not at it', () => {
+  const card = 'Build it (agent). → [plan](plans/build-it.md)';
+  const copy: Copy = { name: 'build-it', branch: 'task/build-it', folder: '/x', ahead: 1, behind: 0, dirty: false, plan: 'plans/build-it.md', subject: 's' };
+  const moved = (c: Partial<Copy>, state = 'idle', cards = [card]) => inReview([{ ...copy, ...c }], cards, [{ plan: copy.plan, state }]).map(r => r.item);
+  expect(moved({})).toEqual([card]);
+  expect(moved({}, 'working')).toEqual([]);      // feedback sets it working again: back in Now
+  expect(moved({}, 'waiting')).toEqual([]);
+  expect(moved({ dirty: true })).toEqual([]);
+  expect(moved({ ahead: 0 })).toEqual([]);
+  expect(moved({ ahead: 0 }, 'idle', [])).toEqual([undefined]);   // a copy no card stands for is never hidden
 });
