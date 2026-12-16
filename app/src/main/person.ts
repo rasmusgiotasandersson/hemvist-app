@@ -58,3 +58,16 @@ export function setAuto(on: boolean, file = personFile()): Settings {
   fs.writeFileSync(file, text);
   return readSettings(file);
 }
+
+// "- Tour: seen." once the person has seen the tour of the app, or said they have used Hemvist before.
+const TOUR = /^\s*[-*+]\s*Tour:\s*seen\b/im;
+export const toured = (file = personFile()) => fs.existsSync(file) && TOUR.test(fs.readFileSync(file, 'utf8'));
+export function setToured(file = personFile()) {
+  if (toured(file)) return;
+  let text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : NEW_FILE;
+  const line = '- Tour: seen. Hemvist has shown me around, or I knew it already.\n';
+  if (/^##\s+Settings\s*$/im.test(text)) text = text.replace(/^(##\s+Settings\s*\n+(?:[-*+].*(?:\n|$))*)/im, (m: string) => m.replace(/\n*$/, m.trim().endsWith('Settings') ? '\n\n' : '\n') + line);
+  else text = text.replace(/\n*$/, '\n\n## Settings\n\n') + line;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}

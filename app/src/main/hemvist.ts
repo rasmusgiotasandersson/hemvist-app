@@ -5,13 +5,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { discover, displayName, isNew, isProject, Registry, summary } from './projects';
+import { discover, displayName, isNew, isProject, Registry, summary, usedBefore } from './projects';
 import { handle, image } from './workspace';
 import { deliverables, FLAG, Runner, type Spec } from './deliverables';
 import { Kit } from './kit';
 import { autoUpdate, kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
-import { readSettings, setAuto, setEager } from './person';
+import { readSettings, setAuto, setEager, setToured, toured } from './person';
 import { installedAgents } from './agents';
 import { Chat, Store } from './chat';
 import fs from 'node:fs';
@@ -172,8 +172,16 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
 // The project's kit against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:kit', async e => { const d = byWindow(e); if (!d) return null; await updateKit(d); return kitStatus(d); });
 ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
-// The wizard in a new project's window: whether the project is still new.
+// The wizard in a new project's window: whether the project is still new, and whether to offer the tour.
 ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });
+ipcMain.handle('setup:tour-needed', e => {
+  const d = byWindow(e);
+  if (!d || toured()) return false;
+  let me = '';
+  try { me = execFileSync('git', ['config', 'user.name'], { cwd: d, encoding: 'utf8' }).trim(); } catch { /* no name set: ask */ }
+  return !usedBefore(registry.list().filter(x => x !== d), me);
+});
+ipcMain.handle('setup:toured', () => setToured());
 // The chat panel: a project window talks only to its own project's chat, and the chat pushes its state back.
 function chatFor(e: Electron.IpcMainInvokeEvent) {
   const dir = byWindow(e);

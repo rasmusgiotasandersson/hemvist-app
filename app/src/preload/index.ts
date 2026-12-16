@@ -13,6 +13,8 @@ const api = {
   createCheck: call('create:check') as () => Promise<{ git: boolean; uv: boolean; agent: boolean }>,
   setup: {
     state: call('setup:state') as () => Promise<{ dir: string; title: string; fresh: boolean } | null>,
+    tourNeeded: call('setup:tour-needed') as () => Promise<boolean>,
+    toured: call('setup:toured'),
   },
   open: call('projects:open'),
   reveal: call('projects:reveal'),

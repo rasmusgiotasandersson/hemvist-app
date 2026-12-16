@@ -1039,6 +1039,7 @@ async function openJump() {
     // Files in hidden folders (.git, .claude and the like) stay out; the kit's own files are still in the tree.
     ...allFiles(tree.children).filter(p => !p.split('/').slice(0, -1).some(d => d.startsWith('.'))).map(p => ({ k: 'file', t: p, run: () => openFile(p) })),
   ];
+  jumpItems.push({ k: 'help', t: 'Show me around', run: () => window.dispatchEvent(new Event('hemvist:tour')) });
   jumpSel = 0; $('#jumpq').value = ''; $('#jump').hidden = false; drawJump(); $('#jumpq').focus();
 }
 // Every typed word must appear, in any order; views first, then work items, then files, each kept in its order.

@@ -1,11 +1,12 @@
-// A new project: how it is recognised, its first conversation.
+// A new project: how it is recognised, its first conversation, and when the tour is offered.
 import { expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Chat, Store } from './chat';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
-import { isNew } from './projects';
+import { isNew, usedBefore } from './projects';
+import { readSettings, setToured, toured } from './person';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-setup-'));
 const write = (dir: string, file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
@@ -64,3 +65,20 @@ test('a written-up project has no first conversation to start', () => {
   chat.close();
 });
 
+test('used before: another project holds a conversation naming the person; the tour is recorded once', () => {
+  const other = tmp(); write(other, 'transcripts/conversations/a.md', '# A\n\n- Date: 2026-12-01\n- Taking part: Ada Lovelace, Claude Code\n');
+  expect(usedBefore([other], 'Ada Lovelace')).toBe(true);
+  expect(usedBefore([other], 'Ada')).toBe(false);
+  expect(usedBefore([tmp()], 'Ada Lovelace')).toBe(false);
+  expect(usedBefore([other], '')).toBe(false);
+
+  const f = path.join(tmp(), 'person.md');
+  expect(toured(f)).toBe(false);
+  setToured(f); setToured(f);
+  expect(toured(f)).toBe(true);
+  expect(fs.readFileSync(f, 'utf8').match(/Tour: seen/g)).toHaveLength(1);
+  fs.writeFileSync(f, '# person.md\n\n## Settings\n\n- Eager execution: off. Mine.\n- Claude model: sonnet.\n\n## Other\n\nWords.\n');
+  setToured(f);
+  expect(fs.readFileSync(f, 'utf8')).toMatch(/- Claude model: sonnet\.\n- Tour: seen[^\n]*\n\n## Other\n\nWords\.\n$/);
+  expect(readSettings(f).model).toBe('sonnet');
+});

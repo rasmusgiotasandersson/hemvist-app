@@ -129,6 +129,19 @@ export function isNew(dir: string): boolean {
   return after !== undefined && !after.split(/^##?\s/m)[0].replace(/<!--[\s\S]*?-->/g, '').trim();
 }
 
+// Whether the person has worked in Hemvist before, as far as can be told without asking: one of their other projects
+// holds a conversation that names them.
+export function usedBefore(others: string[], person: string): boolean {
+  if (!person) return false;
+  return others.some(dir => {
+    const folder = path.join(dir, 'transcripts', 'conversations');
+    try {
+      return fs.readdirSync(folder).some(n => n.endsWith('.md') &&
+        fs.readFileSync(path.join(folder, n), 'utf8').split('\n', 8).some(l => l.startsWith(`- Taking part: ${person}, `)));
+    } catch { return false; }
+  });
+}
+
 export interface Commit { t: number; subject: string; agent: boolean }   // t in milliseconds
 export interface Summary {
   dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; oldKit: boolean; isGit: boolean; fresh: boolean;
