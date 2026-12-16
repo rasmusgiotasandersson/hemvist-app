@@ -2,7 +2,7 @@
 
 ## What it is about
 
-Which links between projects Hemvist knows about, and what each one does. Rasmus decides. Everything under **Proposal** is Claude's and not yet agreed.
+Which links between projects Hemvist knows about, and what each one does. Rasmus decided on 2026-12-16 to adopt the proposal below: two links and no organisation concept, with a line of prose for the reads link until the app should show it.
 
 ## Proposal
 
@@ -42,11 +42,10 @@ The private organisation project behind Hemvist is the first user. It states the
 
 An agent in the reading project answers a question that only the linked project's documents can answer, and writes nothing there.
 
-## Needs deciding
-
-- Two links and no organisation concept, or more.
-- Whether step 1 is worth building now, or the line of prose is enough until the app should show the link.
-
 ## Not yet tested
 
 Whether Claude Code asks for permission to read a folder beside the project's own, and whether it can be blocked from doing so. The proposal does not promise that it can.
+
+## Outcome
+
+Done on 2026-12-16. Rasmus agreed to two links (upstream, reads), no separate organisation concept, and no `links.toml` yet: the reading project states the link in prose until the app should show it. `PROJECT.md` now says this in place of the tree-of-projects description, which this departs from; the call is in `DECISIONS.md`. The "Linked projects" item under Later is dropped, since a second project that reads the wider one is the reads link. Step 1 to 3 under "What would be built" stay unbuilt and wait for a project that needs them.
