@@ -53,3 +53,15 @@ Claude's proposal, not yet agreed: every task session gets its own worktree; a s
 
 Tried by hand once, merging the get-started wizard: `DECISIONS.md` and `DONE.md` conflicted only because both sides added entries at the top, which git's `merge=union` setting could settle. A merge commit that mixes `.hemvist/` with project files is refused by the pre-commit hook, so the branch has to be rebased rather than merged.
 
+
+## Outcome (2026-12-16)
+
+Built the routine part as a kit script, [.hemvist/scripts/task.py](../.hemvist/scripts/task.py), tested by `test_task.py` (run by the commit hook):
+
+- `start NAME` makes `.worktrees/NAME` on branch `task/NAME`, cut from the main branch (the folder is kept out of git through `.git/info/exclude`). The plan item is claimed on the main branch first, as the kit already says.
+- `finish` rebases onto the main branch and runs the kit's quick tests, stopping only on a rebase conflict (exit 2, files named) or a failing test (exit 3); `finish --merge` then fast-forwards the main branch, so it stays a straight line and no merge commit can trip the hook. Merging is a separate flag because Rasmus decides what reaches `master`.
+- `drop NAME` removes the copy and refuses unmerged work unless forced; `list` shows the copies.
+- `.gitattributes` (in the skeleton and here) sets `merge=union` on `DECISIONS.md` and `DONE.md`, the two files that conflicted when the wizard was merged by hand. `PLAN.md` is not covered, since its lines move between sections and a union could duplicate them.
+- The kit's rules in `.hemvist/AGENTS.md` describe when and how to use it. Commits: 9ef11ae (kit), then the root commit that records this.
+
+Not done, and now the first item in Next: the app does not create or follow working copies, so the board will not show a claim made on a branch until merged (claims are made on the main branch first, which avoids this), the commit lists and Claude app import (a different folder path) are untried there, and the choices under "For Rasmus to decide" above stay open. Tried once for real in this repo (start, list, drop); a full conflict-and-merge run is covered by the tests only.
