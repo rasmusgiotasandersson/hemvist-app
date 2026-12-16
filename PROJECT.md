@@ -2,7 +2,9 @@
 
 ## What this repo is
 
-The upstream of every project: a repo for working on anything long-running with an AI agent, where the repo is the shared memory. It is laid out as a project itself, so a clone of it is one `new_project.py` run away from being a new project. See [README.md](README.md) for the pitch and the user-facing steps.
+Hemvist keeps long-running work that people and AI agents carry together: each project is plain markdown in git, so any agent can pick up where the last one left off. This repo holds the open-source desktop app that creates, tracks and opens projects, and the kit, the shared way of working that every project carries a copy of and takes updates to from here.
+
+The repo is the upstream of every project, the place each one takes its kit from. It is laid out as a project itself, so a clone of it is one `new_project.py` run away from being a new project. See [README.md](README.md) for the pitch and the user-facing steps.
 
 - `.hemvist/`: the kit, everything reusable, copied into every project at the same path. It holds `AGENTS.md` (the process rules), `deliverables.md`, `scripts/` (with `links.py`), `githooks/`, `commands/`, `modules/` (optional modules a project adopts), `skeleton/` (starter files each project owns, copied once by `bootstrap.py`), `bootstrap.py`, `update.py`, `contribute.py` and `lib.py`.
 - Root: this repo's own content. `README.md` is the landing page, `app/` is the desktop app, `new_project.py` turns a fresh clone into a project, and the rest (`AGENTS.md`, `CLAUDE.md`, `pyproject.toml`, `scratch/`) comes from the skeleton like in any project.

@@ -5,3 +5,7 @@ The overview shows the first paragraph of `PROJECT.md`. Here it describes the re
 **Change:** a new first paragraph saying what Hemvist is and what the repo holds. The layout detail moves to a second paragraph.
 
 **Check:** the overview's own function (`summaryLine` in `app/src/main/projects.ts`) returns the new paragraph.
+
+## Outcome
+
+Rewrote the first paragraph as planned. The app's code was already doing the same here as in other projects, so it did not change. `summaryLine` returns the new paragraph.

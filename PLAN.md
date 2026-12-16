@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Rewrite the opening of `PROJECT.md`, which the overview shows as the project's summary and which is out of date (agent). → [plan](plans/rewrite-project-summary.md)
 - A gentle way into a new project: no page of instructions written to the agent where the person reads, but a short welcome and a conversation that starts the interview (agent). → [plan](plans/new-project-entry-point.md)
 
 ## Next
