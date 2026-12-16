@@ -37,10 +37,15 @@ export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; 
 export interface ChatState { agents: AgentInfo[]; conversation: Conversation | null; list: { id: string; title: string; agent: string; updated: number; state: 'working' | 'waiting' | 'idle' | 'elsewhere'; plan?: string }[]; busy: boolean; elsewhere: boolean; phone: Phone }
 
 const head = (dir: string) => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, stdio: 'pipe' }).toString().trim(); } catch { return null; } };
-const commitsSince = (dir: string, from: string) => {
+// What a conversation's agent stamps its commits with in git's reflog (startAgent).
+const markOf = (id: string) => `hemvist/${id}`;
+// The commits since `from` that carry this stamp, oldest first. Other sessions commit in the same folder, so what
+// landed during a turn is not all this conversation's.
+const commitsBy = (dir: string, from: string, mark: string) => {
+  const rows = (...a: string[]) => execFileSync('git', ['log', ...a], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean).map(l => l.split('\x1f'));
   try {
-    return execFileSync('git', ['log', '--format=%h%x1f%s', `${from}..HEAD`], { cwd: dir, stdio: 'pipe' }).toString()
-      .split('\n').filter(Boolean).map(l => { const [sha, subject] = l.split('\x1f'); return { sha, subject }; }).reverse();
+    const made = new Set(rows('-g', '-n', '2000', '--format=%H%x1f%gs', 'HEAD').filter(([, how]) => how.startsWith(`${mark}:`) || how.startsWith(`${mark} `)).map(([full]) => full));
+    return rows('--format=%H%x1f%h%x1f%s', `${from}..HEAD`).filter(([full]) => made.has(full)).map(([full, sha, subject]) => ({ full, sha, subject })).reverse();
   } catch { return []; }
 };
 
@@ -88,12 +93,13 @@ export function claimedElsewhere(dir: string, item: string) {
   catch { return false; }
 }
 
-// The first item in Now whose plan file was added by commits since `from` and that no conversation owns: what an
+// The first item in Now whose plan file was added by one of these commits and that no conversation owns: what an
 // agent claimed during its turn.
-export function claimIn(dir: string, from: string, owned: Set<string>) {
+export function claimIn(dir: string, commits: string[], owned: Set<string>) {
+  if (!commits.length) return null;
   let added: string[], text: string;
   try {
-    added = execFileSync('git', ['diff', '--name-only', '--diff-filter=A', from, 'HEAD', '--', 'plans/'], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean);
+    added = execFileSync('git', ['show', '--format=', '--name-only', '--diff-filter=A', '--diff-merges=first-parent', ...commits, '--', 'plans/'], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean);
     text = fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8');
   } catch { return null; }
   const now = parsePlan(text).find(x => x.name === 'Now')?.items ?? [];
@@ -300,7 +306,7 @@ export class Chat {
     for (const [id, r] of this.runs) {
       const c = this.live.get(id);
       if (!c || c.plan || !r.before) continue;
-      const claim = claimIn(this.dir, r.before, new Set(this.store.list(this.dir).map(x => x.plan).filter(Boolean) as string[]));
+      const claim = claimIn(this.dir, commitsBy(this.dir, r.before, markOf(id)).map(k => k.full), new Set(this.store.list(this.dir).map(x => x.plan).filter(Boolean) as string[]));
       if (!claim) continue;
       c.plan = claim.file;
       c.items.push({ t: 'item', text: withoutPlanLink(claim.item) });
@@ -510,7 +516,7 @@ export class Chat {
       let auto = true, set = { model: '', effort: '' };
       try { const s = readSettings(); auto = s.auto; set = s; } catch { /* the person's file is unreadable: the defaults, auto mode */ }
       made.agent = this.start(info, this.dir, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto,
-        { model: c.model ?? set.model, effort: c.effort ?? set.effort });
+        { model: c.model ?? set.model, effort: c.effort ?? set.effort }, markOf(c.id));
       this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
       r = made;
     }
@@ -587,7 +593,7 @@ export class Chat {
       case 'done':
         for (const i of c.items) if (i.t === 'text') delete i.open;
         if (e.stop === 'cancelled') c.items.push({ t: 'note', text: 'Stopped.' });
-        if (r.before) for (const k of commitsSince(this.dir, r.before)) c.items.push({ t: 'commit', ...k });
+        if (r.before) for (const k of commitsBy(this.dir, r.before, markOf(c.id))) c.items.push({ t: 'commit', sha: k.sha, subject: k.subject });
         this.adoptClaims();
         r.busy = false;
         this.idleSoon(c.id);

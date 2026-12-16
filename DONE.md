@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-16** · Done · A conversation takes only its own claims and commits, not those of other sessions working in the project (agent). → [plan](plans/conversation-takes-only-its-own-claims.md)
 - **2026-12-16** · Done · The Conversations list holds still while agents work, and shows which ones are working (agent). → [plan](plans/conversation-list-holds-still.md)
 - **2026-12-16** · Done · Everything that is built goes through the board: remove the small-fix exception (agent; Rasmus's call of 2026-12-16). → [plan](plans/all-work-goes-on-the-board.md)
 - **2026-12-16** · Done · Room to write in the overview's ask box: it opens into a larger box once you type, so a message can be proofread before sending (Rasmus). → [plan](plans/ask-box-writing-room.md)

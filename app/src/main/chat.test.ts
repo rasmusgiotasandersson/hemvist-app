@@ -143,15 +143,17 @@ test('a conversation whose agent claims an item becomes that item\'s conversatio
   write('PLAN.md', '# PLAN.md\n\n## Now\n\n- Someone else\'s (Rasmus). → [plan](plans/theirs.md)\n\n## Next\n');
   write('plans/theirs.md', 'theirs\n');
   git('add', '-A'); git('commit', '-q', '-m', 'start');
-  let emit: (e: AgentEvent) => void = () => {};
-  const fake = ((_i: AgentInfo, _d: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;
+  let emit: (e: AgentEvent) => void = () => {}, mark = '';
+  const fake = ((_i: AgentInfo, _d: string, e: (e: AgentEvent) => void, _r?: string, _m?: string, _a?: boolean, _o?: object, m?: string): Agent => { emit = e; mark = m!; return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;
   const chat = new Chat(dir, store, () => {}, 'p', fake);
   (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
   chat.newConversation('claude'); chat.send('Make me a build to share with my family');
   // the agent claims the work, as the kit's rule says, then does it
   write('PLAN.md', '# PLAN.md\n\n## Now\n\n- Someone else\'s (Rasmus). → [plan](plans/theirs.md)\n- A build for the family (agent). → [plan](plans/family-build.md)\n\n## Next\n');
   write('plans/family-build.md', 'The plan.\n');
+  process.env.GIT_REFLOG_ACTION = mark;                          // as the agent's own environment has it
   git('add', '-A'); git('commit', '-q', '-m', 'claim');
+  delete process.env.GIT_REFLOG_ACTION;
   emit({ kind: 'done', stop: 'end_turn' });
   const c = chat.state().conversation!;
   expect(c.plan).toBe('plans/family-build.md');
@@ -365,4 +367,36 @@ test('agents at work move no row and leave the selection alone; only the person 
   expect(order()).toEqual([one, two]);
   chat.close();
   clock.mockRestore();
+});
+
+test("a conversation takes only the claims and commits its own agent made", () => {
+  const dir = project();
+  const g = (mark: string | undefined, ...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@t', ...a],
+    { cwd: dir, env: { ...process.env, GIT_REFLOG_ACTION: mark ?? 'commit' } }).toString();
+  g(undefined, 'commit', '-q', '--allow-empty', '-m', 'start');
+  const agents: { mark: string; emit: (e: AgentEvent) => void }[] = [];
+  const fake = ((_i: AgentInfo, _d: string, emit: (e: AgentEvent) => void, _r?: string, _m?: string, _a?: boolean, _o?: object, mark?: string): Agent => {
+    agents.push({ mark: mark!, emit });
+    return { send: () => {}, stop: () => {}, answer: () => {}, close: () => {} };
+  }) as typeof startAgent;
+  const store = new Store(), chat = new Chat(dir, store, () => {}, 'p', fake, 60_000);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude'); chat.send('A question');
+  const asking = chat.state().conversation!.id;
+  agents[0].emit({ kind: 'done', stop: 'end_turn' });                 // idle, its agent still running
+  chat.newConversation('claude'); chat.send('Build the thing');
+  const building = chat.state().conversation!.id;
+  fs.mkdirSync(path.join(dir, 'plans'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'plans/thing.md'), '# Thing\n');
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- The thing (agent). → [plan](plans/thing.md)\n');
+  g(agents[1].mark, 'add', 'PLAN.md', 'plans/thing.md');
+  g(agents[1].mark, 'commit', '-q', '-m', 'Claim: the thing');
+  g(undefined, 'commit', '-q', '--allow-empty', '-m', 'Someone else');
+  (chat as unknown as { onPlan: () => void }).onPlan();               // the idle one sees PLAN.md change
+  agents[1].emit({ kind: 'done', stop: 'end_turn' });
+  const get = (id: string) => store.list(dir).find(c => c.id === id)!;
+  expect(get(asking).plan).toBeUndefined();
+  expect(get(building).plan).toBe('plans/thing.md');
+  expect(get(building).items.filter(i => i.t === 'commit').map(i => (i as { subject: string }).subject)).toEqual(['Claim: the thing']);
+  chat.close();
 });

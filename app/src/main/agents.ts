@@ -38,6 +38,8 @@ export type Mode = 'default' | 'ask' | 'plan';
 // asking before each edit, or keep planning.
 export const PLAN_OPTIONS = [{ id: 'go', label: 'Go ahead' }, { id: 'go-ask', label: 'Go ahead, ask before edits' }, { id: 'keep', label: 'Keep planning' }];
 
+const env = (mark?: string) => mark ? { ...process.env, GIT_REFLOG_ACTION: mark } : process.env;
+
 const has = (cmd: string) => { try { execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }); return true; } catch { return false; } };
 
 // The agents installed on this computer, found the way a terminal would find them.
@@ -77,7 +79,7 @@ export class ClaudeAgent implements Agent {
   private stopping = false;
   private auto: boolean;
   constructor(private cwd: string, private emit: (e: AgentEvent) => void, private resume?: string, private command = ['claude'],
-              mode: Mode = 'default', auto = false, private opts: ModelOpts = {}) {
+              mode: Mode = 'default', auto = false, private opts: ModelOpts = {}, private mark?: string) {
     this.auto = auto;
     this.launch(mode === 'plan' ? 'plan' : mode === 'default' && auto ? 'auto' : 'default');
   }
@@ -86,7 +88,7 @@ export class ClaudeAgent implements Agent {
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
       '--permission-mode', mode, '--permission-prompt-tool', 'stdio', ...(resume ? ['--resume', resume] : []),
       ...(this.opts.model ? ['--model', this.opts.model] : []), ...(this.opts.effort ? ['--effort', this.opts.effort] : [])];
-    const child = this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = this.child = spawn(command[0], [...command.slice(1), ...args], { cwd, env: env(this.mark), stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
     child.on('error', e => emit({ kind: 'error', message: `Could not start Claude Code: ${e.message}` }));
@@ -173,8 +175,8 @@ export class AcpAgent implements Agent {
   private session: Promise<string>;
   private textOpen = false;
   private closed = false;
-  constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string) {
-    this.child = spawn(command[0], command.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string, mark?: string) {
+    this.child = spawn(command[0], command.slice(1), { cwd, env: env(mark), stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
     this.child.on('error', e => emit({ kind: 'error', message: `Could not start the agent: ${e.message}` }));
@@ -235,6 +237,8 @@ export class AcpAgent implements Agent {
   close() { this.closed = true; this.child.stdin?.end(); this.child.kill(); }
 }
 
-export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false, opts: ModelOpts = {}): Agent {
-  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts) : new AcpAgent(cwd, emit, info.command, resume);
+// `mark` is what git writes in its reflog for every commit the agent makes, which tells them from the commits of
+// whatever else works in the same folder.
+export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false, opts: ModelOpts = {}, mark?: string): Agent {
+  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts, mark) : new AcpAgent(cwd, emit, info.command, resume, mark);
 }
