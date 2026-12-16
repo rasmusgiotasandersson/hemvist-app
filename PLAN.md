@@ -4,11 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Parallel agents in one project, each in its own working copy: a kit script does the routine steps (claim on `master`, create the worktree, rebase, test, move `master` forward) and the agent steps in only for conflicts and failing tests (agent, under Rasmus's coordination). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/parallel-agents-in-one-project-each-in-its-own-wor.md)
 
 ## Next
 
-1. Parallel agents in one project, each in its own working copy. → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/parallel-agents-in-one-project-each-in-its-own-wor.md)
-2. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
+1. Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 
 ## Waiting on
 
