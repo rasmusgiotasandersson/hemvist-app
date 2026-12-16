@@ -366,7 +366,12 @@
   #overview .askbox { display:flex; align-items:center; gap:8px; margin:0 0 22px; padding:6px 6px 6px 14px; min-height:46px; background:var(--bg); border:1px solid var(--line); border-radius:12px; box-shadow:var(--page-shadow); }
   #overview .askbox:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), var(--page-shadow); }
   #overview .askbox svg { width:17px; height:17px; flex:none; color:var(--muted); }
-  #overview .askbox input { flex:1; min-width:0; font:inherit; font-size:15px; border:none; outline:none; background:transparent; color:var(--fg); padding:6px 0; }
+  #overview .askbox textarea { flex:1; min-width:0; field-sizing:content; max-height:40vh; resize:none; font:inherit; font-size:15px; line-height:1.5; border:none; outline:none; background:transparent; color:var(--fg); padding:6px 0; }
+  /* Once you type, it opens into a box with room to proofread: the text on its own full width, the controls below. */
+  #overview .askbox.writing { flex-wrap:wrap; justify-content:flex-end; padding-top:8px; }
+  #overview .askbox.writing textarea { flex-basis:100%; min-height:calc(4lh + 12px); padding-right:8px; }
+  #overview .askbox.writing svg { display:none; }
+  #overview .askbox .hint { margin-right:auto; font-size:12px; color:var(--muted); }
   #overview .askbox button { flex:none; padding:6px 16px; }
   #overview .askbox.none { color:var(--muted); font-size:13px; line-height:1.5; padding:12px 14px; box-shadow:none; }
 

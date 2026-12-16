@@ -202,10 +202,11 @@ export function AskBox({ ask }: { ask: (text: string, agent: string) => void }) 
   const name = s.agents.find(a => a.id === chosen)?.name ?? 'the agent';
   const go = () => { if (text.trim()) { ask(text.trim(), chosen); setText(''); } };
   return (
-    <div className="askbox">
+    <div className={'askbox' + (text ? ' writing' : '')}>
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /></svg>
-      <input value={text} placeholder={`Ask ${name} about this project…`} onChange={e => setText(e.target.value)} aria-label="Ask the agent"
-        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
+      <textarea value={text} rows={1} placeholder={`Ask ${name} about this project…`} onChange={e => setText(e.target.value)} aria-label="Ask the agent"
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }} />
+      {text && <span className="hint">Enter sends, Shift-Enter for a new line</span>}
       {s.agents.length > 1 && <select value={chosen} onChange={e => setAgent(e.target.value)} title="Which agent to ask">
         {s.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>}
