@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- The board always shows the Review column, empty or not (agent). → [plan](plans/review-column-always-shown.md)
 
 ## Next
 
