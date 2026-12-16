@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Inline, inReview, type Copy } from './Overview';
+import { Inline, inReview, ReviewLane, type Copy } from './Overview';
 
 const html = (text: string) => renderToStaticMarkup(<Inline text={text} go={() => {}} />);
 const a = (url: string) => `<a href="${url.replace(/&/g, '&amp;')}" title="${url.replace(/&/g, '&amp;')}">${url.replace(/&/g, '&amp;')}</a>`;
@@ -31,4 +31,10 @@ test('a card moves to Review only when its copy holds finished work and its agen
   expect(moved({ dirty: true })).toEqual([]);
   expect(moved({ ahead: 0 })).toEqual([]);
   expect(moved({ ahead: 0 }, 'idle', [])).toEqual([undefined]);   // a copy no card stands for is never hidden
+});
+
+test('the Review column is there with nothing in it', () => {
+  const lane = renderToStaticMarkup(<ReviewLane review={[]} go={() => {}} reload={() => {}} />);
+  expect(lane).toContain('<h3>Review<span></span></h3>');
+  expect(lane).toContain('Finished work waits here');
 });

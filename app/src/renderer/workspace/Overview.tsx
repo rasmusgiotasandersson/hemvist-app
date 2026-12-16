@@ -393,17 +393,17 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
 // The Review column: each card with what its branch changes and a Merge button, which rebases it onto the main branch,
 // runs the tests and moves the main branch forward. A conflict or failing test is shown as the script said it, for the
 // agent to resolve in the copy.
-function ReviewLane({ review, go, open, reload, refresh }: { review: InReview[]; go: (href: string) => void; open?: (item: string) => void; reload: () => void; refresh?: () => void }) {
+export function ReviewLane({ review, go, open, reload, refresh }: { review: InReview[]; go: (href: string) => void; open?: (item: string) => void; reload: () => void; refresh?: () => void }) {
   const [diff, setDiff] = useState<{ name: string; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<{ name: string; text: string } | null>(null);
-  if (!review.length) return null;
   const show = (name: string) => diff?.name === name ? setDiff(null) : fetch('/api/copies/diff?name=' + encodeURIComponent(name)).then(r => r.text()).then(text => setDiff({ name, text }));
   const merge = (name: string) => { setBusy(name); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(null); setSaid({ name, text: r.ok ? 'Merged.' : r.output }); reload(); if (r.ok) refresh?.(); }); };
   return (
     <section className="lane review">
-      <h3>Review<span>{review.length}</span></h3>
+      <h3>Review<span>{review.length || ''}</span></h3>
       <div className="items">
+        {!review.length && <div className="hint">Finished work waits here for you to merge it.</div>}
         {review.map(({ copy: c, item }) => <div key={c.name} className={'item' + (item && open ? ' opens' : '')}
           onClick={e => { if (item && open && !(e.target as Element).closest('a, button, pre')) open(item); }}>
           <div className="what">{item ? <Inline text={gist(parseItem(item).what)} go={go} /> : c.subject && c.ahead ? c.subject : c.name}</div>
