@@ -10,6 +10,4 @@ Rasmus Andersson started Hemvist and maintains it. This repo is the upstream of 
 
 ## Working with him
 
-- Bring a choice with its options, what each costs, and a recommendation; he judges and decides. Log the call in `DECISIONS.md` under his name.
-- One coordinating conversation per project: parallel work starts from it, each piece on its own branch, and is merged back through it.
-- Propose the next piece of work rather than starting it on your own.
+- Bring a choice with its options, what each costs, and a recommendation; he judges and decides. Log the call in `DECISIONS.md` under his name.- Propose the next piece of work rather than starting it on your own.
