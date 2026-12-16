@@ -58,3 +58,23 @@ The work is done in the item's own working copy, with kit changes and project ch
 - A pull request on the throwaway repository, from the older account's fork, containing exactly the test commit and its message.
 - A second run of `contribute.py` says there are no new commits.
 - `uv run .hemvist/scripts/test_flow.py` and the two quick tests pass.
+
+## Outcome
+
+Done on 2026-12-16. `contribute.py` ran against real GitHub on a private throwaway repository: from Rasmus's older account through a fork, and from the upstream's own account without one. Both opened pull requests holding only the kit commits, and a second run found nothing new to send.
+
+Fixed in the script:
+
+- Commits count as sent only once the pull request exists.
+- The push uses the GitHub CLI's sign-in. Git's stored password on the test Mac belonged to the other account, and git deletes a stored password when a push is refused.
+- GitHub supplies the fork's address, a failed fork stops the script, and a push to a new fork is retried.
+- A person's own upstream is not forked.
+- The pull request's title and text come from the commits being sent. `gh pr create --fill` titled a request with several commits after the branch's timestamp.
+
+The first and third of the likely problems were fixed from reading the code and the second was confirmed before the first real push. The title problem only showed in the real run. The flow test now covers the GitHub path with a stand-in `gh`, and runs inside a working copy, where it used to fail for lack of a `master` branch.
+
+One limit stays: a commit that builds on a contribution not yet merged cannot be sent until that one is merged. The error message says so.
+
+Rasmus deleted the throwaway repository by hand rather than giving `gh` the right to delete repositories.
+
+Commits: `cfdcd47`, `09bb177`, `6f5e221`, `9749b71`, `b5fbd9f`.
