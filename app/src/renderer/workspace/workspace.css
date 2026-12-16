@@ -440,3 +440,6 @@
   #overview .planbody .err { color:var(--warn, #c0563b); font-size:12.5px; margin-top:8px; }
 
 #overview .itemfull { color:var(--muted); font-size:13px; line-height:1.5; margin:-4px 0 10px; }
+
+  #overview .card.setup { display:flex; align-items:center; gap:14px; }
+  #overview .card.setup span { flex:1; } #overview .card.setup button { flex:none; }

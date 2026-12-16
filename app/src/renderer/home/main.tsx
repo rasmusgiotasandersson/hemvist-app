@@ -5,8 +5,10 @@ import type { Summary } from '../../main/projects';
 import TitleBar from '../TitleBar';
 import Mark from '../Mark';
 import { ago, repoName, tilde } from '../format';
+import Start from './Start';
 import '../app.css';
 import './home.css';
+import '../wizard.css';
 
 // Twelve weeks of commits as small bars, oldest left.
 function Spark({ weeks }: { weeks: number[] }) {
@@ -51,45 +53,6 @@ function Card({ p, changed }: { p: Summary; changed: () => void }) {
   );
 }
 
-// The New project dialog: a name, the folder it goes in, and the upstream it takes its kit from.
-function NewProject({ close, done }: { close: () => void; done: () => void }) {
-  const [name, setName] = useState('');
-  const [parent, setParent] = useState('');
-  const [upstream, setUpstream] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { window.cp.createDefaults().then((d: { parent: string; upstream: string }) => { setParent(d.parent); setUpstream(d.upstream); }); }, []);
-  const create = async () => {
-    setBusy(true); setError('');
-    const r = await window.cp.create(parent, name, upstream);
-    setBusy(false);
-    if (r.error) setError(r.error); else { done(); close(); }
-  };
-  return (
-    <div className="dlg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) close(); }}
-      onKeyDown={e => { if (e.key === 'Escape' && !busy) close(); }}>
-      <form className="dlgbox" onSubmit={e => { e.preventDefault(); if (!busy) create(); }}>
-        <h3>New project</h3>
-        <label>Name<input autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="Pricing research" /></label>
-        <label>Folder
-          <span className="row"><input value={parent} onChange={e => setParent(e.target.value)} />
-            <button type="button" onClick={async () => { const p = await window.cp.pickFolder(parent); if (p) setParent(p); }}>Choose…</button></span>
-          <small>{name.trim() ? `The project is created in ${tilde(parent.replace(/\/$/, ''))}/${name.trim()}.` : 'The project gets a folder of its own here.'}</small>
-        </label>
-        <label>Upstream
-          <input value={upstream} onChange={e => setUpstream(e.target.value)} placeholder="A folder or git address with a .hemvist/ kit" />
-          <small>The repository the kit comes from: its rules, scripts and hook, pinned to its latest version. Updates come from here, and improvements go back to it.</small>
-        </label>
-        {error && <p className="err">{error}</p>}
-        <div className="btns">
-          <button type="button" disabled={busy} onClick={close}>Cancel</button>
-          <button className="primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create'}</button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
 // Settings: the person's own, kept in their file outside every repo, so they follow them into every project and never
 // into a teammate's. Agents read the same file.
 type Settings = { eager: boolean; auto: boolean; file: string; exists: boolean };
@@ -122,6 +85,17 @@ function Home() {
   const [note, setNote] = useState('');
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
+  const none = !!list && !list.length;     // nothing yet: New project is the one thing on the screen
+  const find = async () => {
+    const fresh: string[] = await window.cp.scan();
+    setNote(fresh.length ? '' : 'No new projects found under your home folder.');
+    refresh();
+  };
+  const add = async () => {
+    const r = await window.cp.add();
+    setNote(r?.error ?? '');
+    refresh();
+  };
   const refresh = useCallback(() => {
     window.cp.list().then((l: Summary[]) => setList([...l].sort((a, b) => (b.last?.t ?? 0) - (a.last?.t ?? 0))));
   }, []);
@@ -131,27 +105,23 @@ function Home() {
       <TitleBar>
         <span className="wm"><Mark /><span className="title">Hemvist</span></span>
         <span className="spacer" />
-        <button title="Look for projects under your home folder" onClick={async () => {
-          const fresh: string[] = await window.cp.scan();
-          setNote(fresh.length ? '' : 'No new projects found under your home folder.');
-          refresh();
-        }}>Find projects</button>
-        <button title="Add a project folder to this list" onClick={async () => {
-          const r = await window.cp.add();
-          setNote(r?.error ?? '');
-          refresh();
-        }}>Add folder…</button>
+        {!none && <><button title="Look for projects under your home folder" onClick={find}>Find projects</button>
+        <button title="Add a project folder to this list" onClick={add}>Add folder…</button></>}
         <button title="Your own settings, for every project" onClick={() => setSettings(true)}>Settings</button>
-        <button className="primary" onClick={() => setCreating(true)}>New project</button>
+        {!none && <button className="primary" onClick={() => setCreating(true)}>New project</button>}
       </TitleBar>
-      {creating && <NewProject close={() => setCreating(false)} done={refresh} />}
+      {creating && <Start close={() => setCreating(false)} done={refresh} />}
       {settings && <SettingsPanel close={() => setSettings(false)} />}
       <main>
         <div className="head"><h1>Projects</h1><span className="muted">{list?.length || ''}</span></div>
         {note && <div className="note">{note}</div>}
+        {none && <div className="empty">
+          <p>No projects yet.</p>
+          <button className="primary big" autoFocus onClick={() => setCreating(true)}>+ New project</button>
+          <p>Or <button className="link" onClick={find}>find</button> or <button className="link" onClick={add}>add</button> one that is already on this computer.</p>
+        </div>}
         <div className="grid">
           {list?.map(p => <Card key={p.dir} p={p} changed={refresh} />)}
-          {list && !list.length && <div className="empty">No projects yet. <b>Find projects</b> looks under your home folder; <b>Add folder…</b> adds one you choose.</div>}
         </div>
       </main>
     </>

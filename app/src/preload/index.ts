@@ -10,6 +10,10 @@ const api = {
   createDefaults: call('create:defaults'),
   pickFolder: call('create:pick'),
   create: call('create:project'),
+  createCheck: call('create:check') as () => Promise<{ git: boolean; uv: boolean; agent: boolean }>,
+  setup: {
+    state: call('setup:state') as () => Promise<{ dir: string; title: string; fresh: boolean } | null>,
+  },
   open: call('projects:open'),
   reveal: call('projects:reveal'),
   home: call('app:home'),
@@ -34,6 +38,7 @@ const api = {
     stop: call('chat:stop'),
     answer: call('chat:answer'),
     startItem: call('chat:start-item'),
+    startInterview: call('chat:start-interview'),
     openItem: call('chat:open-item'),
     planEdited: call('chat:plan-edited'),
     continueInClaude: call('chat:continue-in-claude'),

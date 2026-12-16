@@ -19,7 +19,10 @@ main { flex: 1; overflow: auto; padding: 28px 32px 40px; }
 .menu { position: absolute; bottom: 10px; right: 10px; display: none; gap: 4px; }
 .card:hover .menu { display: flex; }
 .menu button { font-size: 12px; padding: 2px 8px; }
-.empty { max-width: 520px; margin: 60px auto; text-align: center; color: var(--muted); }
+.empty { max-width: 520px; margin: 12vh auto; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.empty p { margin: 0; }
+.empty button.big { font-size: 17px; font-weight: 600; padding: 13px 30px; border-radius: 10px; }
+.empty button.link { border: none; background: none; padding: 0; color: var(--link); cursor: pointer; } .empty button.link:hover { text-decoration: underline; }
 .note { max-width: 1180px; margin: 0 auto 14px; color: var(--warn); }
 .dlg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: 40; }
 .dlgbox { width: 520px; max-width: 92vw; display: flex; flex-direction: column; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.3); }

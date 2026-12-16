@@ -968,6 +968,7 @@ async function showView(v = 'overview') {
   readmeEditor.commands.setContent(splitFront(text)[1], false);
 }
 const showOverview = () => showView('overview');
+window.addEventListener('hemvist:overview', () => showOverview());   // the wizard, done or set aside
 // The Conversations view covers everything but the sidebar: the conversations beside the open one (Chat.tsx). ⌘4, ⌘J
 // or its row in the sidebar open it; Close, Esc or ⌘J return to the view or file you were on, and opening a file
 // or another view leaves it.

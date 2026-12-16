@@ -396,6 +396,8 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
     [o.commits ? Math.round(o.agentCommits! / o.commits * 100) + '%' : '—', 'made with an agent'], [o.changed ?? '—', 'uncommitted files']] : [];
   return (
     <>
+      {o.fresh && <div className="card setup"><span>This project is new. A first conversation with your agent writes down what it is about.</span>
+        <button className="primary" onClick={() => window.dispatchEvent(new Event('hemvist:setup'))}>Finish setting up</button></div>}
       <AskBox ask={a.ask} />
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}

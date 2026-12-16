@@ -5,6 +5,8 @@ import TitleBar from '../TitleBar';
 import markup from '../workspace/markup';
 import '../app.css';
 import '../workspace/workspace.css';
+import '../wizard.css';
+import Wizard from '../workspace/Wizard';
 
 function Project() {
   const [title, setTitle] = useState('');
@@ -20,6 +22,7 @@ function Project() {
         <span className="spacer" />
       </TitleBar>
       <div id="ws" dangerouslySetInnerHTML={{ __html: markup }} />
+      <Wizard />
     </>
   );
 }

@@ -119,9 +119,19 @@ export function summaryLine(dir: string): string | null {
   return null;
 }
 
+// A new project: nothing written yet under "What this repo is" in PROJECT.md, or the starter's older "First task" section
+// still there. The kit's AGENTS.md sends an agent to the first conversation by the same test.
+export function isNew(dir: string): boolean {
+  let text: string;
+  try { text = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8'); } catch { return false; }
+  if (/^##\s+First task\b/m.test(text)) return true;
+  const after = text.split(/^##\s+What this repo is[^\n]*$/m)[1];
+  return after !== undefined && !after.split(/^##?\s/m)[0].replace(/<!--[\s\S]*?-->/g, '').trim();
+}
+
 export interface Commit { t: number; subject: string; agent: boolean }   // t in milliseconds
 export interface Summary {
-  dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; oldKit: boolean; isGit: boolean;
+  dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; oldKit: boolean; isGit: boolean; fresh: boolean;
   commits?: number; agentCommits?: number; recent?: number; weeks?: number[]; first?: number | null;
   last?: { t: number; subject: string } | null; latest?: Commit[]; changed?: number | null; origin?: string | null;
 }
@@ -131,7 +141,7 @@ const DAY = 864e5;
 // What the home view and a project's overview show about it, all read from git and the folder.
 export async function summary(dir: string, now = Date.now()): Promise<Summary> {
   const name = path.basename(dir);
-  const s: Summary = { dir, name, title: displayName(dir), summary: summaryLine(dir), pin: readPin(dir), oldKit: oldKit(dir), isGit: false };
+  const s: Summary = { dir, name, title: displayName(dir), summary: summaryLine(dir), pin: readPin(dir), oldKit: oldKit(dir), isGit: false, fresh: isNew(dir) };
   const log = await git(dir, ['log', `--format=%ct${SEP}%s${SEP}%(trailers:key=Co-Authored-By,valueonly,separator=;)`]);
   if (log === null) return s;
   s.isGit = true;

@@ -12,6 +12,7 @@ import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, parsePlan, type Finished } from './plan';
 import { readSettings } from './person';
+import { isNew } from './projects';
 import { importSessions } from './claudeapp';
 import { FOLDER, commitTranscript, hasContent, keepEarlierLocal, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
@@ -28,7 +29,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; interview?: boolean; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -83,6 +84,9 @@ ${item}
 Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
   ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
   : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the kit's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and keep it: when the item is done, add an Outcome section to it (what was actually done, how and why, what turned out differently, the commits) and move the item's line from PLAN.md to the top of DONE.md, as the kit's rules say, in the same commit.`;
+
+// The opening brief of a new project's first conversation, not shown in the panel: the agent speaks first.
+export const interviewBrief = (name: string) => `This project, ${name}, is new, and the person has just pressed Get started: they have written nothing yet. Follow .hemvist/interview.md (in a project with an older kit, the "First task" section of PROJECT.md). Do not read around first: greet them and ask your first question, in two or three short sentences, such as "Hi! I'll be working on this with you. What is the project about?"`;
 
 // Whether an item stands in Now with its plan file written: claimed, in the kit's sense. Who claimed it is for the
 // caller to say: an item no conversation here owns was claimed outside the app.
@@ -273,7 +277,7 @@ export class Chat {
   }
   prepareNext() {
     for (const id of this.preparing) if (!this.runs.get(id)?.busy) this.preparing.delete(id);
-    if (this.preparing.size || !this.agents.length) return;
+    if (this.preparing.size || !this.agents.length || isNew(this.dir)) return;   // a new project's first conversation comes first
     let text: string;
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return; }
     const known = this.store.list(this.dir);
@@ -431,6 +435,22 @@ export class Chat {
     this.c = this.get(id) ?? this.c;
     this.push(this.state());
   }
+  // The first conversation of a new project, started or reopened, so closing the app midway loses nothing. A new one
+  // opens with a brief that is not shown, and the agent asks the first question.
+  startInterview() {
+    if (!isNew(this.dir)) return;
+    const had = this.c?.interview ? this.c : this.store.list(this.dir).find(c => c.interview);
+    if (had) {
+      if (had !== this.c) this.open(had.id);
+      // Under way, or said something already; one that only got an error (not signed in, say) is tried again.
+      if (this.runs.has(had.id) || this.elsewhere(had.id) || had.items.some(i => i.t === 'text' || i.t === 'user')) return;
+    } else this.newConversation('');
+    const c = this.c;
+    if (!c) return;
+    c.interview = true;
+    c.title = 'Getting started';
+    this.send(interviewBrief(this.project), true);
+  }
   // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
   // one. A new one gets a brief as its first message, not shown in the panel, and the agent answers with its plan,
   // which lands in the item's plan file; the person gives feedback or the go-ahead from there.
@@ -508,7 +528,7 @@ export class Chat {
     const info = this.agents.find(a => a.id === c.agent);
     if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(c, true); }
     if (waiting) waiting.answer = 'Feedback';   // its agent was shut down while it waited: the resumed one gets this as feedback, still planning
-    if (!c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
+    if (!c.interview && !c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
     if (!hidden) c.items.push({ t: 'user', text, at: Date.now() });
     let r = run;
     if (!r) {

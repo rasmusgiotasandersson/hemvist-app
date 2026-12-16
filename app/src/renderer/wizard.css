@@ -1,0 +1,23 @@
+/* The get-started wizard: a new project's screens take the whole window (home/Start.tsx, workspace/Wizard.tsx). */
+.wiz { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; background:var(--desk); color:var(--fg); }
+.wiz button.primary { flex:none; }
+.wizpage { flex:1; overflow:auto; display:flex; padding:32px 24px; }
+.wizbox { width:520px; max-width:100%; margin:auto; display:flex; flex-direction:column; gap:16px; }
+.wizbox h1 { margin:0; font-size:26px; font-weight:650; letter-spacing:-.02em; text-align:center; }
+.wizbox p.lead { margin:0 0 8px; color:var(--muted); font-size:15px; line-height:1.55; text-align:center; text-wrap:balance; }
+.wizbox label { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:560; }
+.wizbox input { font:inherit; font-size:14px; font-weight:400; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 11px; min-width:0; }
+.wizbox input:focus { outline:2px solid var(--link); outline-offset:-1px; }
+.wizbox label button { font-weight:400; }
+.wizbox .row { display:flex; gap:8px; } .wizbox .row input { flex:1; }
+.wizbox small { font-weight:400; color:var(--muted); font-size:12px; line-height:1.4; }
+.wizbox summary { font-size:13px; color:var(--muted); cursor:default; } .wizbox details label { margin-top:10px; }
+.wizbox .err, .wizmissing { margin:0; color:var(--warn); font-size:13px; white-space:pre-wrap; }
+.wizmissing { padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); white-space:normal; }
+.wizbtns { display:flex; justify-content:center; gap:10px; margin-top:6px; }
+.wizbtns button { padding:8px 18px; } .wizbtns button:disabled { opacity:.55; }
+.wiz .thread { flex:1; min-height:0; }
+.wiz .thread select { display:none; }   /* the first conversation is only about the project: no agent or model pickers */
+.wiz .cin { max-width:680px; width:100%; margin:0 auto; }
+.wiz .cbody { padding:28px 20px 20px; font-size:14.5px; } .wiz .cfoot { padding:10px 20px 16px; background:var(--bg); }
+.wiznext { display:flex; justify-content:center; align-items:center; gap:14px; padding:12px 20px; background:var(--bg); border-top:1px solid var(--line); font-size:13.5px; }

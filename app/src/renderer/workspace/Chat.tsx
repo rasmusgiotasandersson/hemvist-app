@@ -98,7 +98,7 @@ const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); ret
 const NO_AGENT = 'No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.';
 
 // One conversation: its messages and the box to write in. Used in the Conversations view and on an item's page.
-export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: string) => void; onPage?: boolean; focus?: number }) {
+export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (href: string) => void; onPage?: boolean; focus?: number; quiet?: boolean }) {
   const [text, setText] = useState('');
   const [agent, setAgent] = useState('');
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
@@ -119,7 +119,7 @@ export function Thread({ s, go, onPage, focus }: { s: ChatState; go: (href: stri
   return (
     <div className="thread">
       <div className="cbodywrap"><div className="cbody" ref={body} onScroll={onScroll}><div className="cin">
-        {!c?.items.length && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, and committed when it goes quiet, so everyone on the project can read it.</div>}
+        {!c?.items.length && !quiet && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, and committed when it goes quiet, so everyone on the project can read it.</div>}
         {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
           : <Row key={i} it={it} go={go} plan={c.plan} onPage={onPage} answer={(id, o) => window.cp.chat.answer(id, o)} />)}
         {working(s) && c?.items.at(-1)?.t !== 'text' && <div className="cn working">Working…</div>}

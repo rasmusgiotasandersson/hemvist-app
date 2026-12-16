@@ -5,13 +5,14 @@ import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { discover, displayName, isProject, Registry, summary } from './projects';
+import { discover, displayName, isNew, isProject, Registry, summary } from './projects';
 import { handle, image } from './workspace';
 import { deliverables, FLAG, Runner, type Spec } from './deliverables';
 import { Kit } from './kit';
 import { autoUpdate, kitStatus, kitUpdate } from './kitupdate';
 import { createProject } from './create';
 import { readSettings, setAuto, setEager } from './person';
+import { installedAgents } from './agents';
 import { Chat, Store } from './chat';
 import fs from 'node:fs';
 
@@ -147,6 +148,11 @@ ipcMain.handle('create:project', async (_, parent: string, name: string, upstrea
   if ('dir' in r) { registry.data.lastUpstream = upstream.trim(); registry.add(r.dir); openProject(r.dir); }
   return r;
 });
+// What a new project needs on this computer, for the wizard to say what is missing.
+ipcMain.handle('create:check', () => {
+  const has = (cmd: string) => { try { execFileSync(cmd, ['--version'], { stdio: 'ignore', timeout: 10000 }); return true; } catch { return false; } };
+  return { git: has('git'), uv: has('uv'), agent: installedAgents().length > 0 };
+});
 ipcMain.handle('projects:remove', (_, dir: string) => registry.remove(dir));
 ipcMain.handle('projects:open', (_, dir: string) => { if (known(dir)) openProject(dir); });
 ipcMain.handle('projects:reveal', (_, dir: string) => { if (known(dir)) shell.showItemInFolder(dir); });
@@ -166,6 +172,8 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
 // The project's kit against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:kit', async e => { const d = byWindow(e); if (!d) return null; await updateKit(d); return kitStatus(d); });
 ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
+// The wizard in a new project's window: whether the project is still new.
+ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });
 // The chat panel: a project window talks only to its own project's chat, and the chat pushes its state back.
 function chatFor(e: Electron.IpcMainInvokeEvent) {
   const dir = byWindow(e);
@@ -192,6 +200,7 @@ ipcMain.handle('chat:continue-in-claude', (_e, session: string) => {
   return true;
 });
 ipcMain.handle('chat:plan-edited', (e, file: string) => chatFor(e)?.planEdited(String(file)));
+ipcMain.handle('chat:start-interview', e => chatFor(e)?.startInterview());
 ipcMain.handle('chat:open-item', (e, item: string) => chatFor(e)?.openItem(String(item)));
 ipcMain.handle('chat:start-item', (e, item: string, takeOver?: boolean) => chatFor(e)?.startItem(String(item), !!takeOver));
 ipcMain.handle('chat:to-phone', e => chatFor(e)?.toPhone());
