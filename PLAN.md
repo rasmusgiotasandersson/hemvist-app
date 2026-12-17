@@ -4,11 +4,12 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
+
 ## Next
 
 ## Waiting on
 
-- Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
 - Classify work by reach: project-specific, module or kit, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
 
 ## Later

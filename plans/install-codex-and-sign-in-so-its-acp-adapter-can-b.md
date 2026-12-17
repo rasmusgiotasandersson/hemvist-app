@@ -1,35 +1,40 @@
-# First look: install Codex and sign in, so its ACP adapter can be tried
+# Plan: install Codex, sign in, and try its ACP adapter
 
-## What this is
+## Context
 
-Codex is OpenAI's coding agent. Hemvist's chat panel is meant to run the agents a person already uses. ACP (Agent Client Protocol) is how it talks to every agent except Claude Code, and an "adapter" is the small program that makes an agent speak ACP. Codex has never been tried this way. Installing it and signing in is Rasmus's part (listed under Waiting on).
+Codex is OpenAI's coding agent. Hemvist talks to agents other than Claude Code through ACP (Agent Client Protocol), using a small "adapter" program per agent. The Codex adapter has never been run (`PROJECT.md`, "Open for the app"). The goal is to find out whether a Codex conversation works in the app, and to record what does not.
 
-## What we know
+## What needs you
 
-- ACP for agents, with Claude Code run as its own `claude` program instead. (`DECISIONS.md`, 2026-12-10, Rasmus on Claude's proposal; `PROJECT.md`, "Open for the app")
-- Codex was not installed on this machine at the 10 December trial, so `@agentclientprotocol/codex-acp` is untested. (`PROJECT.md`; commit 1af5248)
-- As of 2026-12-15 `codex` is still not found on this shell's path, and there is no `/Applications/Codex.app`. A `~/.codex` folder exists; I did not open it, so I don't know what left it. (checked on this machine)
-- The app already offers Codex when a `codex` command is found, and starts the adapter with `npx -y @agentclientprotocol/codex-acp`, with no version pinned. (`app/src/main/agents.ts`, `installedAgents`)
-- The app never shows a vendor's sign-in or reads its tokens; the person signs in with the agent's own program. (`PROJECT.md`; `agents.ts` header)
-- The app's ACP client handles streamed text, tool calls, permission requests, cancelling and resuming. It is tested against a stand-in agent. (`agents.ts`, `AcpAgent`; `agents.test.ts`)
-- Plan mode, the model and effort dropdowns and "Continue on phone" are Claude Code only. A Codex item conversation gets the brief without plan mode. (`chat.ts`; `Chat.tsx`; `plans/choose-model-and-effort-per-conversation.md`)
-- A trial script exists that takes any adapter command. (`scratch/acp-prototype/run.mjs`)
+1. **The go-ahead.** It covers installing Codex on this computer and using a little of your OpenAI plan's quota.
+2. **Signing in.** I start `codex login`, which opens your browser; you sign in there with your own account. I never see or type your password, and I don't open the credential files. If you are already signed in from before (a `~/.codex` folder exists), this step drops out.
+3. **A few clicks in the app.** You start one Codex conversation and follow the four checks in step 5.
 
-## What we do not know yet
+Everything else I do.
 
-The documents say nothing about how to install Codex, which sign-in or plan to use, what it would cost, or OpenAI's terms for another app running it.
+## Steps
 
-- **Rasmus:** which OpenAI account or subscription to sign in with, if any already.
-- **To find out:** whether the adapter uses the sign-in made in Codex's own program, as the app's design requires.
-- **To find out:** whether OpenAI's terms allow this use. Anthropic's were checked; OpenAI's are not recorded.
-- **To find out:** which permission modes Codex offers, and whether it asks before edits by default. The app sets no mode for ACP agents.
-- **To find out:** whether Codex follows the project's rules (`AGENTS.md`), including claiming an item before changing anything.
-- **My guess, unverified:** resuming a conversation may show its earlier replies twice, since ACP's session loading can replay the history and `AcpAgent` does not filter it.
-- **My guess, unverified:** the trial script may need changes for Codex, because it only switches mode when one is called `default`.
+1. **Claim.** Move the item to Now in `PLAN.md` with this plan, commit on the main branch, then make the working copy with `uv run .hemvist/scripts/task.py start install-codex-and-sign-in-so-its-acp-adapter-can-b`.
+2. **Install.** `npm install -g @openai/codex`, then `codex login status`.
+3. **Sign in** (you), only if step 2 says it is needed.
+4. **Try the adapter outside the app,** in a temporary folder, with `scratch/acp-prototype/run.mjs` and `npx -y @agentclientprotocol/codex-acp`:
+   - Set `CODEX_PATH` to the installed `codex`. The adapter otherwise runs its own bundled copy (its readme).
+   - Set `INITIAL_AGENT_MODE=read-only` so that a file write has to ask permission.
+   - Extend the script to resume the session in a second process, and see whether earlier replies come back twice (my guess from reading `AcpAgent`, unverified).
+5. **Try it in the app** (you, with me reading the results): ask a question; request an edit and answer the permission prompt; stop a reply; reopen the window and continue the conversation.
+6. **Fix what is small** in `app/src/main/agents.ts`, with a test in `agents.test.ts` against `fixtures/fake-acp.mjs`:
+   - Start the adapter with `CODEX_PATH` pointing at your installed Codex, since `PROJECT.md` says the app runs the agent you installed, unmodified.
+   - Fix the adapter's version in the start command, so the app does not fetch whatever is newest each time.
+   - Any fault steps 4 and 5 turn up. Anything large goes on the plan as its own item.
+7. **Record.** Update `PROJECT.md`, "Open for the app" (and `app/WORKSPACE.md` if behaviour changes), run `sync_agent_context.py`, move the item to `DONE.md` with an Outcome here.
 
-## What could come first once it is picked up
+## One thing to know first
 
-1. Rasmus installs Codex's command-line program and signs in through its own flow.
-2. The agent runs `scratch/acp-prototype/run.mjs npx -y @agentclientprotocol/codex-acp`, which uses a temporary folder and a little of the Codex quota.
-3. One conversation in the app with Codex: a question, an edit needing permission, a stop, and a resume after reopening.
-4. Record the result in `PROJECT.md`, "Open for the app", and put any fixes on the plan.
+OpenAI's [documented route for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source) is "Sign in with ChatGPT": the app registers, runs its own sign-in and keeps its own token. Hemvist's design is different: it runs the program you signed in to and never touches a token. The pages read on 2026-12-16 neither permit nor forbid that. This trial is you using your own Codex on your own computer. Whether Hemvist should offer Codex to others this way is a separate decision for you, which I would put on the plan under Waiting on, with the finding in `PROJECT.md`.
+
+## Verification
+
+- The script shows streamed text, a tool call, a permission request, a cancelled turn and a resumed session.
+- The four checks in step 5 pass in the app, or each failure is written down.
+- `npm test` and `npm run typecheck` in `app/`.
+- The finished branch waits in Review; it reaches the main branch only when you press Merge.
