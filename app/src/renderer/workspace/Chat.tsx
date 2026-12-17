@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ChatState, Item } from '../../main/chat';
-import { Inline, Md } from './Overview';
+import { CopyActions, Inline, Md, type Copy as WorkCopy } from './Overview';
 
 // The chat's state, kept current from the main process.
 export function useChat() {
@@ -97,6 +97,23 @@ function rows(items: Item[]) {
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 const NO_AGENT = 'No agent found on this computer. Hemvist runs the agents you already use, signed in with your own account: install Claude Code, Codex or Gemini CLI, sign in there, and reopen this window.';
 
+// The finished work of the conversation's item, when its working copy is ahead of the main branch: the same diff and
+// Merge as its card in Review. Read again when a turn starts or ends.
+function ReadyToMerge({ plan, busy }: { plan: string; busy: boolean }) {
+  const name = plan.replace(/^.*\//, '').replace(/\.md$/, '');
+  const [copy, setCopy] = useState<WorkCopy | null>(null);
+  const [merged, setMerged] = useState(false);
+  const load = () => fetch('/api/copies').then(r => r.json()).then((all: WorkCopy[]) => setCopy(all.find(c => c.name === name) ?? null)).catch(() => {});
+  useEffect(() => { load(); }, [name, busy]);
+  if (merged) return <div className="cmerge"><span>Merged into the main branch.</span></div>;
+  if (!copy?.ahead) return null;
+  return (
+    <div className="cmerge">
+      <span>{copy.ahead} commit{copy.ahead === 1 ? '' : 's'} on <code>{copy.branch}</code>, {copy.dirty ? 'with uncommitted changes' : busy ? 'still being worked on' : 'ready to merge'}</span>
+      <CopyActions name={name} blocked={copy.dirty || busy} onMerged={ok => { setMerged(ok); load(); }} />
+    </div>);
+}
+
 // One conversation: its messages and the box to write in. Used in the Conversations view and on an item's page.
 export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (href: string) => void; onPage?: boolean; focus?: number; quiet?: boolean }) {
   const [text, setText] = useState('');
@@ -134,6 +151,7 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
         <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
+      {c?.plan && <ReadyToMerge key={c.id} plan={c.plan} busy={s.busy} />}
       <div className="cfoot"><div className="cin">
         <textarea ref={box} value={text} rows={1} disabled={away || elsewhere || inClaude} placeholder={inClaude ? 'Continue this conversation in the Claude app' : away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />

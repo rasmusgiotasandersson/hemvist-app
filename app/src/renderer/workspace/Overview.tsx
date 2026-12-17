@@ -390,15 +390,27 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
     </>
   );
 }
-// The Review column: each card with what its branch changes and a Merge button, which rebases it onto the main branch,
-// runs the tests and moves the main branch forward. A conflict or failing test is shown as the script said it, for the
-// agent to resolve in the copy.
+// The Review column: each card with what its branch changes and its two actions.
+// A working copy's two actions, shared by its card in Review and by its conversation: the diff, and Merge, which rebases
+// it onto the main branch, runs the tests and moves the main branch forward. A conflict or failing test is shown as the
+// script said it, for the agent to resolve in the copy.
+export function CopyActions({ name, blocked, onMerged }: { name: string; blocked: boolean; onMerged: (ok: boolean) => void }) {
+  const [diff, setDiff] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const show = () => diff !== null ? setDiff(null) : fetch('/api/copies/diff?name=' + encodeURIComponent(name)).then(r => r.text()).then(setDiff);
+  const merge = () => { setBusy(true); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(false); setSaid(r.ok ? 'Merged.' : r.output); onMerged(r.ok); }); };
+  return (<>
+    <div className="actions">
+      <button onClick={show}>{diff !== null ? 'Hide diff' : 'Show diff'}</button>
+      <button className="primary" disabled={blocked || busy} onClick={merge}>{busy ? 'Merging…' : 'Merge'}</button>
+    </div>
+    {diff !== null && <pre className="copydiff">{diff}</pre>}
+    {said && <pre className="copysaid">{said}</pre>}
+  </>);
+}
 export function ReviewLane({ review, go, open, reload, refresh }: { review: InReview[]; go: (href: string) => void; open?: (item: string) => void; reload: () => void; refresh?: () => void }) {
-  const [diff, setDiff] = useState<{ name: string; text: string } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [said, setSaid] = useState<{ name: string; text: string } | null>(null);
-  const show = (name: string) => diff?.name === name ? setDiff(null) : fetch('/api/copies/diff?name=' + encodeURIComponent(name)).then(r => r.text()).then(text => setDiff({ name, text }));
-  const merge = (name: string) => { setBusy(name); setSaid(null); post('/api/copies/merge', { name }).then(r => { setBusy(null); setSaid({ name, text: r.ok ? 'Merged.' : r.output }); reload(); if (r.ok) refresh?.(); }); };
+  const merged = (ok: boolean) => { reload(); if (ok) refresh?.(); };
   return (
     <section className="lane review">
       <h3>Review<span>{review.length || ''}</span></h3>
@@ -412,12 +424,7 @@ export function ReviewLane({ review, go, open, reload, refresh }: { review: InRe
             <span>{c.ahead} commit{c.ahead === 1 ? '' : 's'}{c.behind ? ` · ${c.behind} behind` : ''}</span>
             <a href={c.plan} onClick={e => { e.preventDefault(); go(c.plan); }}>plan</a>
           </div>
-          {c.ahead > 0 && <div className="actions">
-            <button onClick={() => show(c.name)}>{diff?.name === c.name ? 'Hide diff' : 'Show diff'}</button>
-            <button className="primary" disabled={c.dirty || busy === c.name} onClick={() => merge(c.name)}>{busy === c.name ? 'Merging…' : 'Merge'}</button>
-          </div>}
-          {diff?.name === c.name && <pre className="copydiff">{diff.text}</pre>}
-          {said?.name === c.name && <pre className="copysaid">{said.text}</pre>}
+          {c.ahead > 0 && <CopyActions name={c.name} blocked={c.dirty} onMerged={merged} />}
         </div>)}
       </div>
     </section>

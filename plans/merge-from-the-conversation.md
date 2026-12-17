@@ -15,3 +15,7 @@ A bar above the message box when the conversation's item has work waiting: the n
 ## Needs deciding
 
 Nothing.
+
+## Outcome
+
+Done as planned: `CopyActions` (`Overview.tsx`) serves the Review card and a `ReadyToMerge` bar in `Chat.tsx`. Typecheck and tests pass; the screens have not been looked at or clicked through.
