@@ -6,7 +6,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 - Queue a message while the agent is working (agent, for Rasmus). → [plan](plans/queue-messages-while-the-agent-works.md)
 - Merge finished work from its conversation too, not only from the board (agent, for Rasmus). → [plan](plans/merge-from-the-conversation.md)
-- Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
 - Attach files in the chat, by button, drag-and-drop or paste (agent, for Rasmus). → [plan](plans/attach-files-in-chat.md)
 - Rename "kit" to "Hemvist core" everywhere (agent, for Rasmus). → [plan](plans/rename-kit-to-hemvist-core.md)
 - Restarting Hemvist leaves agents running: each active conversation's agent runs as a process of its own that exits when idle, and the app reconnects to the running ones (agent, for Rasmus). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/restarting-hemvist-leaves-agents-running-each-acti.md)

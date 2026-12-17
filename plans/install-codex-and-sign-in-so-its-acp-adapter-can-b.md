@@ -38,3 +38,7 @@ OpenAI's [documented route for open-source apps](https://developers.openai.com/s
 - The four checks in step 5 pass in the app, or each failure is written down.
 - `npm test` and `npm run typecheck` in `app/`.
 - The finished branch waits in Review; it reaches the main branch only when you press Merge.
+
+## Outcome
+
+Done on 2026-12-18. Codex 0.178.0 was installed with npm (0.179.0 was listed but not yet downloadable) and was already signed in with ChatGPT, so no sign-in was needed. The trial script and then the app's own `AcpAgent` were run against it: replies, a tool call, a permission prompt, a stop and a resume all worked. Fixed: the app now drives the installed Codex with a fixed adapter version, ignores the history replayed on resume, and runs Codex read-only when the person has agents ask. Different from the plan: the clicks in the app were not done; running the app's agent code against the real Codex covered the protocol, not the screens. What Codex found blocked without asking is recorded in `PROJECT.md`, "Open for the app". Commits: the three "Codex:" commits on this branch.

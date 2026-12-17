@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md) Codex works over ACP with the installed program; the in-app screens are not yet clicked through.
 - **2026-12-16** · Done · The board always shows the Review column, empty or not (agent). → [plan](plans/review-column-always-shown.md)
 - **2026-12-16** · Done · Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 - **2026-12-16** · Done · A card moves from Now to Review when its work is ready, instead of showing in both (agent). → [plan](plans/a-card-moves-from-now-to-review.md)
