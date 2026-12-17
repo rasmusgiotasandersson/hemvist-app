@@ -469,3 +469,27 @@ test("a conversation takes only the claims and commits its own agent made", () =
   expect(get(building).items.filter(i => i.t === 'commit').map(i => (i as { subject: string }).subject)).toEqual(['Claim: the thing']);
   chat.close();
 });
+
+test('messages written while the agent works are queued, sent together when the turn ends, and left unsent after a stop', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const sent: string[] = [];
+  let emit!: (e: AgentEvent) => void;
+  const fake = ((_i: AgentInfo, _c: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;
+  const chat = new Chat(dir, new Store(root), () => {}, 'p', fake, 60_000);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  chat.newConversation('claude');
+  chat.send('first');
+  chat.send('second'); chat.send('oops'); chat.send('third');
+  chat.unqueue(1);
+  expect(sent).toEqual(['first']);
+  expect(chat.takeQueued()).toEqual([]);                            // nothing is handed back while it works
+  emit({ kind: 'done', stop: 'end_turn' });
+  expect(sent).toEqual(['first', 'second\n\nthird']);
+  expect(chat.state().conversation?.queued).toEqual([]);
+  chat.send('after that');
+  emit({ kind: 'done', stop: 'cancelled' });
+  expect(sent).toHaveLength(2);
+  expect(chat.takeQueued()).toEqual(['after that']);
+  expect(chat.takeQueued()).toEqual([]);
+  chat.close();
+});

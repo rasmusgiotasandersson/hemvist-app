@@ -38,6 +38,8 @@ const api = {
     open: call('chat:open'),
     send: call('chat:send'),
     stop: call('chat:stop'),
+    unqueue: call('chat:unqueue'),
+    takeQueued: call('chat:take-queued'),
     answer: call('chat:answer'),
     startItem: call('chat:start-item'),
     startInterview: call('chat:start-interview'),

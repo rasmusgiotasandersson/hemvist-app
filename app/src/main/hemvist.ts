@@ -201,6 +201,8 @@ ipcMain.handle('chat:model', (e, model: string, effort: string) => chatFor(e)?.s
 ipcMain.handle('chat:open', (e, id: string) => chatFor(e)?.open(String(id)));
 ipcMain.handle('chat:send', (e, text: string) => chatFor(e)?.send(String(text)));
 ipcMain.handle('chat:stop', e => chatFor(e)?.stop());
+ipcMain.handle('chat:unqueue', (e, index: number) => chatFor(e)?.unqueue(Number(index)));
+ipcMain.handle('chat:take-queued', e => chatFor(e)?.takeQueued() ?? []);
 // A conversation held in the Claude app carries on there: its own deep link opens (and, if need be, imports) the session.
 ipcMain.handle('chat:continue-in-claude', (_e, session: string) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(session))) return false;

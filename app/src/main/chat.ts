@@ -31,7 +31,7 @@ export type Item =
 
 // `plan` is the file the agent's plan for its item is kept in (plans/<item>.md), once it has written one.
 // `transcript` is the conversation's markdown in the project, named once and kept; its state is the .json beside it.
-export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; plan?: string; transcript?: string; interview?: boolean; look?: boolean; items: Item[] }
+export interface Conversation { id: string; agent: string; title: string; created: number; updated: number; session?: string; mode?: Mode; model?: string; effort?: string; source?: 'claude-app'; planEdited?: boolean; queued?: string[]; plan?: string; transcript?: string; interview?: boolean; look?: boolean; items: Item[] }
 // The conversation's place while it is handed to the phone: starting, live there (with its address), or not.
 export type Phone = { state: 'off' } | { state: 'starting' } | { state: 'live'; url: string };
 // busy: the conversation on screen has a turn in progress. Each listed conversation says whether its agent is working,
@@ -543,8 +543,9 @@ export class Chat {
     if (this.c) this.sendTo(this.c, text, hidden);
   }
   private sendTo(c: Conversation, text: string, hidden: boolean) {
-    if (this.phoneId === c.id || this.elsewhere(c.id) || this.starting.has(c.id)) return;
+    if (this.phoneId === c.id || this.elsewhere(c.id)) return;
     if (c.source === 'claude-app') return;      // lives in the Claude app: carrying it on here would fork its timeline
+    if (this.starting.has(c.id)) return hidden ? undefined : this.queue(c, text);
     const run = this.runs.get(c.id);
     // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
     const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
@@ -555,7 +556,7 @@ export class Chat {
       run.agent.answer(waiting.id, 'keep', this.withEdits(c, text));
       return this.changed(c, true);
     }
-    if (run?.busy) return;
+    if (run?.busy) return hidden ? undefined : this.queue(c, text);
     const info = this.agents.find(a => a.id === c.agent);
     if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(c, true); }
     if (waiting) waiting.answer = 'Feedback';   // its agent was shut down while it waited: the resumed one gets this as feedback, still planning
@@ -577,6 +578,27 @@ export class Chat {
     r.before = this.heads(c);
     r.agent.send(this.withEdits(c, text));
     this.changed(c, true);
+  }
+  // What is written while the agent works waits here, and goes as one message when the turn ends. A turn that was
+  // stopped or failed leaves it unsent: the panel takes it back into the box (takeQueued).
+  private queue(c: Conversation, text: string) {
+    (c.queued ??= []).push(text);
+    this.changed(c, true);
+  }
+  unqueue(index: number) {
+    const c = this.c;
+    if (!c?.queued?.[index]) return;
+    c.queued.splice(index, 1);
+    this.changed(c, true);
+  }
+  // Hands over what is queued in the conversation on screen, once: empty while its agent works.
+  takeQueued(): string[] {
+    const c = this.c;
+    if (!c?.queued?.length || this.runs.get(c.id)?.busy || this.starting.has(c.id) || this.elsewhere(c.id)) return [];
+    const taken = c.queued;
+    c.queued = [];
+    this.changed(c, true);
+    return taken;
   }
   // The person edited the plan page by hand (planEdited): the agent's next message says so, so it works from the file as it is now.
   private withEdits(c: Conversation, text: string) {
@@ -703,6 +725,11 @@ export class Chat {
         this.adoptClaims();
         r.busy = false;
         this.idleSoon(c.id);
+        if (e.stop === 'end_turn' && c.queued?.length) {
+          const next = c.queued.join('\n\n');
+          c.queued = [];
+          this.sendTo(c, next, false);
+        }
         break;
     }
     this.changed(c, e.kind !== 'text');

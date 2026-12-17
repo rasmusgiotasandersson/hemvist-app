@@ -127,12 +127,18 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
   useEffect(() => { if (stick.current) end.current?.scrollIntoView({ block: 'end' }); }, [c?.id, c?.items.length, c?.items.at(-1)]);
   useEffect(() => { const t = box.current; if (t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 220) + 'px'; } }, [text]);
   useEffect(() => { if (focus) box.current?.focus(); }, [focus]);
+  // Queued messages whose turn was stopped or failed come back into the box, in the thread that is on view.
+  const queued = c?.queued ?? [];
+  useEffect(() => {
+    if (s.busy || !queued.length || !box.current?.offsetParent) return;
+    (window.cp.chat.takeQueued() as Promise<string[]>).then(taken => { if (taken.length) setText(t => [...taken, t].filter(Boolean).join('\n\n')); });
+  }, [c?.id, s.busy, queued.length]);
   if (!s.agents.length) return <div className="thread"><div className="cempty">{NO_AGENT}</div></div>;
   const chosen = agent || c?.agent || s.agents[0]?.id || '';
   const away = s.phone.state !== 'off', elsewhere = s.elsewhere;
   const inClaude = c?.source === 'claude-app' && !!c.session;    // lives in the Claude app: read here, carried on there
   const planWaits = !!c?.items.some(i => i.t === 'plan' && !i.answer);   // while a plan waits, what you write is feedback on it
-  const send = () => { if (!text.trim() || (s.busy && !planWaits) || away || elsewhere || inClaude) return; window.cp.chat.send(text); setText(''); };
+  const send = () => { if (!text.trim() || away || elsewhere || inClaude) return; window.cp.chat.send(text); setText(''); };
   return (
     <div className="thread">
       <div className="cbodywrap"><div className="cbody" ref={body} onScroll={onScroll}><div className="cin">
@@ -151,9 +157,13 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
         <span>{s.phone.state === 'starting' ? 'Connecting to your phone…' : 'This conversation is on your phone.'}</span>
         <button className="primary" onClick={() => window.cp.chat.fromPhone()}>{s.phone.state === 'starting' ? 'Cancel' : 'Bring it back'}</button>
       </div>}
+      {queued.length > 0 && <div className="cqueue">{queued.map((q, i) => <div key={i}>
+        <b>Queued</b><span title={q}>{q}</span>
+        <button title="Take it back" aria-label="Remove queued message" onClick={() => window.cp.chat.unqueue(i)}>✕</button>
+      </div>)}</div>}
       {c?.plan && <ReadyToMerge key={c.id} plan={c.plan} busy={s.busy} />}
       <div className="cfoot"><div className="cin">
-        <textarea ref={box} value={text} rows={1} disabled={away || elsewhere || inClaude} placeholder={inClaude ? 'Continue this conversation in the Claude app' : away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working…' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
+        <textarea ref={box} value={text} rows={1} disabled={away || elsewhere || inClaude} placeholder={inClaude ? 'Continue this conversation in the Claude app' : away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working… (Enter queues your message)' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
           onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         <div className="cbar">
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}
@@ -169,7 +179,7 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
               <option value="">Effort: default</option>{['low', 'medium', 'high', 'xhigh', 'max'].map(x => <option key={x} value={x}>{x}</option>)}
             </select></>}
           <span className="spacer" />
-          {s.busy && !planWaits ? <button onClick={() => window.cp.chat.stop()}>Stop</button> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
+          {s.busy && !planWaits ? <>{text.trim() && <button onClick={send}>Queue</button>}<button onClick={() => window.cp.chat.stop()}>Stop</button></> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
         </div>
       </div></div>
     </div>

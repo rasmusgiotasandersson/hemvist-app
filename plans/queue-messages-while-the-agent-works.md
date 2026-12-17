@@ -15,3 +15,7 @@ Tests in `chat.test.ts`, `npm test`, `npm run typecheck`; Rasmus tries it after 
 ## Needs deciding
 
 Nothing. Delivering a message into the middle of a turn is left out.
+
+## Outcome
+
+Done as planned. The queue is `queued` on the conversation (`chat.ts`), sent on a turn that ends normally; `takeQueued` hands it back to the box otherwise. Typecheck and tests pass; the screens have not been looked at or clicked through.
