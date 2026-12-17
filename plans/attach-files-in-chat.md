@@ -15,3 +15,7 @@ Tests in `app/`, `npm run typecheck`, and a look at the rendered chips; Rasmus t
 ## Needs deciding
 
 Nothing. Attaching from the overview's ask box is left out.
+
+## Outcome
+
+Done in commit `b94fa05`: a paperclip, drag-and-drop and paste add files to a message; copies go in the project's `attachments/` (kept out of git) and the agent is told where they are. Rebased over the queued-messages work: text typed while the agent works is queued, but files are not, and wait for the turn to end.
