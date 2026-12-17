@@ -27,7 +27,8 @@ export interface Agent {
 
 // Which model and how much effort Claude Code uses, as the person chose; empty means Claude Code's own default.
 export interface ModelOpts { model?: string; effort?: string }
-export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[] }
+// env: what the agent's process gets on top of the app's own.
+export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[]; env?: Record<string, string> }
 
 // How a conversation runs: as the person's settings say (Claude Code's auto mode, or asking before each command and
 // edit), asking before each whatever the settings say, or planning first (reading freely, changing nothing, then
@@ -40,14 +41,18 @@ export const PLAN_OPTIONS = [{ id: 'go', label: 'Go ahead' }, { id: 'go-ask', la
 
 const env = (mark?: string) => mark ? { ...process.env, GIT_REFLOG_ACTION: mark } : process.env;
 
-const has = (cmd: string) => { try { execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }); return true; } catch { return false; } };
+const which = (cmd: string) => { try { return execFileSync('/bin/sh', ['-c', `command -v ${cmd}`], { stdio: 'pipe' }).toString().trim(); } catch { return ''; } };
+// A fixed version, so an update of the adapter is a change here and not whatever was published last.
+const CODEX_ACP = '@agentclientprotocol/codex-acp@2.16.1';
 
 // The agents installed on this computer, found the way a terminal would find them.
 export function installedAgents(): AgentInfo[] {
   const list: AgentInfo[] = [];
-  if (has('claude')) list.push({ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] });
-  if (has('codex')) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', '@agentclientprotocol/codex-acp'] });
-  if (has('gemini')) list.push({ id: 'gemini', name: 'Gemini CLI', protocol: 'acp', command: ['gemini', '--experimental-acp'] });
+  if (which('claude')) list.push({ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] });
+  // CODEX_PATH: the adapter drives the Codex the person installed and signed in to, not the copy it ships with.
+  const codex = which('codex');
+  if (codex) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', CODEX_ACP], env: { CODEX_PATH: codex } });
+  if (which('gemini')) list.push({ id: 'gemini', name: 'Gemini CLI', protocol: 'acp', command: ['gemini', '--experimental-acp'] });
   return list;
 }
 
@@ -175,8 +180,9 @@ export class AcpAgent implements Agent {
   private session: Promise<string>;
   private textOpen = false;
   private closed = false;
-  constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string, mark?: string) {
-    this.child = spawn(command[0], command.slice(1), { cwd, env: env(mark), stdio: ['pipe', 'pipe', 'pipe'] });
+  private loading = false;                       // a saved session is being loaded: its history is not new
+  constructor(cwd: string, private emit: (e: AgentEvent) => void, command: string[], resume?: string, mark?: string, extra?: Record<string, string>) {
+    this.child = spawn(command[0], command.slice(1), { cwd, env: { ...env(mark), ...extra }, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     this.child.stderr!.on('data', d => { err = (err + d).slice(-2000); });
     this.child.on('error', e => emit({ kind: 'error', message: `Could not start the agent: ${e.message}` }));
@@ -184,7 +190,13 @@ export class AcpAgent implements Agent {
     lines(this.child, m => this.receive(m));
     this.session = (async () => {
       const init = await this.request('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } });
-      if (resume && init?.agentCapabilities?.loadSession) { await this.request('session/load', { sessionId: resume, cwd, mcpServers: [] }); return resume; }
+      if (resume && init?.agentCapabilities?.loadSession) {
+        // The agent sends the whole earlier conversation back before it answers; the app has it already.
+        this.loading = true;
+        await this.request('session/load', { sessionId: resume, cwd, mcpServers: [] });
+        this.loading = false;
+        return resume;
+      }
       const s = await this.request('session/new', { cwd, mcpServers: [] });
       emit({ kind: 'session', id: s.sessionId });
       return s.sessionId as string;
@@ -203,6 +215,7 @@ export class AcpAgent implements Agent {
   private receive(m: any) {
     if (m.id !== undefined && !m.method) { this.waiting.get(m.id)?.(m); this.waiting.delete(m.id); return; }
     if (m.method === 'session/update') {
+      if (this.loading) return;
       const u = m.params.update;
       if (u.sessionUpdate === 'agent_message_chunk' && u.content?.type === 'text') { this.textOpen = true; this.emit({ kind: 'text', text: u.content.text }); }
       else if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
@@ -240,5 +253,6 @@ export class AcpAgent implements Agent {
 // `mark` is what git writes in its reflog for every commit the agent makes, which tells them from the commits of
 // whatever else works in the same folder.
 export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false, opts: ModelOpts = {}, mark?: string): Agent {
-  return info.protocol === 'claude' ? new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts, mark) : new AcpAgent(cwd, emit, info.command, resume, mark);
+  if (info.protocol === 'claude') return new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts, mark);
+  return new AcpAgent(cwd, emit, info.command, resume, mark, info.env);
 }

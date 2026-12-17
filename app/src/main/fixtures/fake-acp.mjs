@@ -4,7 +4,12 @@ const out = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) +
 let promptId;
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const m = JSON.parse(line);
-  if (m.method === 'initialize') out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: false } } });
+  if (m.method === 'initialize') out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } });
+  else if (m.method === 'session/load') {
+    // As real agents do: the earlier conversation comes back first, then the answer.
+    out({ method: 'session/update', params: { sessionId: 'acp-1', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Old reply.' } } } });
+    out({ id: m.id, result: {} });
+  }
   else if (m.method === 'session/new') out({ id: m.id, result: { sessionId: 'acp-1' } });
   else if (m.method === 'session/prompt') {
     promptId = m.id;

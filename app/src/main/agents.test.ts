@@ -42,6 +42,11 @@ test('an ACP agent: session, text, a tool call, the agent\'s own permission opti
   expect(ev.at(-1)).toEqual({ kind: 'done', stop: 'end_turn' });
 });
 
+test('an ACP agent resumed: the history it sends back on loading is not shown again', async () => {
+  const ev = await run(emit => new AcpAgent(os.tmpdir(), emit, ['node', fixture('fake-acp.mjs')], 'acp-1'), 'yes');
+  expect(ev.filter(e => e.kind === 'text').map(e => (e as any).text)).toEqual(['On it.']);
+});
+
 test('an agent the app closed reports no error for its exit', async () => {
   const seen: AgentEvent[] = [];
   const a = new ClaudeAgent(os.tmpdir(), e => seen.push(e), undefined, ['node', fixture('fake-claude.mjs')]);
