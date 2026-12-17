@@ -1,5 +1,5 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
-// Deliverables run as processes of their own (standalone.ts), so they outlive this one.
+// Deliverables and agents run as processes of their own (standalone.ts, agenthost.ts), so they outlive this one.
 import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -13,7 +13,9 @@ import { autoUpdate, coreStatus, coreUpdate } from './coreupdate';
 import { createProject } from './create';
 import { readSettings, setAuto, setEager, setToured, toured } from './person';
 import { installedAgents } from './agents';
-import { Chat, Store } from './chat';
+import { AGENT_IDLE_MS, Chat, COMMIT_QUIET_MS, Store } from './chat';
+import { Hosts, SPEC_ENV } from './agenthost';
+import { startAgent } from './agents';
 import fs from 'node:fs';
 
 // Apps started from Finder get a minimal PATH, so the tools a deliverable or agent needs (uv, git, cargo, nvm's node...)
@@ -64,8 +66,8 @@ else {
 const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
 const core = new Core(APP_ROOT);
 let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
-let chatStore: Store;
-const chats = new Map<string, Chat>();                        // project folder -> its chat, while its window is open
+let chatStore: Store, hosts: Hosts;
+const chats = new Map<string, Chat>();                        // project folder -> its chat, while its window is open or an agent works
 const projectWindows = new Map<string, BrowserWindow>();      // project folder -> its window
 // Images in documents load from hemvist-img://<key>/<path>. Each open project gets a random key, so a page can reach
 // only the images of its own project, and only while its window is open.
@@ -98,7 +100,14 @@ function openProject(dir: string) {
   const key = crypto.randomBytes(16).toString('hex');
   imageKeys.set(key, dir);
   load(win, 'project.html', { dir });
-  win.on('closed', () => { projectWindows.delete(dir); imageKeys.delete(key); chats.get(dir)?.close(); chats.delete(dir); });
+  win.on('closed', () => {
+    projectWindows.delete(dir); imageKeys.delete(key);
+    // Its agents at work carry on, with the chat still hearing them.
+    const c = chats.get(dir);
+    if (!c) return;
+    c.stopPreparing(); c.fromPhone();
+    if (!c.working()) { c.close(); chats.delete(dir); }
+  });
   // Links that leave the project (docs, GitHub) open in the person's browser, not inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
@@ -121,7 +130,20 @@ const known = (dir: string) => registry.list().includes(dir);
 // Every project's core follows its upstream without asking: taken when Hemvist starts, every hour, and when a project's
 // overview opens, unless something holds it back (coreupdate.ts), which the overview then shows. One project at a time.
 let updating: Promise<unknown> = Promise.resolve();
-const updateCore = (dir: string) => (updating = updating.then(() => autoUpdate(dir, () => !!chats.get(dir)?.working()).catch(() => null)));
+const atWork = (dir: string) => !!chats.get(dir)?.working() || hosts.list(dir).some(h => h.alive && h.busy);
+const updateCore = (dir: string) => (updating = updating.then(() => autoUpdate(dir, () => atWork(dir)).catch(() => null)));
+// Merging a working copy shuts down its conversations' agents: not while one is mid-turn, in this copy of Hemvist or
+// another on this computer.
+const releaseCopy = (dir: string, name: string) =>
+  !hosts.list(dir).some(h => !h.mine && h.alive && h.busy && path.basename(h.folder) === name) && (chats.get(dir)?.releaseCopy(name) ?? true);
+// An agent's host: this same program run as plain Node, detached, so quitting or restarting Hemvist leaves it working.
+function launchHost(specFile: string) {
+  const child = spawn(process.execPath, [path.join(__dirname, 'host.js')],
+    { detached: true, stdio: 'ignore', cwd: os.homedir(), env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', [SPEC_ENV]: specFile } });
+  child.on('error', () => {});       // the chat says so when nothing answers
+  child.unref();
+  return child.pid ?? 0;
+}
 const updateCores = () => { for (const d of registry.list()) updateCore(d); };
 const byWindow = (e: Electron.IpcMainInvokeEvent) => [...projectWindows].find(([, w]) => !w.isDestroyed() && w.webContents === e.sender)?.[0];
 
@@ -167,7 +189,7 @@ ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summa
 // The workspace's requests, answered for the project of the window that asks.
 ipcMain.handle('project:api', (e, method: string, url: string, body: string | null) => {
   const d = byWindow(e);
-  return d ? handle(d, core, method, url, body, name => chats.get(d)?.releaseCopy(name) ?? true) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
+  return d ? handle(d, core, method, url, body, name => releaseCopy(d, name)) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
 // The project's core against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return coreStatus(d); });
@@ -183,16 +205,20 @@ ipcMain.handle('setup:tour-needed', e => {
 });
 ipcMain.handle('setup:toured', () => setToured());
 // The chat panel: a project window talks only to its own project's chat, and the chat pushes its state back.
+function chatOf(dir: string) {
+  let c = chats.get(dir);
+  if (!c) {
+    const push = (s: unknown) => { const w = projectWindows.get(dir); if (w && !w.isDestroyed()) w.webContents.send('chat:state', s); };
+    c = new Chat(dir, chatStore, push, displayName(dir), startAgent, AGENT_IDLE_MS, COMMIT_QUIET_MS, hosts);
+    chats.set(dir, c);
+  }
+  return c;
+}
 function chatFor(e: Electron.IpcMainInvokeEvent) {
   const dir = byWindow(e);
   if (!dir) return null;
-  let c = chats.get(dir);
-  if (!c) {
-    const wc = e.sender;
-    c = new Chat(dir, chatStore, s => { if (!wc.isDestroyed()) wc.send('chat:state', s); }, displayName(dir));
-    chats.set(dir, c);
-    c.startPreparing();     // the plans of the cards in Now and Next are written ahead, one at a time
-  }
+  const c = chatOf(dir);
+  c.startPreparing();     // the plans of the cards in Now and Next are written ahead, one at a time
   return c;
 }
 ipcMain.handle('chat:state', e => chatFor(e)?.state() ?? null);
@@ -233,6 +259,7 @@ app.whenReady().then(() => {
   runner = new Runner(registry, ui, deliverablesHome ?? app.getPath('userData'), ICON);
   chatStore = new Store(path.join(app.getPath('userData'), 'conversations'));
   chatStore.claudeSessions = true;
+  hosts = new Hosts(app.getPath('userData'), launchHost);
   if (!registry.data.scanned) {       // the first run finds the projects already on this computer
     registry.adopt(discover());
     registry.data.scanned = true;
@@ -246,6 +273,8 @@ app.whenReady().then(() => {
     const r = image(dir, rel);
     return new Response(typeof r.body === 'string' ? r.body : new Uint8Array(r.body), { status: r.status, headers: r.headers });
   });
+  // Agents left running when the app last closed are taken up again, their windows open or not.
+  for (const d of registry.list()) if (hosts.list(d).some(h => h.mine)) chatOf(d);
   openHome();
   updateCores();
   setInterval(updateCores, 60 * 60_000).unref();

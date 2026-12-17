@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent, type AgentInfo, type Mode } from './agents';
+import { Hosted, type Hosts, type Listener } from './agenthost';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, moveItem, parsePlan, type Finished } from './plan';
@@ -238,8 +239,8 @@ export class Holds {
 // prompt, and shut down by the app once it has sat idle (its turn done, or a plan waiting for the go-ahead) for a
 // while. The conversation's memory is its saved session, so the next message resumes it; nobody has to close anything.
 // `folder` is where its agent works: the project's, or its item's working copy. `before` holds each one's head when
-// the turn began.
-interface Run { agent: Agent; folder: string; busy: boolean; before: { main: string; copy?: string } | null; idle: NodeJS.Timeout | null; commit?: NodeJS.Timeout | null }
+// the turn began. An agent in a process of its own (agenthost.ts) outlives the app; `seq` is the last thing heard from it.
+interface Run { agent: Agent; folder: string; busy: boolean; before: { main: string; copy?: string } | null; idle: NodeJS.Timeout | null; commit?: NodeJS.Timeout | null; seq?: number }
 // How long a conversation sits quiet before it is committed, and before its idle agent is shut down (PROJECT.md, "Chat design").
 export const COMMIT_QUIET_MS = 60_000, AGENT_IDLE_MS = 5 * 60_000;
 
@@ -266,20 +267,61 @@ export class Chat {
   private watcher: fs.FSWatcher | null = null;
   private seen: NodeJS.Timeout | null = null;
   constructor(private dir: string, private store: Store, private push: (s: ChatState) => void, private project = path.basename(dir),
-              private start: typeof startAgent = startAgent, private idleMs = AGENT_IDLE_MS, private commitMs = COMMIT_QUIET_MS) {
+              private start: typeof startAgent = startAgent, private idleMs = AGENT_IDLE_MS, private commitMs = COMMIT_QUIET_MS,
+              private hosts?: Hosts) {
     this.holds = new Holds(dir);
+    this.reattach();     // first, so what the agents did while the app was closed is in before anything is committed
     // Transcripts: those written while the app kept them on this computer stay there; the rest are committed. Each
     // conversation gets one if it has none (moved in from the app's data folder), and one left uncommitted when the
     // app last closed (or crashed) is committed now, unless another copy of Hemvist is still running it.
     try { keepEarlierLocal(dir); } catch { /* git's ignore list is unreadable: left as it is */ }
     for (const c of store.list(dir)) {
       if (c.transcript && !fs.existsSync(path.join(dir, c.transcript))) this.record(c);
-      if (c.transcript && !this.holds.elsewhere(c.id)) { this.dirty.add(c.id); this.quiet(c.id); }
+      if (c.transcript && !this.elsewhere(c.id) && !this.runs.get(c.id)?.busy) { this.dirty.add(c.id); this.quiet(c.id); }
     }
-    this.c = store.list(dir)[0] ?? null;
+    const first = store.list(dir)[0];
+    this.c = first ? this.get(first.id) : null;
     fs.watchFile(this.planFile, { interval: 1500, persistent: false }, this.onPlan);
     this.reconcile();
     this.watch();
+  }
+  // The agents this copy of the app left running when it last closed: each conversation hears what its agent reported
+  // meanwhile, and carries on with it. One whose process has ended since leaves what it logged.
+  private reattach() {
+    if (!this.hosts) return;
+    for (const found of this.hosts.list(this.dir)) {
+      if (!found.mine || this.holds.elsewhere(found.id)) continue;     // a second instance of this copy holds it
+      const c = this.store.list(this.dir).find(x => x.id === found.id);
+      if (!c) { if (found.alive) this.hosts.attach(this.dir, found, () => {}).agent?.close(); else this.hosts.forget(this.dir, found.id); continue; }
+      const made: Run = { agent: null as unknown as Agent, folder: found.folder, busy: found.busy, before: null, idle: null };
+      const { agent, missed, seq, before } = this.hosts.attach(this.dir, found, this.listener(c, made));
+      made.seq = seq; made.before = before;
+      // A dead one is stood in for while what it logged is read.
+      made.agent = agent ?? { send: () => {}, stop: () => {}, answer: () => {}, close: () => this.hosts!.forget(this.dir, c.id) };
+      this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
+      for (const x of missed) if (x.e && this.runs.get(c.id) === made) { made.seq = x.seq; this.on(c, made, x.e, true); }
+      if (this.runs.get(c.id) === made) {
+        if (!agent) {
+          if (made.busy) c.items.push({ t: 'note', text: 'The agent stopped while Hemvist was closed. Your next message resumes the conversation.', error: true });
+          this.closeRun(c.id);
+        } else if (!made.busy || c.items.some(i => i.t === 'plan' && !i.answer)) this.idleSoon(c.id);
+        // A page being written ahead still counts as the one being written.
+        if (made.busy && agent && !c.items.some(i => i.t === 'user')) this.preparing.add(c.id);
+      }
+      if (missed.length || !agent) this.changed(c, true);
+      this.note(c, made);
+    }
+  }
+  private listener(c: Conversation, r: Run): Listener {
+    return (e, seq) => {
+      if (this.runs.get(c.id) !== r) return;
+      if (seq) r.seq = seq;
+      this.on(c, r, e);
+    };
+  }
+  // Records how far the conversation has heard its hosted agent, once that is saved with it.
+  private note(c: Conversation, r: Run) {
+    if (this.runs.get(c.id) === r) this.hosts?.mark(this.dir, c.id, r.seq ?? 0, r.before);
   }
   // Another copy of Hemvist may change the project's conversations: what it writes shows here as it lands.
   private watch() {
@@ -304,6 +346,10 @@ export class Chat {
     this.prepareTimer.unref();
     this.prepareNext();
   }
+  stopPreparing() {
+    if (this.prepareTimer) clearInterval(this.prepareTimer);
+    this.prepareTimer = null;
+  }
   prepareNext() {
     for (const id of this.preparing) if (!this.runs.get(id)?.busy) this.preparing.delete(id);
     if (this.preparing.size || !this.agents.length || isNew(this.dir)) return;   // a new project's first conversation comes first
@@ -327,7 +373,7 @@ export class Chat {
     }
   }
   // Whether another copy of Hemvist runs this conversation; it is then read-only here.
-  private elsewhere(id: string) { return !this.live.has(id) && this.holds.elsewhere(id); }
+  private elsewhere(id: string) { return !this.live.has(id) && (this.holds.elsewhere(id) || !!this.hosts?.other(this.dir, id)); }
   private get planFile() { return path.join(this.dir, 'PLAN.md'); }
   private onPlan = () => { const a = this.adoptClaims(), b = this.reconcile(); if (a || b) this.push(this.state()); };
   // Work asked for in a conversation goes on the plan before it starts (the core's rule): the agent adds it to Now
@@ -580,8 +626,10 @@ export class Chat {
       const made: Run = { agent: null as unknown as Agent, folder, busy: false, before: null, idle: null };
       let auto = true, set = { model: '', effort: '' };
       try { const s = readSettings(); auto = s.auto; set = s; } catch { /* the person's file is unreadable: the defaults, auto mode */ }
-      made.agent = this.start(info, folder, e => { if (this.runs.get(c.id) === made) this.on(c, made, e); }, c.session, c.mode, auto,
-        { model: c.model ?? set.model, effort: c.effort ?? set.effort }, markOf(c.id));
+      const hear = this.listener(c, made), opts = { model: c.model ?? set.model, effort: c.effort ?? set.effort };
+      made.agent = this.hosts?.folder(this.dir)
+        ? this.hosts.start(this.dir, c.id, info, folder, hear, c.session, c.mode, auto, opts, markOf(c.id))
+        : this.start(info, folder, e => hear(e), c.session, c.mode, auto, opts, markOf(c.id));
       this.runs.set(c.id, made); this.live.set(c.id, c); this.holds.hold(c.id);
       r = made;
     }
@@ -590,6 +638,7 @@ export class Chat {
     r.before = this.heads(c);
     r.agent.send(this.withEdits(c, withAttachments(this.dir, text, files)));
     this.changed(c, true);
+    this.note(c, r);
     return true;
   }
   // What is written while the agent works waits here, and goes as one message when the turn ends. A turn that was
@@ -712,7 +761,8 @@ export class Chat {
     const seen = new Set(had.length ? key(had) : []), keys = key(found.map(k => k.full));
     return found.filter((_, i) => { if (seen.has(keys[i])) return false; seen.add(keys[i]); return true; });
   }
-  private on(c: Conversation, r: Run, e: AgentEvent) {
+  // replayed: heard from the log after a restart, saved once when all of it is in.
+  private on(c: Conversation, r: Run, e: AgentEvent, replayed = false) {
     const last = c.items[c.items.length - 1];
     switch (e.kind) {
       case 'text':
@@ -751,7 +801,9 @@ export class Chat {
         }
         break;
     }
+    if (replayed) return;
     this.changed(c, e.kind !== 'text');
+    this.note(c, r);
   }
   // Hands the conversation on screen to the phone: its agent here stops, so only one program works in the session.
   toPhone() {
@@ -795,5 +847,18 @@ export class Chat {
     if (wasLive) c.items.push({ t: 'note', text: ended ? 'The phone session ended; the conversation is back here.' : 'Back on the laptop.' });
     this.changed(c, true);
   }
-  close() { this.closed = true; fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.fromPhone(); for (const id of [...this.runs.keys()]) this.closeRun(id); for (const id of [...this.dirty]) this.quiet(id, true); }
+  // The app is closing: an agent at work in a process of its own is left to it, for the next start to take up; the
+  // rest are shut down.
+  close() {
+    this.closed = true; this.stopPreparing(); fs.unwatchFile(this.planFile, this.onPlan); this.watcher?.close(); if (this.seen) clearTimeout(this.seen); this.fromPhone();
+    for (const [id, r] of [...this.runs]) {
+      const planWaits = this.live.get(id)?.items.some(i => i.t === 'plan' && !i.answer);
+      if (r.agent instanceof Hosted && r.busy && !planWaits) {
+        if (r.idle) clearTimeout(r.idle);
+        if (r.commit) clearTimeout(r.commit);
+        r.agent.detach(); this.runs.delete(id); this.live.delete(id); this.holds.release(id);
+      } else this.closeRun(id);
+    }
+    for (const id of [...this.dirty]) this.quiet(id, true);
+  }
 }

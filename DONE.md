@@ -7,6 +7,7 @@ The work that has been finished or given up, newest first: each item's line as i
 - **2026-12-18** · Done · Queue a message while the agent is working (agent, for Rasmus). → [plan](plans/queue-messages-while-the-agent-works.md)
 - **2026-12-18** · Done · Merge finished work from its conversation too, not only from the board (agent, for Rasmus). → [plan](plans/merge-from-the-conversation.md)
 - **2026-12-18** · Done · Rename "kit" to "Hemvist core" everywhere (agent, for Rasmus). → [plan](plans/rename-kit-to-hemvist-core.md)
+- **2026-12-18** · Done · Restarting Hemvist leaves agents running: each active conversation's agent runs as a process of its own that exits when idle, and the app reconnects to the running ones (agent, for Rasmus). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/restarting-hemvist-leaves-agents-running-each-acti.md)
 - **2026-12-16** · Done · The board always shows the Review column, empty or not (agent). → [plan](plans/review-column-always-shown.md)
 - **2026-12-16** · Done · Run `contribute.py`'s fork and pull-request path against real GitHub once, on a throwaway repository under rasmusgiotasandersson, forked by Rasmus's older account (agent, after Rasmus signs both in to the GitHub CLI). → [PROJECT.md, "Open"](PROJECT.md#open) · [plan](plans/run-contribute-py-s-fork-and-pull-request-path-aga.md)
 - **2026-12-16** · Done · A card moves from Now to Review when its work is ready, instead of showing in both (agent). → [plan](plans/a-card-moves-from-now-to-review.md)

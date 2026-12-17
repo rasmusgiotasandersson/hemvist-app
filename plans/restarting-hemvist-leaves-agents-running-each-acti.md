@@ -46,3 +46,23 @@ The go-ahead accepts these recommendations unless you say otherwise.
 ## Before starting
 
 "Queue a message" and "Merge from the conversation" are finished on their own branches and not yet merged. Both touch the chat, so merging them first avoids conflicts.
+
+## Outcome
+
+Built as planned (2026-12-18), with both recommendations under "To decide" accepted. A working agent now runs in a host process (`app/src/main/agenthost.ts`, `host.ts`) that outlives the app, and Hemvist reconnects to it on the next start.
+
+**What turned out differently**
+
+- The host is started by the first message, which goes with it. A test showed that a message sent just before quitting was lost if the host was not listening yet.
+- A folder that is not a git repository has nowhere to keep the host's records, so its agents still run inside the app.
+- A closed window's chat stays in memory while one of its agents works, so queued work, commits and transcripts keep being handled.
+- "Queue a message" was not on the main branch while this was built; once it landed, a test showed that a message queued before a restart is sent when the agent is found finished.
+- The release check installed into a temporary home folder instead of `~/Applications`, because the session doing the work was running from the installed app.
+
+**Checked**
+
+- `npm test` (eight runs in a row, and again after rebasing onto the Codex changes) and `npm run typecheck`.
+- With real Claude Code on a throwaway project: quit mid-turn and reopened without opening the project's window; the agent finished and the conversation had its reply. The same with a packaged app replaced by `npm run release` while its agent worked.
+
+**Commit:** "Restarting Hemvist leaves agents running".
+
