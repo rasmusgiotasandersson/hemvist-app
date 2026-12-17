@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Queue a message while the agent is working (agent, for Rasmus). → [plan](plans/queue-messages-while-the-agent-works.md)
 - Merge finished work from its conversation too, not only from the board (agent, for Rasmus). → [plan](plans/merge-from-the-conversation.md)
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
 
