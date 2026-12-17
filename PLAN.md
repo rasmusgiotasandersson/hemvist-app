@@ -8,6 +8,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 - Merge finished work from its conversation too, not only from the board (agent, for Rasmus). → [plan](plans/merge-from-the-conversation.md)
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
 - Attach files in the chat, by button, drag-and-drop or paste (agent, for Rasmus). → [plan](plans/attach-files-in-chat.md)
+- Rename "kit" to "Hemvist core" everywhere (agent, for Rasmus). → [plan](plans/rename-kit-to-hemvist-core.md)
 
 ## Next
 
