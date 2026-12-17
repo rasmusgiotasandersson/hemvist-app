@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
-import { AcpAgent, ClaudeAgent, type Agent, type AgentEvent } from './agents';
+import { AcpAgent, ClaudeAgent, startAgent, type Agent, type AgentEvent, type AgentInfo } from './agents';
 
 const fixture = (n: string) => path.join(__dirname, 'fixtures', n);
 function run(make: (emit: (e: AgentEvent) => void) => Agent, allow: string): Promise<AgentEvent[]> {
@@ -45,6 +45,14 @@ test('an ACP agent: session, text, a tool call, the agent\'s own permission opti
 test('an ACP agent resumed: the history it sends back on loading is not shown again', async () => {
   const ev = await run(emit => new AcpAgent(os.tmpdir(), emit, ['node', fixture('fake-acp.mjs')], 'acp-1'), 'yes');
   expect(ev.filter(e => e.kind === 'text').map(e => (e as any).text)).toEqual(['On it.']);
+});
+
+test('an ACP agent gets its ask-first environment only when the person has the agent ask', async () => {
+  const info: AgentInfo = { id: 'codex', name: 'Codex', protocol: 'acp', command: ['node', fixture('fake-acp.mjs')], askEnv: { FAKE_MODE: 'asks' } };
+  const text = async (auto: boolean) => (await run(emit => startAgent(info, os.tmpdir(), emit, undefined, 'default', auto), 'yes'))
+    .filter(e => e.kind === 'text').map(e => (e as any).text).join('');
+  expect(await text(true)).toBe('On it.');
+  expect(await text(false)).toBe('On it. (asks)');
 });
 
 test('an agent the app closed reports no error for its exit', async () => {

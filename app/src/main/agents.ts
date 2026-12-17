@@ -27,13 +27,13 @@ export interface Agent {
 
 // Which model and how much effort Claude Code uses, as the person chose; empty means Claude Code's own default.
 export interface ModelOpts { model?: string; effort?: string }
-// env: what the agent's process gets on top of the app's own.
-export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[]; env?: Record<string, string> }
+// env: what the agent's process gets on top of the app's own; askEnv: added too when the person has the agent ask.
+export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp'; command: string[]; env?: Record<string, string>; askEnv?: Record<string, string> }
 
 // How a conversation runs: as the person's settings say (Claude Code's auto mode, or asking before each command and
 // edit), asking before each whatever the settings say, or planning first (reading freely, changing nothing, then
-// presenting a plan for the go-ahead). Only Claude Code offers plan and auto mode here; other agents ask, and get the
-// brief alone.
+// presenting a plan for the go-ahead). Only Claude Code offers plan mode here; other agents get the brief alone. Codex
+// runs in its own default, asking only for what it judges risky, or read-only when the person has the agent ask.
 export type Mode = 'default' | 'ask' | 'plan';
 // The answers to a plan: go ahead (in auto mode, or with edits accepted when the person has the agent ask), go ahead
 // asking before each edit, or keep planning.
@@ -51,7 +51,7 @@ export function installedAgents(): AgentInfo[] {
   if (which('claude')) list.push({ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] });
   // CODEX_PATH: the adapter drives the Codex the person installed and signed in to, not the copy it ships with.
   const codex = which('codex');
-  if (codex) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', CODEX_ACP], env: { CODEX_PATH: codex } });
+  if (codex) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', CODEX_ACP], env: { CODEX_PATH: codex }, askEnv: { INITIAL_AGENT_MODE: 'read-only' } });
   if (which('gemini')) list.push({ id: 'gemini', name: 'Gemini CLI', protocol: 'acp', command: ['gemini', '--experimental-acp'] });
   return list;
 }
@@ -254,5 +254,6 @@ export class AcpAgent implements Agent {
 // whatever else works in the same folder.
 export function startAgent(info: AgentInfo, cwd: string, emit: (e: AgentEvent) => void, resume?: string, mode: Mode = 'default', auto = false, opts: ModelOpts = {}, mark?: string): Agent {
   if (info.protocol === 'claude') return new ClaudeAgent(cwd, emit, resume, info.command, mode, auto, opts, mark);
-  return new AcpAgent(cwd, emit, info.command, resume, mark, info.env);
+  const asks = mode === 'ask' || (mode === 'default' && !auto);
+  return new AcpAgent(cwd, emit, info.command, resume, mark, { ...info.env, ...(asks ? info.askEnv : {}) });
 }
