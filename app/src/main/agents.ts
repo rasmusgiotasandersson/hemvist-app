@@ -33,7 +33,8 @@ export interface AgentInfo { id: string; name: string; protocol: 'claude' | 'acp
 // How a conversation runs: as the person's settings say (Claude Code's auto mode, or asking before each command and
 // edit), asking before each whatever the settings say, or planning first (reading freely, changing nothing, then
 // presenting a plan for the go-ahead). Only Claude Code offers plan mode here; other agents get the brief alone. Codex
-// runs in its own default, asking only for what it judges risky, or read-only when the person has the agent ask.
+// runs in its own default, asking only for what it judges risky, or, when the person has the agent ask, editing
+// the project freely and asking the person to go beyond it.
 export type Mode = 'default' | 'ask' | 'plan';
 // The answers to a plan: go ahead (in auto mode, or with edits accepted when the person has the agent ask), go ahead
 // asking before each edit, or keep planning.
@@ -51,7 +52,7 @@ export function installedAgents(): AgentInfo[] {
   if (which('claude')) list.push({ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] });
   // CODEX_PATH: the adapter drives the Codex the person installed and signed in to, not the copy it ships with.
   const codex = which('codex');
-  if (codex) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', CODEX_ACP], env: { CODEX_PATH: codex }, askEnv: { INITIAL_AGENT_MODE: 'read-only' } });
+  if (codex) list.push({ id: 'codex', name: 'Codex', protocol: 'acp', command: ['npx', '-y', CODEX_ACP], env: { CODEX_PATH: codex }, askEnv: { INITIAL_AGENT_MODE: 'workspace-write' } });
   if (which('gemini')) list.push({ id: 'gemini', name: 'Gemini CLI', protocol: 'acp', command: ['gemini', '--experimental-acp'] });
   return list;
 }
