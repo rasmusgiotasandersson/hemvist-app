@@ -8,7 +8,7 @@ import { highlight } from './highlight';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Summary } from '../../main/projects';
 import type { Deliverable } from '../../main/deliverables';
-import type { KitStatus } from '../../main/kitupdate';
+import type { CoreStatus } from '../../main/coreupdate';
 import type { Plan } from '../../main/plan';
 import type { Decisions } from '../../main/decisions';
 import type { Item as ChatItem } from '../../main/chat';
@@ -93,49 +93,49 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
 const short = (c: string) => c.slice(0, 7);
 const where = (url: string) => url.replace(/^.*[/:]([^/:]+?)(\.git)?$/, '$1');
 
-// The kit (.hemvist/) against its upstream: up to date, or what an update would change, reviewed before it is applied.
-function Kit() {
-  const [s, setS] = useState<KitStatus | null>(null);
+// Hemvist core (.hemvist/) against its upstream: up to date, or what an update would change, reviewed before it is applied.
+function Core() {
+  const [s, setS] = useState<CoreStatus | null>(null);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const check = () => { setS(null); window.cp.kit().then(setS); };
+  const check = () => { setS(null); window.cp.core().then(setS); };
   useEffect(check, []);
   const apply = async (next: string) => {
     setBusy(true); setMsg('');
-    const r = await window.cp.kitUpdate(next);
+    const r = await window.cp.coreUpdate(next);
     setBusy(false);
     if (r?.ok) { setReview(false); check(); } else setMsg(r?.message || 'The update failed.');
   };
   let body;
   if (!s) body = <span className="hint">Checking the upstream…</span>;
-  else if (s.state === 'source') body = <span className="hint">This project is an upstream: its kit is the source, and projects made from it take their updates from here.</span>;
-  else if (s.state === 'old') body = <span className="hint">The kit is in an older layout (<code>.soredia/</code> or <code>.template/</code>). The migration script in the upstream moves it to <code>.hemvist/</code>.</span>;
+  else if (s.state === 'source') body = <span className="hint">This project is an upstream: its core is the source, and projects made from it take their updates from here.</span>;
+  else if (s.state === 'old') body = <span className="hint">The core is in an older layout (<code>.soredia/</code> or <code>.template/</code>). The migration script in the upstream moves it to <code>.hemvist/</code>.</span>;
   else if (s.state === 'unknown') body = <span className="hint">Could not check for updates: {s.reason}. <button onClick={check}>Try again</button></span>;
   else if (s.state === 'current') {
-    // Hemvist takes kit updates on its own, so the latest one is shown for a while: the rules agents follow changed.
+    // Hemvist takes core updates on its own, so the latest one is shown for a while: the rules agents follow changed.
     const last = s.last && Date.now() - s.last.t < 14 * 86400_000 ? s.last : undefined;
     body = <>
       <span className="hint">Up to date with {where(s.url)} at {short(s.commit)}{last ? <>, updated {new Date(last.t).toLocaleDateString()} from {short(last.from)}</> : null}. Hemvist takes the upstream's updates on its own.</span>
-      {last && !!last.commits.length && <details className="kitlast"><summary>What that update changed ({last.commits.length})</summary>
-        <ul className="kitlog">{last.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul></details>}
+      {last && !!last.commits.length && <details className="corelast"><summary>What that update changed ({last.commits.length})</summary>
+        <ul className="corelog">{last.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul></details>}
     </>;
   }
-  else body = <div className="kitrow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.
+  else body = <div className="corerow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.
     {s.held ? <> Not taken on its own because {s.held}.</> : null}</span>
     <button className="primary" onClick={() => { setMsg(''); setReview(true); }}>Review update</button></div>;
   return (
-    <div className="card kit"><h2>Kit</h2>{body}
+    <div className="card core"><h2>Hemvist core</h2>{body}
       {review && s?.state === 'behind' && (
-        <div className="kitdlg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) setReview(false); }}>
-          <div className="kitbox" role="dialog" aria-modal="true" aria-label="Kit update">
-            <h3>Update the kit from {short(s.commit)} to {short(s.next)}</h3>
+        <div className="coredlg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) setReview(false); }}>
+          <div className="corebox" role="dialog" aria-modal="true" aria-label="Core update">
+            <h3>Update the core from {short(s.commit)} to {short(s.next)}</h3>
             <p className="hint">These changes from {s.url} are applied to <code>.hemvist/</code> as one commit. Edits you made there are kept; if one conflicts, the update stops and nothing is committed.</p>
-            {!!s.commits.length && <ul className="kitlog">{s.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul>}
-            <pre className="kitdiff">{s.diff.split('\n').map((l, i) => <div key={i} className={/^(\+\+\+|---)/.test(l) ? 'f' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'h' : l.startsWith('diff ') ? 'f' : ''}>{l || ' '}</div>)}
+            {!!s.commits.length && <ul className="corelog">{s.commits.map(c => <li key={c.sha}><code>{short(c.sha)}</code> {c.subject}</li>)}</ul>}
+            <pre className="corediff">{s.diff.split('\n').map((l, i) => <div key={i} className={/^(\+\+\+|---)/.test(l) ? 'f' : l[0] === '+' ? 'a' : l[0] === '-' ? 'd' : l.startsWith('@@') ? 'h' : l.startsWith('diff ') ? 'f' : ''}>{l || ' '}</div>)}
               {s.truncated && <div className="h">… the rest is too long to show here</div>}</pre>
-            {msg && <pre className="kiterr">{msg}</pre>}
-            <div className="kitbtns"><button disabled={busy} onClick={() => setReview(false)}>Cancel</button>
+            {msg && <pre className="coreerr">{msg}</pre>}
+            <div className="corebtns"><button disabled={busy} onClick={() => setReview(false)}>Cancel</button>
               <button className="primary" disabled={busy} onClick={() => apply(s.next)}>{busy ? 'Updating…' : 'Update'}</button></div>
           </div>
         </div>)}
@@ -192,7 +192,7 @@ export function Md({ text, go }: { text: string; go: (href: string) => void }) {
   }}>{text}</ReactMarkdown>;
 }
 
-// A plan item in the kit's line format, "What it is (who holds it). → links": what it is, who holds it with any note
+// A plan item in the core's line format, "What it is (who holds it). → links": what it is, who holds it with any note
 // ("Rasmus; the agent brings the options" or "agent, after Rasmus signs in"), and the links. Any other shape is all "what".
 function parseItem(text: string) {
   const [main, link] = text.split(/\s+→\s+/, 2);
@@ -266,7 +266,7 @@ function AddCard({ section, user, done }: { section: string; user: string; done:
     submit={(what, who) => post('/api/plan/add', { section, what, who }).then(done)} close={() => setOpen(false)} />;
 }
 
-// Work that runs in a working copy of its own (the kit's task.py). An item's card is in one column: it stays where
+// Work that runs in a working copy of its own (the core's task.py). An item's card is in one column: it stays where
 // PLAN.md has it while the agent works (a conversation mid-turn or asking something, uncommitted changes, nothing
 // committed yet), and moves to Review once there is finished work to look at. PLAN.md itself is not changed by that. A
 // copy no card stands for is listed in Review whatever its state, so none goes unseen.
@@ -298,11 +298,11 @@ function Board({ plan, go, chat, finished: openDone, refresh }: { plan: Plan & {
   const review = inReview(copies, sections.flatMap(x => x.items), cs?.list ?? []);
   const moved = new Set(review.map(r => r.item));
   const shown = (items: string[]) => items.filter(t => !moved.has(t));
-  // A card in Now whose plan file no conversation here owns was claimed outside the app (the kit's claim).
+  // A card in Now whose plan file no conversation here owns was claimed outside the app (the core's claim).
   const away = (section: string, t: string) => !!cs && section === 'Now' && !!planLink(t) && !cs.list.some(x => x.plan === planLink(t));
   useEffect(() => setSections(plan.sections), [plan]);
   useEffect(() => { fetch('/api/plan/finished').then(r => r.json()).then(setFinished).catch(() => {}); }, [plan]);
-  if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The kit's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
+  if (!plan.exists) return <div className="hint">No <code>PLAN.md</code> yet. The core's starter files include one: the work ahead in four sections, Now, Next, Waiting on and Later, which agents keep current as they work.</div>;
   const after = (r: any) => { setNote(r?.error ? 'Not committed: ' + r.error : r?.reason ? r.reason[0].toUpperCase() + r.reason.slice(1) + '.' : ''); refresh?.(); };
   const toggle = () => { setShut(!shut); localStorage.setItem('board-finished', shut ? 'open' : 'shut'); };
   // Where in a column the dragged card would land: before the first card whose middle is below the pointer.
@@ -474,7 +474,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
       {tiles.length ? <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><b>{n}</b><span>{l}</span></div>)}</div>
         : <p className="sum">This folder is not a git repository yet.</p>}
       {o.isGit && <Activity o={o} a={a} />}
-      <Kit />
+      <Core />
     </>
   );
 }

@@ -8,8 +8,8 @@ import path from 'node:path';
 import { discover, displayName, isNew, isProject, Registry, summary, usedBefore } from './projects';
 import { handle, image } from './workspace';
 import { deliverables, FLAG, Runner, type Spec } from './deliverables';
-import { Kit } from './kit';
-import { autoUpdate, kitStatus, kitUpdate } from './kitupdate';
+import { Core } from './core';
+import { autoUpdate, coreStatus, coreUpdate } from './coreupdate';
 import { createProject } from './create';
 import { readSettings, setAuto, setEager, setToured, toured } from './person';
 import { installedAgents } from './agents';
@@ -62,7 +62,7 @@ else {
 }
 
 const APP_ROOT = path.join(__dirname, '..', '..');            // out/main -> the app folder
-const kit = new Kit(APP_ROOT);
+const core = new Core(APP_ROOT);
 let registry: Registry, runner: Runner, home: BrowserWindow | null = null;
 let chatStore: Store;
 const chats = new Map<string, Chat>();                        // project folder -> its chat, while its window is open
@@ -118,11 +118,11 @@ const ui = {
 
 // Only folders in the registry can be opened, read or served, whatever a page asks for.
 const known = (dir: string) => registry.list().includes(dir);
-// Every project's kit follows its upstream without asking: taken when Hemvist starts, every hour, and when a project's
-// overview opens, unless something holds it back (kitupdate.ts), which the overview then shows. One project at a time.
+// Every project's core follows its upstream without asking: taken when Hemvist starts, every hour, and when a project's
+// overview opens, unless something holds it back (coreupdate.ts), which the overview then shows. One project at a time.
 let updating: Promise<unknown> = Promise.resolve();
-const updateKit = (dir: string) => (updating = updating.then(() => autoUpdate(dir, () => !!chats.get(dir)?.working()).catch(() => null)));
-const updateKits = () => { for (const d of registry.list()) updateKit(d); };
+const updateCore = (dir: string) => (updating = updating.then(() => autoUpdate(dir, () => !!chats.get(dir)?.working()).catch(() => null)));
+const updateCores = () => { for (const d of registry.list()) updateCore(d); };
 const byWindow = (e: Electron.IpcMainInvokeEvent) => [...projectWindows].find(([, w]) => !w.isDestroyed() && w.webContents === e.sender)?.[0];
 
 ipcMain.handle('projects:list', () => Promise.all(registry.list().map(d => summary(d))));
@@ -131,7 +131,7 @@ ipcMain.handle('projects:add', async () => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory'], message: 'Choose a project folder' });
   if (r.canceled || !r.filePaths[0]) return null;
   const dir = r.filePaths[0];
-  if (!isProject(dir)) return { error: `${displayName(dir)} is not a project: it has no .hemvist/ kit.` };
+  if (!isProject(dir)) return { error: `${displayName(dir)} is not a project: it has no .hemvist/ core.` };
   registry.add(dir);
   return { dir };
 });
@@ -167,11 +167,11 @@ ipcMain.handle('project:summary', e => { const d = byWindow(e); return d ? summa
 // The workspace's requests, answered for the project of the window that asks.
 ipcMain.handle('project:api', (e, method: string, url: string, body: string | null) => {
   const d = byWindow(e);
-  return d ? handle(d, kit, method, url, body, name => chats.get(d)?.releaseCopy(name) ?? true) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
+  return d ? handle(d, core, method, url, body, name => chats.get(d)?.releaseCopy(name) ?? true) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
-// The project's kit against its upstream, and taking the upstream's version the person reviewed.
-ipcMain.handle('project:kit', async e => { const d = byWindow(e); if (!d) return null; await updateKit(d); return kitStatus(d); });
-ipcMain.handle('project:kit-update', (e, next: string) => { const d = byWindow(e); return d ? kitUpdate(d, next) : null; });
+// The project's core against its upstream, and taking the upstream's version the person reviewed.
+ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return coreStatus(d); });
+ipcMain.handle('project:core-update', (e, next: string) => { const d = byWindow(e); return d ? coreUpdate(d, next) : null; });
 // The wizard in a new project's window: whether the project is still new, and whether to offer the tour.
 ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });
 ipcMain.handle('setup:tour-needed', e => {
@@ -246,9 +246,9 @@ app.whenReady().then(() => {
     return new Response(typeof r.body === 'string' ? r.body : new Uint8Array(r.body), { status: r.status, headers: r.headers });
   });
   openHome();
-  updateKits();
-  setInterval(updateKits, 60 * 60_000).unref();
+  updateCores();
+  setInterval(updateCores, 60 * 60_000).unref();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openHome(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { kit.stop(); for (const c of chats.values()) c.close(); });
+app.on('before-quit', () => { core.stop(); for (const c of chats.values()) c.close(); });

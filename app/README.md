@@ -1,6 +1,6 @@
 # Hemvist
 
-The desktop app for projects that carry the kit. It lists your projects, finds the ones already on your computer, and opens each in a window whose file tree, editor and overview (from its git history, its deliverables and its README) run inside the app. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
+The desktop app for projects that carry Hemvist core (the `.hemvist/` folder). It lists your projects, finds the ones already on your computer, and opens each in a window whose file tree, editor and overview (from its git history, its deliverables and its README) run inside the app. The direction and what is still open are in [PROJECT.md](../PROJECT.md).
 
 ## Run it from source
 
@@ -24,16 +24,16 @@ It is TypeScript, built with electron-vite; the pages use React, and everything 
   - `hemvist.ts`: the home window, one window per project, and the calls the pages may make (the chat's among them).
   - `projects.ts`: the registry (`projects.json` in the app's data folder, or in `HEMVIST_DATA` when set), finding projects under the home folder by their `.hemvist/AGENTS.md` (or an older layout, `.soredia/` or `.template/`), and reading a project's state from git.
   - `chat.ts`: the conversations: each one's items, saved session and state, the agent started for it and shut down when idle, the plan pages written ahead, and committing transcripts. `agents.ts` finds the agents the person has installed and talks to them (Claude Code's streaming mode, and ACP for the others); `claudeapp.ts` reads Claude app sessions into conversations; `transcript.ts` writes a conversation as markdown.
-  - `copies.ts`: the project's working copies (git worktrees made by the kit's `task.py`): listing them with how far ahead each is, their diff, and merging one through the kit's own script, for the board's Review column.
+  - `copies.ts`: the project's working copies (git worktrees made by the core's `task.py`): listing them with how far ahead each is, their diff, and merging one through the core's own script, for the board's Review column.
   - `plan.ts` and `planlink.ts`: reading and changing `PLAN.md` and `DONE.md` for the board and keeping each item's link to its plan file; `decisions.ts` reads `DECISIONS.md`.
   - `person.ts`: the person's own settings in `~/.config/hemvist/person.md`. `phone.ts`: handing a conversation to the Claude phone app.
   - `workspace.ts`: the workspace's backend: the tree, reading and saving files (refusing a save when the file changed since it was read), new files and notes, deleting, renaming, and committing notes. The page calls it as `/api/...` through the preload bridge; there is no server.
-  - `kit.ts` and `python/kit_bridge.py`: one long-running Python process that runs the kit's own scripts (`eval_tables.py` for formula tables, `links.py` for renames and what links to a file), so the app and agents share one implementation.
-  - `create.ts`: making a new project from an upstream (its kit, pinned, the starter files and one commit), built beside the destination and moved into place only when it has worked.
-  - `kitupdate.ts`: whether a project's kit is behind its upstream, what the update would change, and applying it with the project's own `.hemvist/update.py`.
+  - `core.ts` and `python/core_bridge.py`: one long-running Python process that runs the core's own scripts (`eval_tables.py` for formula tables, `links.py` for renames and what links to a file), so the app and agents share one implementation.
+  - `create.ts`: making a new project from an upstream (its core, pinned, the starter files and one commit), built beside the destination and moved into place only when it has worked.
+  - `coreupdate.ts`: whether a project's core is behind its upstream, what the update would change, and applying it with the project's own `.hemvist/update.py`.
   - `deliverables.ts`: reads `deliverables.toml` and launches each deliverable as an app of its own (after the person allows its command once), on a port it keeps between runs; it finds running ones again after Hemvist restarts and can stop them.
   - `standalone.ts`: a deliverable's own process, launched by Hemvist from the same program. It opens the window, runs the command and stops it with everything it started when the window closes.
 - `src/preload/index.ts`: the only bridge between the pages and the main process.
 - `src/renderer/`: the pages. `home/` is the project list, `project/` the project window, and `workspace/` the editor and overview that fill it.
 
-The tests (`*.test.ts`, run by Vitest) build throwaway projects and call the backend the way the page does, the kit's Python included.
+The tests (`*.test.ts`, run by Vitest) build throwaway projects and call the backend the way the page does, the core's Python included.

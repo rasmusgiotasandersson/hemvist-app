@@ -1,4 +1,4 @@
-// A project's DECISIONS.md, read into entries for the Decisions view. The kit's line format (in .hemvist/AGENTS.md):
+// A project's DECISIONS.md, read into entries for the Decisions view. The core's line format (in .hemvist/AGENTS.md):
 //   - **2026-12-10** · Rasmus, on Claude's proposal · What was decided. Why: the reason. → where it lives
 // A line in any other shape is kept as written, so nothing in the file is hidden.
 import fs from 'node:fs';

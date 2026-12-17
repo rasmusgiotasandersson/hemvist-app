@@ -8,13 +8,13 @@ import { execFile } from 'node:child_process';
 // Folders never worth descending into when looking for projects.
 const SKIP = new Set(['Library', 'node_modules', '.git', '.venv', '__pycache__', '.Trash', 'Applications', '.cache', '.npm', '.cargo', '.rustup']);
 
-// A folder is a project if it carries the kit (.hemvist/), or one of the kit's older layouts: .soredia/, or .template/ and .template-source.
-export const KIT = '.hemvist';
+// A folder is a project if it carries the core (.hemvist/), or one of the core's older layouts: .soredia/, or .template/ and .template-source.
+export const CORE = '.hemvist';
 export function isProject(dir: string): boolean {
-  return fs.existsSync(path.join(dir, KIT, 'AGENTS.md')) || oldKit(dir);
+  return fs.existsSync(path.join(dir, CORE, 'AGENTS.md')) || oldCore(dir);
 }
-export function oldKit(dir: string): boolean {
-  if (fs.existsSync(path.join(dir, KIT, 'AGENTS.md'))) return false;
+export function oldCore(dir: string): boolean {
+  if (fs.existsSync(path.join(dir, CORE, 'AGENTS.md'))) return false;
   return fs.existsSync(path.join(dir, '.soredia', 'AGENTS.md')) || fs.existsSync(path.join(dir, '.template-source')) || fs.existsSync(path.join(dir, '.template', 'AGENTS.md'));
 }
 
@@ -82,11 +82,11 @@ export function git(dir: string, args: string[]): Promise<string | null> {
   return new Promise(resolve => execFile('git', ['-C', dir, ...args], { maxBuffer: 64 << 20 }, (err, out) => resolve(err ? null : out)));
 }
 
-// The upstream version a project's kit is pinned to, from its git-config-format .hemvist/upstream. None means the
-// project is an upstream itself, its kit the source.
+// The upstream version a project's core is pinned to, from its git-config-format .hemvist/upstream. None means the
+// project is an upstream itself, its core the source.
 export function readPin(dir: string): { url: string | null; commit: string | null } | null {
   try {
-    const txt = fs.readFileSync(path.join(dir, KIT, 'upstream'), 'utf8');
+    const txt = fs.readFileSync(path.join(dir, CORE, 'upstream'), 'utf8');
     return { url: txt.match(/^\s*url\s*=\s*(.+)$/m)?.[1].trim() ?? null, commit: txt.match(/^\s*commit\s*=\s*(\w+)/m)?.[1] ?? null };
   } catch { return null; }
 }
@@ -120,7 +120,7 @@ export function summaryLine(dir: string): string | null {
 }
 
 // A new project: nothing written yet under "What this repo is" in PROJECT.md, or the starter's older "First task" section
-// still there. The kit's AGENTS.md sends an agent to the first conversation by the same test.
+// still there. The core's AGENTS.md sends an agent to the first conversation by the same test.
 export function isNew(dir: string): boolean {
   let text: string;
   try { text = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8'); } catch { return false; }
@@ -144,7 +144,7 @@ export function usedBefore(others: string[], person: string): boolean {
 
 export interface Commit { t: number; subject: string; agent: boolean }   // t in milliseconds
 export interface Summary {
-  dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; oldKit: boolean; isGit: boolean; fresh: boolean;
+  dir: string; name: string; title: string; summary: string | null; pin: ReturnType<typeof readPin>; oldCore: boolean; isGit: boolean; fresh: boolean;
   commits?: number; agentCommits?: number; recent?: number; weeks?: number[]; first?: number | null;
   last?: { t: number; subject: string } | null; latest?: Commit[]; changed?: number | null; origin?: string | null;
 }
@@ -154,7 +154,7 @@ const DAY = 864e5;
 // What the home view and a project's overview show about it, all read from git and the folder.
 export async function summary(dir: string, now = Date.now()): Promise<Summary> {
   const name = path.basename(dir);
-  const s: Summary = { dir, name, title: displayName(dir), summary: summaryLine(dir), pin: readPin(dir), oldKit: oldKit(dir), isGit: false, fresh: isNew(dir) };
+  const s: Summary = { dir, name, title: displayName(dir), summary: summaryLine(dir), pin: readPin(dir), oldCore: oldCore(dir), isGit: false, fresh: isNew(dir) };
   const log = await git(dir, ['log', `--format=%ct${SEP}%s${SEP}%(trailers:key=Co-Authored-By,valueonly,separator=;)`]);
   if (log === null) return s;
   s.isGit = true;

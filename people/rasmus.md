@@ -5,7 +5,7 @@ Rasmus Andersson started Hemvist and maintains it. This repo is the upstream of 
 ## Decides
 
 - Where Hemvist is going: what the app does, its brand and its name.
-- The way of working the kit carries to every project, and what is contributed back to it.
+- The way of working the core carries to every project, and what is contributed back to it.
 - What reaches `master` here: work done in parallel sessions is merged only after he has looked at it.
 
 ## Working with him

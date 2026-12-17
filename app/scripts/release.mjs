@@ -25,8 +25,8 @@ for (const n of [16, 32, 128, 256, 512]) {
 }
 execFileSync('iconutil', ['-c', 'icns', set, '-o', path.join(tmp, 'Hemvist.icns')]);
 
-// What the app needs at run time, and nothing else: the build, the kit bridge, the icon and the one package the
-// main process loads (the pages have theirs built in). A plain folder rather than an archive, since uv runs the kit
+// What the app needs at run time, and nothing else: the build, the core bridge, the icon and the one package the
+// main process loads (the pages have theirs built in). A plain folder rather than an archive, since uv runs the core
 // bridge from it as an ordinary file.
 const KEEP = ['/package.json', '/out', '/python', '/resources', '/node_modules', '/node_modules/smol-toml'];
 const [out] = await packager({

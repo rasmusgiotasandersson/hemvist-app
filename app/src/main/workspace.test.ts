@@ -1,4 +1,4 @@
-// The workspace's backend, on throwaway projects: the answers the page relies on, the guards, and the kit's Python.
+// The workspace's backend, on throwaway projects: the answers the page relies on, the guards, and the core's Python.
 import { afterAll, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,15 +6,15 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { autoname, handle, image, slug } from './workspace';
 import { deliverables } from './deliverables';
-import { Kit } from './kit';
+import { Core } from './core';
 
-const kit = new Kit(path.resolve(__dirname, '..', '..'));
-afterAll(() => kit.stop());
+const core = new Core(path.resolve(__dirname, '..', '..'));
+afterAll(() => core.stop());
 const project = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ws-test-')));
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 const git = (dir: string, ...a: string[]) => execFileSync('git', ['-C', dir, ...a], { env, encoding: 'utf8' });
 const call = async (root: string, method: string, url: string, body: unknown = null) => {
-  const r = await handle(root, kit, method, url, body === null ? null : typeof body === 'string' ? body : JSON.stringify(body));
+  const r = await handle(root, core, method, url, body === null ? null : typeof body === 'string' ? body : JSON.stringify(body));
   return { ...r, json: () => JSON.parse(r.body) };
 };
 
@@ -77,7 +77,7 @@ describe('notes', () => {
     expect(autoname(root, 'docs/untitled.md', 'Pricing ideas\nmore', true)).toBeNull();        // only in notes/
   });
 
-  test('saving an untitled note names it and rewrites links to it, through the kit', async () => {
+  test('saving an untitled note names it and rewrites links to it, through the core', async () => {
     const root = project();
     fs.mkdirSync(path.join(root, 'notes'));
     fs.writeFileSync(path.join(root, 'notes/untitled.md'), '');
@@ -101,8 +101,8 @@ describe('notes', () => {
   });
 });
 
-describe('the kit', () => {
-  test('formula tables are recalculated by the kit\'s eval_tables', async () => {
+describe('the core', () => {
+  test('formula tables are recalculated by the core\'s eval_tables', async () => {
     const r = (await call(project(), 'POST', '/api/eval', '| A | B |\n|---|---|\n| 2 | 0 |\n<!-- FORMULAS:\n`B` = `A` * 3\n-->\n')).json();
     expect(r.errors).toEqual([]);
     expect(r.text).toMatch(/\|\s*2\s*\|\s*6\s*\|/);

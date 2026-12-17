@@ -37,7 +37,7 @@ function Card({ p, changed }: { p: Summary; changed: () => void }) {
       <div className="chips">
         {!p.isGit && <span className="chip warn">not a git repo</span>}
         {!!p.changed && <span className="chip warn" title="Files changed since the last commit">{p.changed} uncommitted</span>}
-        {p.oldKit && <span className="chip warn" title="Its kit is in an older layout (.soredia/ or .template/); the migration moves it to .hemvist/">older kit</span>}
+        {p.oldCore && <span className="chip warn" title="Its core is in an older layout (.soredia/ or .template/); the migration moves it to .hemvist/">older core</span>}
         {remote && <span className="chip">{remote}</span>}
       </div>
       <div className="stats">

@@ -1,4 +1,4 @@
-// Working copies, on a throwaway project carrying the kit's own task.py.
+// Working copies, on a throwaway project carrying the core's own task.py.
 import { describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,9 +6,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { copies, copyDiff, mergeCopy } from './copies';
 import { handle } from './workspace';
-import type { Kit } from './kit';
+import type { Core } from './core';
 
-const KIT = path.resolve(__dirname, '..', '..', '..', '.hemvist');
+const CORE = path.resolve(__dirname, '..', '..', '..', '.hemvist');
 const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
 for (const k of Object.keys(env)) if (k === 'GIT_DIR' || k === 'GIT_INDEX_FILE') delete (env as any)[k];
 const sh = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, env, encoding: 'utf8' });
@@ -19,8 +19,8 @@ function project() {
   sh(root, 'init', '-q', '-b', 'main');
   sh(root, 'config', 'commit.gpgsign', 'false');
   fs.mkdirSync(path.join(root, '.hemvist', 'scripts'), { recursive: true });
-  fs.copyFileSync(path.join(KIT, 'lib.py'), path.join(root, '.hemvist', 'lib.py'));
-  fs.copyFileSync(path.join(KIT, 'scripts', 'task.py'), path.join(root, '.hemvist', 'scripts', 'task.py'));
+  fs.copyFileSync(path.join(CORE, 'lib.py'), path.join(root, '.hemvist', 'lib.py'));
+  fs.copyFileSync(path.join(CORE, 'scripts', 'task.py'), path.join(root, '.hemvist', 'scripts', 'task.py'));
   fs.writeFileSync(path.join(root, 'a.txt'), 'one\n');
   fs.writeFileSync(path.join(root, '.gitignore'), '__pycache__/\n');
   commit(root, 'start');
@@ -67,8 +67,8 @@ describe('working copies', () => {
   test('the workspace serves them', async () => {
     const root = project();
     start(root, 'y');
-    const r = await handle(root, {} as Kit, 'GET', '/api/copies', null);
+    const r = await handle(root, {} as Core, 'GET', '/api/copies', null);
     expect(JSON.parse(r.body)[0].name).toBe('y');
-    expect((await handle(root, {} as Kit, 'GET', '/api/copies/diff?name=nope', null)).status).toBe(404);
+    expect((await handle(root, {} as Core, 'GET', '/api/copies/diff?name=nope', null)).status).toBe(404);
   });
 });

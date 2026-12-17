@@ -1,7 +1,7 @@
-// A project's working copies: the second folders (git worktrees) the kit's `task.py` makes for work that runs beside
+// A project's working copies: the second folders (git worktrees) the core's `task.py` makes for work that runs beside
 // other work, each on a branch `task/NAME`. NAME is the item's plan file without `.md`, so a copy and its card find each
 // other. The board shows a copy that is ahead of the main branch as ready for review, with its diff and a Merge button;
-// merging runs the kit's own `task.py finish --merge`, so the app and agents share one implementation. A copy merged here
+// merging runs the core's own `task.py finish --merge`, so the app and agents share one implementation. A copy merged here
 // is removed with `task.py drop`.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -77,7 +77,7 @@ export async function mergeCopy(root: string, name: string, release: (name: stri
   if (c.dirty) return { ok: false, output: 'The copy has uncommitted changes: its agent has not finished.' };
   if (!c.ahead) return { ok: false, output: 'Nothing to merge: the branch has no commits the main branch lacks.' };
   const script = path.join(c.folder, '.hemvist', 'scripts', 'task.py');
-  if (!fs.existsSync(script)) return { ok: false, output: 'The copy has no .hemvist/scripts/task.py: the project\'s kit is older than working copies.' };
+  if (!fs.existsSync(script)) return { ok: false, output: 'The copy has no .hemvist/scripts/task.py: the project\'s core is older than working copies.' };
   if (!release(name)) return { ok: false, output: 'Its agent is still working: merge when the turn has ended.' };
   const r = await run('uv', ['run', script, 'finish', '--merge'], c.folder);
   let output = (r.stdout + r.stderr).trim();

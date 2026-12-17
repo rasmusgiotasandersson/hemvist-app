@@ -1,5 +1,5 @@
 // The person's own settings, kept in ~/.config/hemvist/person.md: plain markdown outside every repo, which agents read
-// at the start of a session (the rule is in the kit's AGENTS.md). The app changes only the setting's own word in its
+// at the start of a session (the rule is in the core's AGENTS.md). The app changes only the setting's own word in its
 // line and leaves the rest of the file, the person's own words included, as it is.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,7 +10,7 @@ export const personFile = () => process.env.HEMVIST_PERSON ?? path.join(os.homed
 const EAGER = /^(\s*[-*+]\s*Eager execution:\s*)(on|off)\b/im;
 const NEW_FILE = `# person.md
 
-This person's own preferences and settings, for every Hemvist project on this computer. Agents read it at the start of a session and follow it over the kit's defaults. It stays outside every repo; never commit or copy it into one.
+This person's own preferences and settings, for every Hemvist project on this computer. Agents read it at the start of a session and follow it over the core's defaults. It stays outside every repo; never commit or copy it into one.
 
 ## Settings
 

@@ -65,7 +65,7 @@ export function writeTranscript(dir: string, c: Conversation, person: string, ag
   fs.writeFileSync(f, text);
 }
 
-// Transcripts are committed: the kit's rule, since anyone involved in a project gets its full context. A project that
+// Transcripts are committed: the core's rule, since anyone involved in a project gets its full context. A project that
 // keeps them out of git says so in its own .gitignore. Earlier versions of the app kept transcripts/ out of git through
 // the clone's own ignore list (.git/info/exclude), on the understanding that they stay on this computer; the first time
 // the app meets such a clone, the transcripts already there stay out, each listed there by name, and only new ones are

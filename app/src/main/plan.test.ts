@@ -1,4 +1,4 @@
-// PLAN.md read into the board's sections, from the kit's format and from the looser ways a person may write it.
+// PLAN.md read into the board's sections, from the core's format and from the looser ways a person may write it.
 import { describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import { DONE_HEAD, addDone, addItem, editItem, finishedFromDone, finishedFromLo
 const items = (text: string) => Object.fromEntries(parsePlan(text).map(s => [s.name, s.items]));
 
 describe('plan', () => {
-  test('the kit format: four sections, bullets and a numbered Next, the intro left out', () => {
+  test('the core format: four sections, bullets and a numbered Next, the intro left out', () => {
     expect(items(`# PLAN.md\n\nThe work ahead.\n\n## Now\n\n- Build the board (agent). → [PROJECT.md](PROJECT.md#x)\n\n## Next\n\n1. First\n2. Second\n\n## Waiting on\n\n## Later\n\n- Someday\n`)).toEqual({
       Now: ['Build the board (agent). → [PROJECT.md](PROJECT.md#x)'], Next: ['First', 'Second'], 'Waiting on': [], Later: ['Someday'],
     });

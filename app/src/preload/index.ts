@@ -29,8 +29,8 @@ const api = {
   deliverable: call('project:deliverable'),
   running: call('project:running') as () => Promise<number[]>,
   stopDeliverable: call('project:deliverable-stop'),
-  kit: call('project:kit'),
-  kitUpdate: call('project:kit-update'),
+  core: call('project:core'),
+  coreUpdate: call('project:core-update'),
   chat: {
     state: call('chat:state'),
     newConversation: call('chat:new'),

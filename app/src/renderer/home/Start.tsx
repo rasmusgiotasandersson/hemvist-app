@@ -49,7 +49,7 @@ export default function Start({ close, done }: { close: () => void; done: () => 
             <small>{name.trim() ? `The project is created in ${tilde(parent.replace(/\/$/, ''))}/${name.trim()}.` : 'The project gets a folder of its own here.'}</small>
           </label>
           <details open={advanced} onToggle={e => setAdvanced(e.currentTarget.open)}><summary>Advanced</summary>
-            <label>Upstream<input value={upstream} onChange={e => setUpstream(e.target.value)} placeholder="A folder or git address with a .hemvist/ kit" />
+            <label>Upstream<input value={upstream} onChange={e => setUpstream(e.target.value)} placeholder="A folder or git address with a .hemvist/ core" />
               <small>The project it takes its way of working from: its rules, scripts and checks. Updates come from there, and improvements go back to it.</small></label>
           </details>
           {error && <p className="err">{error}</p>}

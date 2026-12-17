@@ -1,17 +1,17 @@
-// The app's line to the kit's Python (python/kit_bridge.py): one long-running process, started on first use and
+// The app's line to the core's Python (python/core_bridge.py): one long-running process, started on first use and
 // restarted if it ends, answering table-formula and link requests in order.
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import readline from 'node:readline';
 
-export class Kit {
+export class Core {
   private child: ChildProcess | null = null;
   private next = 1;
   private waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   constructor(private appRoot: string, private uv = 'uv') {}
 
   private start() {
-    const child = spawn(this.uv, ['run', '--no-project', '--python', '3.12', path.join(this.appRoot, 'python', 'kit_bridge.py')],
+    const child = spawn(this.uv, ['run', '--no-project', '--python', '3.12', path.join(this.appRoot, 'python', 'core_bridge.py')],
       { cwd: this.appRoot, stdio: ['pipe', 'pipe', 'pipe'] });
     let err = '';
     child.stderr!.on('data', b => { err = (err + b).slice(-4000); });
@@ -23,7 +23,7 @@ export class Kit {
     });
     child.on('exit', code => {
       if (this.child === child) this.child = null;
-      for (const w of this.waiting.values()) w.reject(new Error(`the kit helper stopped (${code}): ${err.slice(-500)}`));
+      for (const w of this.waiting.values()) w.reject(new Error(`the core helper stopped (${code}): ${err.slice(-500)}`));
       this.waiting.clear();
     });
     this.child = child;

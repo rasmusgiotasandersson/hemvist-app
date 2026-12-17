@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { discover, oldKit, Registry, summary, summaryLine, titleCase } from './projects';
+import { discover, oldCore, Registry, summary, summaryLine, titleCase } from './projects';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
 
-test('discover finds projects with the kit and with its older layout, not their subfolders or skipped folders', () => {
+test('discover finds projects with the core and with its older layout, not their subfolders or skipped folders', () => {
   const root = tmp();
   const mk = (rel: string, file: string) => { fs.mkdirSync(path.join(root, rel), { recursive: true }); fs.writeFileSync(path.join(root, rel, file), ''); };
   mk('a/.hemvist', 'AGENTS.md');
@@ -20,7 +20,7 @@ test('discover finds projects with the kit and with its older layout, not their 
   mk('node_modules/c', '.template-source');
   mk('deep/1/2/3/4/d', '.template-source');
   assert.deepStrictEqual(discover(root), [path.join(root, 'a'), path.join(root, 'b'), path.join(root, 'c'), path.join(root, 'e')]);
-  assert.deepStrictEqual(['a', 'b', 'c', 'e'].map(d => oldKit(path.join(root, d))), [false, true, true, true]);
+  assert.deepStrictEqual(['a', 'b', 'c', 'e'].map(d => oldCore(path.join(root, d))), [false, true, true, true]);
 });
 
 test('registry keeps removed projects out of later scans until added again', () => {
@@ -50,8 +50,8 @@ test('summary counts commits, agent commits and uncommitted files', async () => 
   assert.strictEqual(s.agentCommits, 1);
   assert.strictEqual(s.recent, 2);
   assert.strictEqual(s.weeks![11], 2);
-  assert.strictEqual(s.changed, 2);   // y.md and the kit folder
-  assert.strictEqual(s.oldKit, false);
+  assert.strictEqual(s.changed, 2);   // y.md and the core folder
+  assert.strictEqual(s.oldCore, false);
   assert.deepStrictEqual(s.pin, { url: '/up', commit: 'abc123' });
   assert.strictEqual(s.last!.subject, 'Second');
 });

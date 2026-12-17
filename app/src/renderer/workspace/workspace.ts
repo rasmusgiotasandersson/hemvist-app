@@ -1036,7 +1036,7 @@ async function openJump() {
   jumpItems = [
     ...VIEW_KEYS.map((v, i) => ({ k: 'view', t: VIEW_NAMES[v], hint: '⌘' + (i + 1), run: () => showView(v) })),
     ...plan.sections.flatMap(s => s.items.map(t => ({ k: s.name === 'Waiting on' ? 'waiting' : s.name.toLowerCase(), t: strip(t), run: () => openItem(t) }))),
-    // Files in hidden folders (.git, .claude and the like) stay out; the kit's own files are still in the tree.
+    // Files in hidden folders (.git, .claude and the like) stay out; the core's own files are still in the tree.
     ...allFiles(tree.children).filter(p => !p.split('/').slice(0, -1).some(d => d.startsWith('.'))).map(p => ({ k: 'file', t: p, run: () => openFile(p) })),
   ];
   jumpItems.push({ k: 'help', t: 'Show me around', run: () => window.dispatchEvent(new Event('hemvist:tour')) });

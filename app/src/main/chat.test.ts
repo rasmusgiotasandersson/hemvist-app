@@ -51,13 +51,13 @@ test("the plan's link goes on the item's line, after its other links, once", () 
 });
 
 test("the go-ahead claims the item and makes its working copy, where the agent resumes; its commits are listed once, transcripts stay in the project", async () => {
-  const dir = fs.realpathSync(project()), kit = path.resolve(__dirname, '..', '..', '..', '.hemvist');
+  const dir = fs.realpathSync(project()), core = path.resolve(__dirname, '..', '..', '..', '.hemvist');
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'T', GIT_COMMITTER_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_EMAIL: 't@t' });
   const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' });
   git(dir, 'symbolic-ref', 'HEAD', 'refs/heads/main');
   fs.mkdirSync(path.join(dir, '.hemvist/scripts'), { recursive: true });
-  fs.copyFileSync(path.join(kit, 'lib.py'), path.join(dir, '.hemvist/lib.py'));
-  fs.copyFileSync(path.join(kit, 'scripts/task.py'), path.join(dir, '.hemvist/scripts/task.py'));
+  fs.copyFileSync(path.join(core, 'lib.py'), path.join(dir, '.hemvist/lib.py'));
+  fs.copyFileSync(path.join(core, 'scripts/task.py'), path.join(dir, '.hemvist/scripts/task.py'));
   const item = 'Build it (agent).';
   fs.writeFileSync(path.join(dir, 'PLAN.md'), `# PLAN.md\n\n## Now\n\n## Next\n\n1. ${item}\n`);
   fs.writeFileSync(path.join(dir, '.gitignore'), '__pycache__/\n');
@@ -217,7 +217,7 @@ test('a conversation whose agent claims an item becomes that item\'s conversatio
   const chat = new Chat(dir, store, () => {}, 'p', fake);
   (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
   chat.newConversation('claude'); chat.send('Make me a build to share with my family');
-  // the agent claims the work, as the kit's rule says, then does it
+  // the agent claims the work, as the core's rule says, then does it
   write('PLAN.md', '# PLAN.md\n\n## Now\n\n- Someone else\'s (Rasmus). → [plan](plans/theirs.md)\n- A build for the family (agent). → [plan](plans/family-build.md)\n\n## Next\n');
   write('plans/family-build.md', 'The plan.\n');
   process.env.GIT_REFLOG_ACTION = mark;                          // as the agent's own environment has it

@@ -70,7 +70,7 @@ export function linkPlan(dir: string, item: string, file: string) {
   const text = fs.readFileSync(p, 'utf8'), next = withLink(text, item, file);
   if (next !== text) fs.writeFileSync(p, next);
 }
-// The kit's claim, made at the go-ahead: the item moves to Now and that is committed with its plan file, on its own.
+// The core's claim, made at the go-ahead: the item moves to Now and that is committed with its plan file, on its own.
 // Resolves to why it could not be, or null.
 export async function claimItem(dir: string, item: string, file: string): Promise<string | null> {
   let line: string | undefined;
@@ -107,12 +107,12 @@ ${item}
 
 Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
   ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
-  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the kit's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and keep it: when the item is done, add an Outcome section to it (what was actually done, how and why, what turned out differently, the commits) and move the item's line from PLAN.md to the top of DONE.md, as the kit's rules say, in the same commit.`;
+  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the core's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and keep it: when the item is done, add an Outcome section to it (what was actually done, how and why, what turned out differently, the commits) and move the item's line from PLAN.md to the top of DONE.md, as the core's rules say, in the same commit.`;
 
 // The opening brief of a new project's first conversation, not shown in the panel: the agent speaks first.
-export const interviewBrief = (name: string) => `This project, ${name}, is new, and the person has just pressed Get started: they have written nothing yet. Follow .hemvist/interview.md (in a project with an older kit, the "First task" section of PROJECT.md). Do not read around first: greet them and ask your first question, in two or three short sentences, such as "Hi! I'll be working on this with you. What is the project about?"`;
+export const interviewBrief = (name: string) => `This project, ${name}, is new, and the person has just pressed Get started: they have written nothing yet. Follow .hemvist/interview.md (in a project with an older core, the "First task" section of PROJECT.md). Do not read around first: greet them and ask your first question, in two or three short sentences, such as "Hi! I'll be working on this with you. What is the project about?"`;
 
-// Whether an item stands in Now with its plan file written: claimed, in the kit's sense. Who claimed it is for the
+// Whether an item stands in Now with its plan file written: claimed, in the core's sense. Who claimed it is for the
 // caller to say: an item no conversation here owns was claimed outside the app.
 export function claimedElsewhere(dir: string, item: string) {
   const file = planLink(item);
@@ -329,7 +329,7 @@ export class Chat {
   private elsewhere(id: string) { return !this.live.has(id) && this.holds.elsewhere(id); }
   private get planFile() { return path.join(this.dir, 'PLAN.md'); }
   private onPlan = () => { const a = this.adoptClaims(), b = this.reconcile(); if (a || b) this.push(this.state()); };
-  // Work asked for in a conversation goes on the plan before it starts (the kit's rule): the agent adds it to Now
+  // Work asked for in a conversation goes on the plan before it starts (the core's rule): the agent adds it to Now
   // with its plan file and commits that as the claim. A conversation whose own commits claim an item, and that has
   // none yet, becomes that item's conversation, so its card opens it and isn't taken for work outside the app.
   // Returns whether anything changed.
@@ -482,7 +482,7 @@ export class Chat {
   // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
   // one. A new one gets a brief as its first message, not shown in the panel, and the agent answers with its plan,
   // which lands in the item's plan file; the person gives feedback or the go-ahead from there.
-  // An item claimed outside the app (in Now, its plan file written, and no conversation here owns that file: the kit's
+  // An item claimed outside the app (in Now, its plan file written, and no conversation here owns that file: the core's
   // claim) is being worked on elsewhere, so no second agent is briefed on it unless the person takes it over.
   startItem(item: string, takeOver = false): 'opened' | 'started' | 'elsewhere' | undefined {
     const notYet = this.sectionOf(item);

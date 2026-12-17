@@ -1,10 +1,10 @@
 // The workspace's backend: the requests its page makes to /api/..., answered in the main process for one project.
 // It does what the browser workspace's server.py did, with the same answers, so the page behaves as it did. File work
-// and git are done here; table formulas and link handling go to the kit's Python (kit.ts), which agents use too.
+// and git are done here; table formulas and link handling go to the core's Python (core.ts), which agents use too.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import type { Kit } from './kit';
+import type { Core } from './core';
 import { summary } from './projects';
 import { deliverables } from './deliverables';
 import os from 'node:os';
@@ -145,7 +145,7 @@ async function commitNow(root: string, given: string[]) {
 // A change to the board made on the Work view: PLAN.md is rewritten, with DONE.md when an item is done or dropped, and
 // the change committed at once, with the person as its author. Only this change goes in: it is applied to the
 // committed files too and committed through an index of its own, so another session's uncommitted edits to them, and
-// anything staged, stay as they were. The pre-commit hook still runs. An item's plan file stays (the kit's rule).
+// anything staged, stay as they were. The pre-commit hook still runs. An item's plan file stays (the core's rule).
 // A file in `whole` is committed as it is on disk (an item's plan file, new to git when its item is claimed).
 export async function changePlan(root: string, changes: Record<string, (text: string) => string>, message: string, whole: string[] = []) {
   const job = commitQueue.then(async () => {
@@ -200,7 +200,7 @@ const whatOf = (item: string) => item.split(/\s+→\s+/)[0].replace(/\s*\([^()]*
 const sectionOf = (s: unknown): SectionName => { const n = SECTIONS.find(x => x === s); if (!n) throw new HttpError(400, 'no such section'); return n; };
 
 // `release` shuts down the app's agents in a working copy before it is merged and removed (copies.ts).
-export async function handle(root: string, kit: Kit, method: string, url: string, body: string | null, release?: (copy: string) => boolean): Promise<Reply> {
+export async function handle(root: string, core: Core, method: string, url: string, body: string | null, release?: (copy: string) => boolean): Promise<Reply> {
   const u = new URL(url, 'http://workspace');
   const q = Object.fromEntries(u.searchParams);
   const route = `${method} ${u.pathname}`;
@@ -247,16 +247,16 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         const msg = how === 'dropped' ? `PLAN.md: drop "${whatOf(item)}"` : `PLAN.md: "${whatOf(item)}" is done`;
         return json(200, await changePlan(root, { 'PLAN.md': t => removeItem(t, item), 'DONE.md': t => addDone(t, item, how) }, msg));
       }
-      case 'GET /api/copies': return json(200, await copies(root));      // working copies (git worktrees) made by the kit's task.py
+      case 'GET /api/copies': return json(200, await copies(root));      // working copies (git worktrees) made by the core's task.py
       case 'GET /api/copies/diff': { const d = await copyDiff(root, String(q.name ?? '')); return d === null ? json(404, { error: 'no such working copy' }) : text(d); }
       case 'POST /api/copies/merge': return json(200, await mergeCopy(root, String(JSON.parse(body!).name ?? ''), release));
       case 'GET /api/decisions': return json(200, decisions(root));
       case 'GET /api/file': return text(readText(safe(root, q.path)));
       case 'GET /api/stat': return json(200, { mtime: mtime(safe(root, q.path)) });
-      case 'POST /api/eval': return json(200, await kit.call('eval', { text: body ?? '' }));
+      case 'POST /api/eval': return json(200, await core.call('eval', { text: body ?? '' }));
       case 'GET /api/info': {                         // what deleting this path would cost
         const p = safe(root, q.path), rel = relOf(root, p);
-        const [tracked, status, more] = await Promise.all([git(root, 'ls-files', '--error-unmatch', '--', rel), git(root, 'status', '--porcelain', '--', rel), kit.call('info', { root, rel })]);
+        const [tracked, status, more] = await Promise.all([git(root, 'ls-files', '--error-unmatch', '--', rel), git(root, 'status', '--porcelain', '--', rel), core.call('info', { root, rel })]);
         return json(200, { dir: fs.statSync(p).isDirectory(), tracked: tracked.code === 0, modified: !!status.stdout.trim(), ...more });
       }
       case 'POST /api/delete': {
@@ -284,13 +284,13 @@ export async function handle(root: string, kit: Kit, method: string, url: string
         fs.writeFileSync(p, body ?? '');
         let rel = relOf(root, p);
         const renamed = autoname(root, rel, body ?? '', q.final === '1');
-        if (renamed) { await kit.call('rename', { root, from: rel, to: renamed }); rel = renamed; p = path.join(root, renamed); }
+        if (renamed) { await core.call('rename', { root, from: rel, to: renamed }); rel = renamed; p = path.join(root, renamed); }
         return json(200, { path: rel, mtime: mtime(p) });
       }
       case 'POST /api/rename': {
         const req = JSON.parse(body!);
         safe(root, req.from); safe(root, req.to);
-        const { changed } = await kit.call('rename', { root, from: req.from, to: req.to });
+        const { changed } = await core.call('rename', { root, from: req.from, to: req.to });
         return json(200, { path: req.to, changed });
       }
       case 'POST /api/new': {

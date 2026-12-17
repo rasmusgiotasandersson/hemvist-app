@@ -50,7 +50,7 @@ export function sessionToConversation(file: string): Conversation | null {
 // project already holds, by conversation id; the sessions Hemvist's own chat started are skipped by their session id.
 // Returns the conversations to save.
 export function importSessions(dir: string, have: Conversation[], seen: Map<string, number>, home?: string): Conversation[] {
-  // Sessions held in the project's working copies count too, the kit's (.worktrees/) and the Claude app's own
+  // Sessions held in the project's working copies count too, the core's (.worktrees/) and the Claude app's own
   // (.claude/worktrees/). Claude Code keeps them after the copy is removed.
   const main = claudeFolder(dir, home), all = path.dirname(main), slug = path.basename(main);
   if (!fs.existsSync(all)) return [];

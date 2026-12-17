@@ -18,14 +18,14 @@ It's open source and needs no account. Your files stay readable without the app.
 - **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
 - **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
-- **A way of working that spreads.** The rules, scripts and checks live in a kit, the `.hemvist/` folder that each project carries a copy of: the process rules, helper scripts, commit hook, slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about, and each copy is pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
+- **A way of working that spreads.** The rules, scripts and checks live in Hemvist core, the `.hemvist/` folder that each project carries a copy of: the process rules, helper scripts, commit hook, slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about, and each copy is pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
 
 ## Before you start
 
 You need three things on your computer. Nothing here installs them for you; each has its own guide for every operating system, and these are the usual commands from them:
 
 - **git**, to keep the history.
-- [**uv**](https://docs.astral.sh/uv/), which runs the kit's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
+- [**uv**](https://docs.astral.sh/uv/), which runs the core's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
 - **An AI coding agent** that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code).
 
 | | Windows | macOS | Linux |
@@ -51,25 +51,25 @@ The script turns that clone into a project. It checks that git, uv and an AI cod
 
 Claude Code loads the rules automatically and has the `/consistency` commands; other agents are pointed to the rules from the project's own `AGENTS.md`.
 
-What the script does to the clone: the reusable parts (the kit) stay in `.hemvist/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the upstream's own repository.
+What the script does to the clone: the reusable parts (the core) stay in `.hemvist/`, pinned at the version you cloned, and the project gets starter files of its own (`PROJECT.md`, `AGENTS.md` and a few more). The clone's git history is replaced by a new one that starts with your project, so your project's log shows only your work. The history of this repo, the project's upstream, is fetched into the same repo as a separate remote, so you can read it with `git log upstream/master` without it ever appearing in your log or being pushed to your project's own remote. The script refuses to run in a clone with uncommitted changes or unpushed commits, or in the upstream's own repository.
 
 If you clone an existing project on another machine, run `uv run .hemvist/bootstrap.py` once in it to enable its pre-commit hook.
 
-The kit was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
+The core was developed and tested on macOS. Everything in it is standard-library Python run by uv, so Windows and Linux are expected to work, but they have not been tried. On Windows, `.claude/commands` is a copy instead of a link unless Developer Mode is on (the script says so).
 
 ## Keep it current, and improve it
 
-The app keeps every project's kit at its upstream's latest version on its own (see [PROJECT.md](PROJECT.md), "Kit updates from the app, on their own"). Without the app, a project stays on the kit version it was created from until you move it. Run these from the project folder:
+The app keeps every project's core at its upstream's latest version on its own (see [PROJECT.md](PROJECT.md), "Core updates from the app, on their own"). Without the app, a project stays on the core version it was created from until you move it. Run these from the project folder:
 
 ```bash
-uv run .hemvist/update.py            # take the upstream's latest version of the kit
+uv run .hemvist/update.py            # take the upstream's latest version of the core
 uv run .hemvist/update.py <version>  # or a specific tag, branch or commit of the upstream
 uv run .hemvist/contribute.py        # send an improvement you made to .hemvist/ back
 ```
 
 `update.py` applies the changes between your version and the new one to `.hemvist/` and commits them as one commit in your log. Edits you made in `.hemvist/` are kept; if one conflicts with the update, you resolve it like any merge conflict. The upstream's address and version are recorded in `.hemvist/upstream`.
 
-Improve the kit from inside a real project, when you notice something that should work better: change it in `.hemvist/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.hemvist/` with project files), then run `contribute.py`. It applies your `.hemvist/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it, so you need permission to push to the upstream's repo; the branch is then merged into the upstream's base branch (an agent asked to contribute does that itself and reports the commit). For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the kit; anything about your project stays in the project.
+Improve the core from inside a real project, when you notice something that should work better: change it in `.hemvist/` in a commit of its own (the pre-commit hook refuses a commit that mixes `.hemvist/` with project files), then run `contribute.py`. It applies your `.hemvist/` commits, with their messages, to a branch cut from the upstream's latest version and pushes it, so you need permission to push to the upstream's repo; the branch is then merged into the upstream's base branch (an agent asked to contribute does that itself and reports the commit). For an upstream on GitHub it is written to fork the repo and open a pull request instead, but that path has never been run. Only generic improvements belong in the core; anything about your project stays in the project.
 
 ## What's in this repo
 
@@ -84,11 +84,11 @@ This repo is laid out as a project itself, and is the upstream of every project 
 | `.hemvist/commands/` | `/consistency` and `/fix-consistency` for Claude Code. |
 | `.hemvist/modules/` | Optional working instructions a project adopts, such as `design`. |
 | `.hemvist/skeleton/` | Files each project owns (`PROJECT.md`, `PLAN.md`, `DONE.md`, `DECISIONS.md`, its `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `pyproject.toml`, `scratch/` and the files other agents read), copied once. |
-| `.hemvist/update.py`, `contribute.py` | Take kit changes into a project; send improvements back. |
-| `.hemvist/bootstrap.py`, `lib.py` | Wire a repo to the kit (run by `new_project.py`), and the helpers the scripts share. |
+| `.hemvist/update.py`, `contribute.py` | Take core changes into a project; send improvements back. |
+| `.hemvist/bootstrap.py`, `lib.py` | Wire a repo to the core (run by `new_project.py`), and the helpers the scripts share. |
 | `app/` | The desktop app. |
 | `new_project.py` | Turns a fresh clone into a project, after checking the tools you need. |
-| `migrate_kit.py` | Moves projects from the older `.soredia/` and `.template/` layouts to `.hemvist/`, or points them at this repo's new address after it moves. |
+| `migrate_core.py` | Moves projects from the older `.soredia/` and `.template/` layouts to `.hemvist/`, or points them at this repo's new address after it moves. |
 
 ## The name
 

@@ -1,6 +1,6 @@
-// A project's PLAN.md, read into the sections the overview shows as a board. The format is the kit's (in
+// A project's PLAN.md, read into the sections the overview shows as a board. The format is the core's (in
 // .hemvist/AGENTS.md): a section per `## ` heading, one list item per piece of work. Whatever else the file holds
-// (its intro, sub-lists, a section the kit does not name) is left to the file itself, which the board links to.
+// (its intro, sub-lists, a section the core does not name) is left to the file itself, which the board links to.
 import fs from 'node:fs';
 import path from 'node:path';
 import { alike, itemKey, reword } from './planlink';
@@ -127,7 +127,7 @@ export function removeItem(text: string, item: string) {
 }
 
 // ── What left the board: DONE.md, and git for what left before it ───────────────────────────────────────────────────
-// The kit's rule: a done or dropped item's line moves to the top of DONE.md, newest first, as
+// The core's rule: a done or dropped item's line moves to the top of DONE.md, newest first, as
 // "- **<date>** · Done · <the item's line>" (or Dropped, then a sentence on why).
 export interface Finished { text: string; how: 'done' | 'dropped'; sha: string; when: number; subject: string }
 const ENTRY = /^[-*+]\s+\*\*(\d{4})-(\d{2})-(\d{2})\*\*\s+·\s+(Done|Dropped)\s+·\s+(.*)$/i;
@@ -148,7 +148,7 @@ export function finishedFromDone(text: string, limit = 40): Finished[] {
 }
 const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Puts an item's line at the top of DONE.md's entries, under its heading and introduction; a missing file starts
-// from the kit's.
+// from the core's.
 export function addDone(text: string, item: string, how: 'done' | 'dropped', when = Date.now()) {
   const lines = split(text.trim() ? text : DONE_HEAD);
   const entry = `- **${day(when)}** · ${how === 'done' ? 'Done' : 'Dropped'} · ${item.replace(/\s+/g, ' ').trim()}`;
@@ -166,7 +166,7 @@ export function finished(fromDone: Finished[], fromLog: Finished[], limit = 40) 
 }
 
 // An item that leaves PLAN.md in a commit, and does not come back reworded in that commit or stand on the board
-// today, was done, or dropped when the commit says so in a "Plan-Dropped: <item>" trailer (the kit's earlier rule).
+// today, was done, or dropped when the commit says so in a "Plan-Dropped: <item>" trailer (the core's earlier rule).
 export function finishedFromLog(log: string, current: string[], limit = 40): Finished[] {
   const out: Finished[] = [];
   for (const chunk of log.split('\x1e').slice(1)) {
