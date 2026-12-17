@@ -9,11 +9,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 - Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md)
 - Attach files in the chat, by button, drag-and-drop or paste (agent, for Rasmus). → [plan](plans/attach-files-in-chat.md)
 - Rename "kit" to "Hemvist core" everywhere (agent, for Rasmus). → [plan](plans/rename-kit-to-hemvist-core.md)
+- Restarting Hemvist leaves agents running: each active conversation's agent runs as a process of its own that exits when idle, and the app reconnects to the running ones (agent, for Rasmus). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app) · [plan](plans/restarting-hemvist-leaves-agents-running-each-acti.md)
 
 ## Next
 
-- Restarting Hemvist leaves agents running: each active conversation's agent runs as a process of its own that exits when idle, and the app reconnects to the running ones (agent, for Rasmus). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
-- Move all workflow logic into Hemvist core, in Python and markdown, leaving the app as the interface (agent, for Rasmus). → [plan](plans/move-workflow-logic-into-core.md)
+1. Move all workflow logic into Hemvist core, in Python and markdown, leaving the app as the interface (agent, for Rasmus). → [plan](plans/move-workflow-logic-into-core.md)
 
 ## Waiting on
 
