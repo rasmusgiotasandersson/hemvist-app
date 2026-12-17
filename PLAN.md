@@ -10,6 +10,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
+- Restarting Hemvist leaves agents running: each active conversation's agent runs as a process of its own that exits when idle, and the app reconnects to the running ones (agent, for Rasmus). → [PROJECT.md, "Chat design"](PROJECT.md#direction-a-desktop-app)
+
 ## Waiting on
 
 - Classify work by reach: project-specific, module or kit, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
