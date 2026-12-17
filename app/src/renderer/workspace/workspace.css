@@ -337,6 +337,13 @@
   .cfoot { border-top:1px solid var(--line); padding:8px 10px 10px; display:flex; flex-direction:column; gap:6px; }
   .cfoot textarea { font:inherit; font-size:13.5px; resize:none; min-height:40px; max-height:220px; line-height:1.45; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:var(--bg); color:var(--fg); outline:none; }
   .cfoot textarea:focus { border-color:var(--accent); }
+  .cfiles { display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px; } .cmsg.user .cfiles { justify-content:flex-end; max-width:85%; }
+  .cfile { display:inline-flex; align-items:center; gap:6px; max-width:240px; padding:4px 9px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:12.5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .cfiles.pending .cfile { padding:3px 4px 3px 7px; } .cfile img { width:28px; height:28px; object-fit:cover; border-radius:4px; }
+  .cfile .n { overflow:hidden; text-overflow:ellipsis; } .cfile button { border:none; background:transparent; color:var(--muted); padding:0 4px; font-size:11px; }
+  .cthumb { max-width:220px; max-height:160px; border-radius:10px; border:1px solid var(--line); }
+  .cbar button.attach { display:inline-flex; align-items:center; padding:4px 7px; color:var(--muted); }
+  .thread.dropping { outline:2px dashed var(--accent); outline-offset:-6px; }
   .cbar { display:flex; align-items:center; gap:6px; } .cbar .spacer { flex:1; } .cbar button.primary { flex:none; }
   #overview .item.opens { cursor:pointer; transition:border-color .12s, box-shadow .12s; }
   #overview .item.opens:hover { border-color:var(--accent); box-shadow:0 2px 6px rgba(0,0,0,.08); }

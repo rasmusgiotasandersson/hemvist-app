@@ -993,6 +993,9 @@ async function openConversationByTitle(title) {
   if (hit) await window.cp.chat.open(hit.id);
   showChat();
 }
+// A file dropped anywhere but a conversation (which takes it) must not replace the page with the file.
+for (const type of ['dragover', 'drop']) window.addEventListener(type, e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+
 // The ask box on the overview: a new conversation with what was written as its first message, opened in the Conversations view.
 async function ask(text, agent) {
   await window.cp.chat.newConversation(agent);

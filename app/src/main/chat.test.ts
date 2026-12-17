@@ -493,3 +493,22 @@ test('messages written while the agent works are queued, sent together when the 
   expect(chat.takeQueued()).toEqual([]);
   chat.close();
 });
+
+test('attached files are saved in the project, kept out of git, and the agent is told where they are', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-att-'));
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  const sent: string[] = [];
+  const fake = (() => ({ send: (t: string) => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as unknown as typeof startAgent;
+  const chat = new Chat(dir, new Store(), () => {}, 'p', fake);
+  (chat as unknown as { agents: AgentInfo[] }).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude', command: ['claude'] }];
+  const data = new TextEncoder().encode('hello');
+  expect(chat.send('', false, [{ name: '../notes.txt', data }, { name: 'notes.txt', data }])).toBe(true);
+  expect(fs.readFileSync(path.join(dir, 'attachments/notes.txt'), 'utf8')).toBe('hello');
+  expect(sent[0]).toContain(path.join(dir, 'attachments/notes-2.txt'));
+  const c = chat.state().conversation!;
+  expect(c.title).toBe('notes.txt, notes-2.txt');
+  expect(fs.readFileSync(path.join(dir, c.transcript!), 'utf8')).toContain('Attached: `attachments/notes.txt`');
+  expect(execFileSync('git', ['status', '--porcelain', '--', 'attachments'], { cwd: dir, encoding: 'utf8' })).toBe('');
+  expect(chat.send('more', false, [{ name: 'again.txt', data }])).toBe(false);                                          // files are not queued while the agent works
+  chat.close();
+});

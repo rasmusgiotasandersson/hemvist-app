@@ -34,11 +34,33 @@ function Copy({ text }: { text: string }) {
   return <button className="copy" title="Copy" aria-label="Copy message" onClick={() => { navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>{done ? 'Copied' : 'Copy'}</button>;
 }
 
+const isImage = (name: string) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name);
+// The files of a sent message: images as thumbnails, the rest by name. A file not on this computer shows by name too.
+let imageBase: Promise<string | null> | null = null;
+function Sent({ files }: { files: { name: string; path: string }[] }) {
+  const [base, setBase] = useState<string | null>(null), [gone, setGone] = useState<string[]>([]);
+  useEffect(() => { (imageBase ??= window.cp.images() as Promise<string | null>).then(setBase); }, []);
+  return <div className="cfiles">{files.map(f => base && isImage(f.name) && !gone.includes(f.path)
+    ? <img key={f.path} className="cthumb" alt={f.name} title={f.name} src={base + f.path.split('/').map(encodeURIComponent).join('/')} onError={() => setGone(g => [...g, f.path])} />
+    : <span key={f.path} className="cfile" title={f.path}>{f.name}</span>)}</div>;
+}
+
+// A file waiting to be sent; `preview` is an image's data: address, for its thumbnail.
+interface Pending { id: number; name: string; data: Uint8Array; preview?: string }
+const MAX_BYTES = 30 * 1024 * 1024;
+let nextFile = 0;
+const preview = (f: File) => new Promise<string | undefined>(done => {
+  if (!f.type.startsWith('image/')) return done(undefined);
+  const r = new FileReader();
+  r.onload = () => done(r.result as string); r.onerror = () => done(undefined);
+  r.readAsDataURL(f);
+});
+
 const ICON = { running: '◌', done: '✓', failed: '✕' } as const;
 // onPage: the thread sits beside its item's page, which holds the go-ahead, so the plan card only points to it.
 function Row({ it, go, answer, plan, onPage }: { it: Item; go: (href: string) => void; answer: (id: string, o: string) => void; plan?: string; onPage?: boolean }) {
   switch (it.t) {
-    case 'user': return <div className="cmsg user"><div className="cu">{it.text}</div><div className="cmeta"><Time at={it.at} /><Copy text={it.text} /></div></div>;
+    case 'user': return <div className="cmsg user">{it.files && <Sent files={it.files} />}{it.text && <div className="cu">{it.text}</div>}<div className="cmeta"><Time at={it.at} /><Copy text={it.text} /></div></div>;
     case 'text': return <div className="cmsg agent"><div className="ca"><Md text={it.text} go={go} />{it.open && <span className="caret" />}</div>{!it.open && <div className="cmeta"><Time at={it.at} /><Copy text={it.text} /></div>}</div>;
     case 'tool': return <Tools calls={[it]} />;
     case 'perm': return (
@@ -118,8 +140,11 @@ function ReadyToMerge({ plan, busy }: { plan: string; busy: boolean }) {
 export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (href: string) => void; onPage?: boolean; focus?: number; quiet?: boolean }) {
   const [text, setText] = useState('');
   const [agent, setAgent] = useState('');
+  const [files, setFiles] = useState<Pending[]>([]), [tooBig, setTooBig] = useState(''), [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null);
   const c = s.conversation;
+  useEffect(() => { setFiles([]); setTooBig(''); }, [c?.id]);
   const body = useRef<HTMLDivElement>(null), stick = useRef(true), [away_, setAway] = useState(false);
   // Follow the newest message, unless you have scrolled up to read: then a button takes you back down.
   const onScroll = () => { const b = body.current!; const near = b.scrollHeight - b.scrollTop - b.clientHeight < 80; stick.current = near; setAway(!near); };
@@ -138,9 +163,29 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
   const away = s.phone.state !== 'off', elsewhere = s.elsewhere;
   const inClaude = c?.source === 'claude-app' && !!c.session;    // lives in the Claude app: read here, carried on there
   const planWaits = !!c?.items.some(i => i.t === 'plan' && !i.answer);   // while a plan waits, what you write is feedback on it
-  const send = () => { if (!text.trim() || away || elsewhere || inClaude) return; window.cp.chat.send(text); setText(''); };
+  const closed = away || elsewhere || inClaude;
+  const add = async (list: FileList | File[]) => {
+    if (closed) return;
+    const all = [...list], big = all.filter(f => f.size > MAX_BYTES);
+    setTooBig(big.length ? `${big.map(f => f.name).join(', ')}: files over 30 MB can't be attached.` : '');
+    const added = await Promise.all(all.filter(f => f.size <= MAX_BYTES).map(async f => ({ id: ++nextFile, name: f.name || 'pasted', data: new Uint8Array(await f.arrayBuffer()), preview: await preview(f) })));
+    setFiles(x => [...x, ...added]);
+  };
+  const empty = !text.trim() && !files.length;
+  const sending = useRef(false);
+  const send = async () => {
+    if (empty || (s.busy && !planWaits && files.length) || closed || sending.current) return;   // files wait for the turn to end; text is queued
+    sending.current = true;
+    try {
+      if (await window.cp.chat.send(text, files.map(({ name, data }) => ({ name, data }))) === false) return;
+      setText(''); setFiles([]); setTooBig('');
+    } finally { sending.current = false; }
+  };
   return (
-    <div className="thread">
+    <div className={'thread' + (over ? ' dropping' : '')}
+      onDragOver={e => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); if (!closed) setOver(true); }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
+      onDrop={e => { if (!e.dataTransfer.types.includes('Files')) return; e.preventDefault(); setOver(false); void add(e.dataTransfer.files); }}>
       <div className="cbodywrap"><div className="cbody" ref={body} onScroll={onScroll}><div className="cin">
         {!c?.items.length && !quiet && <div className="cempty">Ask {s.agents.find(a => a.id === chosen)?.name ?? 'the agent'} about this project, or open an item under Work. It works in the project's folder with its own rules, and asks before it changes anything. The conversation is kept in the project, in <code>transcripts/conversations/</code>, and committed when it goes quiet, so everyone on the project can read it.</div>}
         {c && rows(c.items).map((it, i) => Array.isArray(it) ? <Tools key={'t' + it[0].id} calls={it} />
@@ -163,9 +208,18 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
       </div>)}</div>}
       {c?.plan && <ReadyToMerge key={c.id} plan={c.plan} busy={s.busy} />}
       <div className="cfoot"><div className="cin">
+        {!!files.length && <div className="cfiles pending">{files.map(f => <span key={f.id} className="cfile">
+          {f.preview && <img src={f.preview} alt="" />}<span className="n">{f.name}</span>
+          <button title="Remove" aria-label={`Remove ${f.name}`} onClick={() => setFiles(x => x.filter(y => y.id !== f.id))}>✕</button></span>)}</div>}
+        {tooBig && <div className="cn err">{tooBig}</div>}
         <textarea ref={box} value={text} rows={1} disabled={away || elsewhere || inClaude} placeholder={inClaude ? 'Continue this conversation in the Claude app' : away ? 'Bring the conversation back to write here' : elsewhere ? 'Running in another copy of Hemvist' : planWaits ? 'What should change in the plan? (Enter sends)' : s.busy ? 'The agent is working… (Enter queues your message)' : 'Message the agent (Enter sends, Shift-Enter for a new line)'}
-          onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+          onPaste={e => { if (e.clipboardData.files.length) { e.preventDefault(); void add(e.clipboardData.files); } }}
+          onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
         <div className="cbar">
+          <input ref={picker} type="file" multiple hidden onChange={e => { void add([...e.target.files!]); e.target.value = ''; }} />
+          <button className="attach" title="Attach files (or drop or paste them)" aria-label="Attach files" disabled={closed} onClick={() => picker.current?.click()}>
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.3-5.3a2.1 2.1 0 0 1 3 3L6.6 10.9a1 1 0 0 1-1.5-1.5L10 4.5" /></svg>
+          </button>
           <select value={chosen} disabled={!!c?.items.length} onChange={e => { setAgent(e.target.value); if (c && !c.items.length) window.cp.chat.newConversation(e.target.value); }}
             title={c?.items.length ? 'A conversation keeps its agent; start a new one to switch' : 'Which agent to talk to'}>
             {s.agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -179,7 +233,7 @@ export function Thread({ s, go, onPage, focus, quiet }: { s: ChatState; go: (hre
               <option value="">Effort: default</option>{['low', 'medium', 'high', 'xhigh', 'max'].map(x => <option key={x} value={x}>{x}</option>)}
             </select></>}
           <span className="spacer" />
-          {s.busy && !planWaits ? <>{text.trim() && <button onClick={send}>Queue</button>}<button onClick={() => window.cp.chat.stop()}>Stop</button></> : <button className="primary" disabled={!text.trim()} onClick={send}>Send</button>}
+          {s.busy && !planWaits ? <>{!empty && !files.length && <button onClick={send}>Queue</button>}<button onClick={() => window.cp.chat.stop()}>Stop</button></> : <button className="primary" disabled={empty} onClick={send}>Send</button>}
         </div>
       </div></div>
     </div>

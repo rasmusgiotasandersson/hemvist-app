@@ -16,11 +16,12 @@ import { changePlan } from './workspace';
 import { readSettings } from './person';
 import { isNew } from './projects';
 import { importSessions } from './claudeapp';
+import { saveAttachments, withAttachments, type Attached, type Upload } from './attachments';
 import { FOLDER, commitTranscript, hasContent, keepEarlierLocal, stateFile, transcriptName, writeTranscript } from './transcript';
 export { planLink, planSlug, withoutPlanLink };
 
 export type Item =
-  | { t: 'user'; text: string; at?: number }
+  | { t: 'user'; text: string; at?: number; files?: Attached[] }
   | { t: 'text'; text: string; open?: boolean; at?: number }
   | { t: 'tool'; id: string; title: string; status: 'running' | 'done' | 'failed' }
   | { t: 'perm'; id: string; title: string; detail: string; options: { id: string; label: string }[]; answer?: string }
@@ -536,32 +537,43 @@ export class Chat {
     fs.writeFileSync(p, text.trim() + '\n');
     linkPlan(this.dir, item.text, c.plan);
   }
-  send(text: string, hidden = false) {
+  // Returns whether the message was taken, so the page keeps what was written and attached when it was not.
+  send(text: string, hidden = false, uploads: Upload[] = []) {
     text = text.trim();
-    if (!text) return;
+    if (!text && !uploads.length) return false;
     if (!this.c) this.newConversation(this.agents[0]?.id ?? '');
-    if (this.c) this.sendTo(this.c, text, hidden);
+    return !!this.c && this.sendTo(this.c, text, hidden, uploads);
   }
-  private sendTo(c: Conversation, text: string, hidden: boolean) {
-    if (this.phoneId === c.id || this.elsewhere(c.id)) return;
-    if (c.source === 'claude-app') return;      // lives in the Claude app: carrying it on here would fork its timeline
-    if (this.starting.has(c.id)) return hidden ? undefined : this.queue(c, text);
+  // Saves what was attached; when that fails, the conversation says why and nothing is sent.
+  private attach(c: Conversation, uploads: Upload[]): Attached[] | null {
+    try { return saveAttachments(this.dir, uploads); }
+    catch (e) { c.items.push({ t: 'note', text: `Not sent, the file could not be attached: ${(e as Error).message}`, error: true }); this.changed(c, true); return null; }
+  }
+  private sendTo(c: Conversation, text: string, hidden: boolean, uploads: Upload[] = []): boolean {
+    if (this.phoneId === c.id || this.elsewhere(c.id)) return false;
+    if (c.source === 'claude-app') return false;      // lives in the Claude app: carrying it on here would fork its timeline
+    if (this.starting.has(c.id)) return this.hold(c, text, hidden, uploads);
     const run = this.runs.get(c.id);
     // Writing while a plan waits for its answer is feedback on it: the agent gets it and presents the plan again.
     const waiting = c.items.find(i => i.t === 'plan' && !i.answer) as Extract<Item, { t: 'plan' }> | undefined;
     if (run?.busy && waiting) {
-      c.items.push({ t: 'user', text, at: Date.now() });
+      const files = this.attach(c, uploads);
+      if (!files) return false;
+      c.items.push({ t: 'user', text, at: Date.now(), ...(files.length && { files }) });
       waiting.answer = 'Feedback';
       this.awake(run);
-      run.agent.answer(waiting.id, 'keep', this.withEdits(c, text));
-      return this.changed(c, true);
+      run.agent.answer(waiting.id, 'keep', this.withEdits(c, withAttachments(this.dir, text, files)));
+      this.changed(c, true);
+      return true;
     }
-    if (run?.busy) return hidden ? undefined : this.queue(c, text);
+    if (run?.busy) return this.hold(c, text, hidden, uploads);
     const info = this.agents.find(a => a.id === c.agent);
-    if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); return this.changed(c, true); }
+    if (!info) { c.items.push({ t: 'note', text: `${c.agent} is not installed on this computer.`, error: true }); this.changed(c, true); return false; }
+    const files = this.attach(c, uploads);
+    if (!files) return false;
     if (waiting) waiting.answer = 'Feedback';   // its agent was shut down while it waited: the resumed one gets this as feedback, still planning
-    if (!c.interview && !c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = text.replace(/\s+/g, ' ').slice(0, 70);
-    if (!hidden) c.items.push({ t: 'user', text, at: Date.now() });
+    if (!c.interview && !c.items.some(i => i.t === 'user' || i.t === 'item')) c.title = (text || files.map(x => x.name).join(', ')).replace(/\s+/g, ' ').slice(0, 70);
+    if (!hidden) c.items.push({ t: 'user', text, at: Date.now(), ...(files.length && { files }) });
     let r = run;
     if (!r) {
       const folder = copyFolder(this.dir, c.plan) ?? this.dir;
@@ -576,11 +588,18 @@ export class Chat {
     this.awake(r);
     r.busy = true;
     r.before = this.heads(c);
-    r.agent.send(this.withEdits(c, text));
+    r.agent.send(this.withEdits(c, withAttachments(this.dir, text, files)));
     this.changed(c, true);
+    return true;
   }
   // What is written while the agent works waits here, and goes as one message when the turn ends. A turn that was
   // stopped or failed leaves it unsent: the panel takes it back into the box (takeQueued).
+  // Text written while the agent works is queued; files and hidden briefs are not, so the page keeps them.
+  private hold(c: Conversation, text: string, hidden: boolean, uploads: Upload[]): boolean {
+    if (hidden || uploads.length) return false;
+    this.queue(c, text);
+    return true;
+  }
   private queue(c: Conversation, text: string) {
     (c.queued ??= []).push(text);
     this.changed(c, true);

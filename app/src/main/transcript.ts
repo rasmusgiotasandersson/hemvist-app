@@ -43,7 +43,7 @@ export function transcriptMarkdown(c: Conversation, person: string, agent: strin
   const say = (w: string, text: string) => { if (who !== w) { out.push(`**${w}**`); who = w; } out.push(text); };
   for (const i of c.items) {
     switch (i.t) {
-      case 'user': say(person || 'You', i.text.trim()); break;
+      case 'user': say(person || 'You', [i.text.trim(), i.files && `Attached: ${i.files.map(f => `\`${f.path}\``).join(', ')}`].filter(Boolean).join('\n\n')); break;
       case 'text': if (i.text.trim()) say(agent, i.text.trim()); break;
       case 'tool': say(agent, `- ${i.title}${i.status === 'failed' ? ' (failed)' : ''}`); break;
       case 'perm': say(agent, `Asked to run ${i.title}${i.detail ? `: ${i.detail}` : ''}. ${i.answer ? `Answer: ${i.answer}.` : 'Not answered.'}`); break;
