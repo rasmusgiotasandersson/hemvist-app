@@ -71,14 +71,14 @@ export async function copyDiff(root: string, name: string): Promise<string | nul
 // Rebase, test and move the main branch forward, as `task.py finish --merge` does. A conflict or a failing test stops it
 // with the script's own words, for the agent to resolve in that copy.
 // `release` is asked first to shut down the agents working in the copy; it says no while one is mid-turn.
-export async function mergeCopy(root: string, name: string, release: (name: string) => boolean = () => true): Promise<MergeResult> {
+export async function mergeCopy(root: string, name: string, release: (name: string) => boolean | Promise<boolean> = () => true): Promise<MergeResult> {
   const c = (await copies(root)).find(x => x.name === name);
   if (!c) return { ok: false, output: 'No such working copy.' };
   if (c.dirty) return { ok: false, output: 'The copy has uncommitted changes: its agent has not finished.' };
   if (!c.ahead) return { ok: false, output: 'Nothing to merge: the branch has no commits the main branch lacks.' };
   const script = path.join(c.folder, '.hemvist', 'scripts', 'task.py');
   if (!fs.existsSync(script)) return { ok: false, output: 'The copy has no .hemvist/scripts/task.py: the project\'s core is older than working copies.' };
-  if (!release(name)) return { ok: false, output: 'Its agent is still working: merge when the turn has ended.' };
+  if (!(await release(name))) return { ok: false, output: 'Its agent is still working: merge when the turn has ended.' };
   const r = await run('uv', ['run', script, 'finish', '--merge'], c.folder);
   let output = (r.stdout + r.stderr).trim();
   if (r.code === 0) {

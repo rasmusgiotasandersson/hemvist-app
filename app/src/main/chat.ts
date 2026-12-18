@@ -701,10 +701,12 @@ export class Chat {
   }
   // Before a working copy is merged and removed: shuts down the agents of its item's conversations, unless one is
   // mid-turn or on the phone.
-  releaseCopy(name: string) {
+  // The conversations' transcript commits are waited for, so none lands on the main branch in the middle of the merge.
+  async releaseCopy(name: string) {
     const mine = [...this.live.values()].filter(c => c.plan && path.basename(c.plan, '.md') === name);
     if (mine.some(c => this.starting.has(c.id) || this.runs.get(c.id)?.busy || this.phoneId === c.id)) return false;
     for (const c of mine) { this.closeRun(c.id); this.quiet(c.id); }
+    await this.commits;
     return true;
   }
   private heads(c: Conversation) {

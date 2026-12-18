@@ -110,7 +110,7 @@ test("the go-ahead claims the item and makes its working copy, where the agent r
   expect(chat.state().conversation!.transcript).toBeTruthy();
   expect(fs.existsSync(path.join(dir, chat.state().conversation!.transcript!))).toBe(true);
   expect(fs.existsSync(path.join(wc, 'transcripts'))).toBe(false);
-  expect(chat.releaseCopy('build-it')).toBe(true);
+  expect(await chat.releaseCopy('build-it')).toBe(true);
   expect(started[1].closed).toBe(true);
   const r = await mergeCopy(dir, 'build-it');
   expect(r.ok, r.output).toBe(true);

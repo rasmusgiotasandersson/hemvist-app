@@ -1,6 +1,6 @@
 // Creating a project from an upstream: any repository with a core (.hemvist/AGENTS.md), such as the app's own repository
 // or another project. The new project gets the upstream's core at its latest commit, pinned in .hemvist/upstream, the core's
-// starter files, and one commit, the way new_project.py makes one from a clone. It is built in a hidden folder beside the
+// starter files, and one commit, the way new_project.py makes one from a clone: both end in the core's start.py. It is built in a hidden folder beside the
 // destination and moved into place only once everything has worked, so a failure leaves nothing behind.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -52,18 +52,12 @@ export async function createProject(parent: string, name: string, upstream: stri
     if (!(await run('git', ['cat-file', '-e', `${sha}:${CORE}/AGENTS.md`], P)).ok)
       throw new Failed(`${upstream} has no ${CORE}/ core, so it cannot be an upstream.`);
     await must('Could not copy the core', 'git', ['checkout', sha, '--', CORE], P);
-    // An upstream that is itself a project keeps its own record of where its core came from.
-    await must('Could not copy the core', 'git', ['rm', '-q', '--cached', '--ignore-unmatch', `${CORE}/upstream`], P);
-    fs.rmSync(path.join(P, CORE, 'upstream'), { force: true });
-    await must('Could not record the upstream', 'git', ['config', '-f', `${CORE}/upstream`, 'upstream.url', upstream], P);
-    await must('Could not record the upstream', 'git', ['config', '-f', `${CORE}/upstream`, 'upstream.commit', sha], P);
-    await must('Could not add the starter files', 'uv', ['run', '--no-project', `${CORE}/bootstrap.py`], P);
-    // The upstream's history as a fetch-only remote, set up by the core's own code so the scripts and the app agree.
-    await must('Could not add the upstream remote', 'uv', ['run', '--no-project', 'python', '-c',
-      `import sys; sys.path.insert(0, ${JSON.stringify(CORE)}); from pathlib import Path; from lib import ensure_remote; ensure_remote(Path.cwd())`], P);
-    await must('Could not commit', 'git', ['update-ref', '-d', `refs/${CORE.slice(1)}/new`], P);
-    await must('Could not commit', 'git', ['add', '-A'], P);
-    await must('Could not commit (is your git name and email set?)', 'git', ['commit', '-q', '--no-verify', '-m', `Start project from ${path.basename(upstream.replace(/\.git$/, ''))} ${sha.slice(0, 7)}`], P);
+    // The rest (the pin, the starter files, the upstream's history as a fetch-only remote, the first commit) is the core's own
+    // start.py, the same one new_project.py ends in. An upstream whose core predates it cannot start a project from here.
+    if (!fs.existsSync(path.join(P, CORE, 'start.py')))
+      throw new Failed(`${upstream}'s core is older than the app's New project: it has no ${CORE}/start.py. Update that project's core first.`);
+    await must('Could not start the project', 'uv', ['run', '--no-project', `${CORE}/start.py`, `--upstream=${upstream}`, `--commit=${sha}`, `--label=${path.basename(upstream.replace(/\.git$/, ''))}`], P);
+    await must('Could not clean up', 'git', ['update-ref', '-d', `refs/${CORE.slice(1)}/new`], P);
     if (fs.existsSync(dir)) fs.rmdirSync(dir);            // an empty folder of that name was there already
     fs.renameSync(P, dir);
     return { dir };

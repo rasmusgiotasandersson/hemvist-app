@@ -145,7 +145,7 @@ async function commitNow(root: string, given: string[]) {
 const sectionOf = (s: unknown): SectionName => { const n = SECTIONS.find(x => x === s); if (!n) throw new HttpError(400, 'no such section'); return n; };
 
 // `release` shuts down the app's agents in a working copy before it is merged and removed (copies.ts).
-export async function handle(root: string, core: Core, method: string, url: string, body: string | null, release?: (copy: string) => boolean): Promise<Reply> {
+export async function handle(root: string, core: Core, method: string, url: string, body: string | null, release?: (copy: string) => boolean | Promise<boolean>): Promise<Reply> {
   const u = new URL(url, 'http://workspace');
   const q = Object.fromEntries(u.searchParams);
   const route = `${method} ${u.pathname}`;
