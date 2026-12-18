@@ -1,5 +1,5 @@
 // Files attached to a chat message. A copy of each is saved in the project's attachments/ folder, which git ignores
-// (originals are not committed; the kit's rule on source material), and the agent is told where to read it, so every
+// (originals are not committed; the core's rule on source material), and the agent is told where to read it, so every
 // agent takes files the same way. The ignore line goes in the clone's own list, leaving the project's .gitignore alone.
 import fs from 'node:fs';
 import path from 'node:path';

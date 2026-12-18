@@ -25,13 +25,13 @@ Hemvist is the desktop app in `app/`. Today Rasmus builds it on their own Mac. T
 
 **What a person needs installed today**
 - `git`, `uv` and an AI coding agent (`README.md`, install table; `new_project.py`). Running the app from source also needs Node (`app/README.md`).
-- The app calls `git` and `uv` by name (`workspace.ts`, `kitupdate.ts`, `create.ts`, `kit.ts`). Because an app opened from Finder sees few installed tools, it reads the search path from the person's terminal setup (`app/src/main/hemvist.ts`).
-- The app asks `uv` for Python 3.12 (`app/src/main/kit.ts`), so bundling `uv` alone does not bundle Python.
+- The app calls `git` and `uv` by name (`workspace.ts`, `coreupdate.ts`, `create.ts`, `core.ts`). Because an app opened from Finder sees few installed tools, it reads the search path from the person's terminal setup (`app/src/main/hemvist.ts`).
+- The app asks `uv` for Python 3.12 (`app/src/main/core.ts`), so bundling `uv` alone does not bundle Python.
 
 **Constraints a solution has to respect**
 - A project must stay usable without the app (`PROJECT.md`, "Direction: a desktop app"). Its commit hook and agents run `uv` and `git` themselves.
 - The app runs the person's own installed agent, unmodified, and never handles its sign-in (`PROJECT.md`, "An agent chat inside the app"). The item does not include bundling an agent.
-- App updates are separate from kit updates, the updates to each project's shared rules and scripts, which already happen automatically (`PROJECT.md`, "Kit updates from the app").
+- App updates are separate from core updates, the updates to each project's shared rules and scripts, which already happen automatically (`PROJECT.md`, "Core updates from the app").
 - Windows and Linux have not been tried (`README.md`; `PROJECT.md`, "Verifying a change").
 
 ## What we do not know yet

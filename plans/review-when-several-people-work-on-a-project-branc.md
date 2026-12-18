@@ -15,10 +15,10 @@ This is not a plan to carry out. The item is under Later, with no holder.
 
 **How things work today**
 - Agents commit without asking, and the person reverses what they disagree with. Review happens after the commit. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
-- The app also commits on its own: notes, board changes, conversation transcripts and kit updates. ([PROJECT.md](../PROJECT.md#direction-a-desktop-app), [.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
+- The app also commits on its own: notes, board changes, conversation transcripts and core updates. ([PROJECT.md](../PROJECT.md#direction-a-desktop-app), [.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
 - Before working on an item, an agent commits a **claim** that moves it to Now, so others can see it is taken. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md)) A claim reaches another person's copy only once it is shared.
 - For Rasmus's own projects there is already a narrower rule: work done in parallel sessions goes on branches and reaches `master` only after he has looked at it. ([people/rasmus.md](../people/rasmus.md))
-- Improvements to the kit (the shared rules and scripts) are already sent as a branch for review, or a pull request on GitHub. The GitHub path has never run. ([PROJECT.md](../PROJECT.md#open)) But when the person asks for a contribution, the agent is told to merge it itself. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
+- Improvements to the core (the shared rules and scripts) are already sent as a branch for review, or a pull request on GitHub. The GitHub path has never run. ([PROJECT.md](../PROJECT.md#open)) But when the person asks for a contribution, the agent is told to merge it itself. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
 - The checks before a commit run on each person's computer, and only once enabled in that clone (copy). ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md)) I found no checks that run on a server.
 - This repo has no remote (a shared copy elsewhere), all commits so far are Rasmus's, and its main branch is `master`.
 
@@ -27,7 +27,7 @@ This is not a plan to carry out. The item is under Later, with no holder.
 The documents do not say how review should work. These are the open questions.
 
 **For Rasmus to decide**
-- What needs approval: everything, only material changes, or only certain files such as the kit and `DECISIONS.md`.
+- What needs approval: everything, only material changes, or only certain files such as the core and `DECISIONS.md`.
 - Who approves: any other person, a named holder of the subject, or a maintainer. [people/rasmus.md](../people/rasmus.md) records what Rasmus decides; no other profile exists. Whether an agent's review can ever count is also open.
 - What may still go straight to the main branch, such as claims, notes and transcripts.
 - Whether this is a rule every project carries, an optional module (an add-on a project adopts), or each project's own choice. Solo projects should presumably stay as they are (my guess).
