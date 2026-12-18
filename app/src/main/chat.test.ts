@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { withCore } from '../testing/core';
 import { Chat, Holds, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
 import { mergeCopy } from './copies';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
 test('a plan item that already has a conversation reopens it instead of starting another', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')), item = 'Remove the old link (Rasmus).';
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'))), item = 'Remove the old link (Rasmus).';
   const convo = (id: string, updated: number, items: Conversation['items']): Conversation =>
     ({ id, agent: 'claude', title: id, created: updated, updated, items });
   store.save(dir, convo('about-item', 1, [{ t: 'item', text: item }, { t: 'text', text: 'My plan.' }]));
@@ -24,7 +25,7 @@ test('a plan item that already has a conversation reopens it instead of starting
 
 test('an item reached through its plan link reopens the conversation that wrote the plan', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   store.save(dir, { id: 'planned', agent: 'claude', title: 'x', created: 1, updated: 1, plan: 'plans/ship-it.md', items: [{ t: 'item', text: 'Ship it, the first time (Rasmus).' }] });
   store.save(dir, { id: 'other', agent: 'claude', title: 'y', created: 2, updated: 2, items: [] });
   const chat = new Chat(dir, store, () => {});
@@ -39,7 +40,7 @@ test('a plan file is named from what the item is, without who holds it, its link
 });
 
 test("the plan's link goes on the item's line, after its other links, once", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-plan-'));
+  const dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-plan-')));
   const plan = '# PLAN.md\n\n## Next\n\n1. First (agent). → [PROJECT.md](PROJECT.md#x)\n2. Second (Rasmus).\n';
   fs.writeFileSync(path.join(dir, 'PLAN.md'), plan);
   linkPlan(dir, 'First (agent). → [PROJECT.md](PROJECT.md#x)', 'plans/first.md');
@@ -120,7 +121,7 @@ test("the go-ahead claims the item and makes its working copy, where the agent r
 
 test('conversations run side by side; an idle agent is shut down by itself and the next message resumes its session', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const started: { resume?: string; emit: (e: AgentEvent) => void; closed: boolean; sent: string[] }[] = [];
   const fake = ((_info: AgentInfo, _cwd: string, emit: (e: AgentEvent) => void, resume?: string): Agent => {
     const a = { resume, emit, closed: false, sent: [] as string[] };
@@ -152,7 +153,7 @@ test('conversations run side by side; an idle agent is shut down by itself and t
 
 test("a permission left from an agent that is gone is not waiting for you; a plan awaiting its go-ahead is", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   store.save(dir, { id: 'old-perm', agent: 'claude', title: 'a', created: 1, updated: 1, items: [{ t: 'perm', id: 'p', title: 'Bash', detail: '', options: [] }] });
   store.save(dir, { id: 'plan', agent: 'claude', title: 'b', created: 2, updated: 2, items: [{ t: 'plan', id: 'q', text: 'Do it.', options: [] }] });
   const states = Object.fromEntries(new Chat(dir, store, () => {}).state().list.map(x => [x.id, x.state]));
@@ -161,7 +162,7 @@ test("a permission left from an agent that is gone is not waiting for you; a pla
 
 test('work done outside the app: a reworded item keeps its conversation; one that left the board stops waiting', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const waiting = (id: string, item: string, plan?: string): Conversation => ({ id, agent: 'claude', title: id, created: 1, updated: 1, plan,
     items: [{ t: 'item', text: item }, { t: 'plan', id: 'p1', text: 'The plan.', options: [{ id: 'go', label: 'Go ahead' }] }] });
   store.save(dir, waiting('reworded', 'Make the board editable in place (agent).'));
@@ -183,7 +184,7 @@ test('work done outside the app: a reworded item keeps its conversation; one tha
 
 test('an item claimed outside the app is left to whoever claimed it, until the person takes it over', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const item = 'Build the thing (agent). → [plan](plans/build-the-thing.md)';
   fs.writeFileSync(path.join(dir, 'PLAN.md'), `# PLAN.md\n\n## Now\n\n- ${item}\n\n## Next\n\n1. Later thing (agent). → [plan](plans/later.md)\n`);
   fs.mkdirSync(path.join(dir, 'plans'));
@@ -205,7 +206,7 @@ test('an item claimed outside the app is left to whoever claimed it, until the p
 
 test('a conversation whose agent claims an item becomes that item\'s conversation; one claimed by someone else stays theirs', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
   git('init', '-q'); git('config', 'user.email', 't@example.com'); git('config', 'user.name', 'T');
   const write = (f: string, t: string) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
@@ -232,7 +233,7 @@ test('a conversation whose agent claims an item becomes that item\'s conversatio
 });
 
 const project = () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
+  const dir = fs.realpathSync(withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'))));
   execFileSync('git', ['init', '-q'], { cwd: dir });
   return dir;
 };
@@ -337,7 +338,7 @@ test('a conversation is committed soon after its turn ends, while its agent is s
 });
 
 test('a conversation starts its agent with the model and effort chosen, and changing them restarts it with the session', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const started: { resume?: string; opts?: { model?: string; effort?: string }; emit: (e: AgentEvent) => void; closed: boolean }[] = [];
   const fake = ((_i: AgentInfo, _c: string, emit: (e: AgentEvent) => void, resume?: string, _m?: string, _a?: boolean, opts?: { model?: string; effort?: string }): Agent => {
     const a = { resume, opts, emit, closed: false }; started.push(a);
@@ -361,7 +362,7 @@ test('a conversation starts its agent with the model and effort chosen, and chan
 
 test('every card on the board gets its page started in the background, one at a time, leaving the screen where it was; waiting and later ones get a first look', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- First thing (agent).\n\n## Next\n\n1. Second thing (Rasmus).\n\n## Waiting on\n\n- Third thing (Rasmus).\n\n## Later\n\n- Fourth thing.\n');
   store.save(dir, { id: 'on-screen', agent: 'claude', title: 'x', created: 1, updated: 1, items: [{ t: 'user', text: 'hi' }] });
   const sent: string[] = [];
@@ -392,7 +393,7 @@ test('every card on the board gets its page started in the background, one at a 
 
 test('a plan page edited by hand is mentioned to the agent with the next message, once', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   store.save(dir, { id: 'c1', agent: 'claude', title: 'x', created: 1, updated: 1, plan: 'plans/x.md', items: [{ t: 'item', text: 'Do x (agent).' }] });
   const sent: string[] = [];
   const fake = ((_i: AgentInfo, _c: string, _e: (e: AgentEvent) => void): Agent => ({ send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as typeof startAgent;
@@ -411,7 +412,7 @@ test('a plan page edited by hand is mentioned to the agent with the next message
 
 test('agents at work move no row and leave the selection alone; only the person writing does', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
-  const store = new Store(root), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const emits: ((e: AgentEvent) => void)[] = [];
   const fake = ((_info: AgentInfo, _cwd: string, emit: (e: AgentEvent) => void): Agent => {
     emits.push(emit);
@@ -471,7 +472,7 @@ test("a conversation takes only the claims and commits its own agent made", () =
 });
 
 test('messages written while the agent works are queued, sent together when the turn ends, and left unsent after a stop', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-')), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const sent: string[] = [];
   let emit!: (e: AgentEvent) => void;
   const fake = ((_i: AgentInfo, _c: string, e: (e: AgentEvent) => void): Agent => { emit = e; return { send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} }; }) as typeof startAgent;

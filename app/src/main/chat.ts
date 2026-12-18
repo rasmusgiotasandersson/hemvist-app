@@ -11,9 +11,9 @@ import { installedAgents, PLAN_OPTIONS, startAgent, type Agent, type AgentEvent,
 import { Hosted, type Hosts, type Listener } from './agenthost';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
-import { FINISHED_LOG, finished as allFinished, finishedFromDone, finishedFromLog, moveItem, parsePlan, type Finished } from './plan';
+import { runCoreSync } from './corescript';
+import { claimPlanItem, finishedSync, parsePlan, type Finished } from './plan';
 import { copyFolder, hasTaskScript, startCopy } from './copies';
-import { changePlan } from './workspace';
 import { readSettings } from './person';
 import { isNew } from './projects';
 import { importSessions } from './claudeapp';
@@ -57,35 +57,15 @@ const commitsBy = (dir: string, from: string, mark: string) => {
 
 // A plan item's own plan lives in the repo at plans/<item>.md, linked from the item's line in PLAN.md, so the
 // people on the project and any agent can read it. The app writes it each time the agent presents its plan.
-// Adds the plan's link to the item's line in PLAN.md, after its other links. Leaves the text alone when the line
-// cannot be found as written (an item spread over several lines, or edited meanwhile).
-const withLink = (text: string, item: string, file: string) => {
-  const lines = text.split('\n');
-  const i = lines.findIndex(l => { const m = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l); return !!m && withoutPlanLink(m[1].trim()) === withoutPlanLink(item); });
-  if (i < 0 || planLink(lines[i])) return text;
-  lines[i] = lines[i].replace(/\s+$/, '') + (/\s→\s/.test(lines[i]) ? ' · ' : ' → ') + `[plan](${file})`;
-  return lines.join('\n');
-};
+// Adds the plan's link to the item's line in PLAN.md (plan.py link), after its other links, in the file only.
 export function linkPlan(dir: string, item: string, file: string) {
-  const p = path.join(dir, 'PLAN.md');
-  if (!fs.existsSync(p)) return;
-  const text = fs.readFileSync(p, 'utf8'), next = withLink(text, item, file);
-  if (next !== text) fs.writeFileSync(p, next);
+  try { runCoreSync(dir, 'plan.py', ['link', `--item=${item}`, `--file=${file}`]); } catch { /* the core is older, or the item is gone: nothing to link */ }
 }
-// The core's claim, made at the go-ahead: the item moves to Now and that is committed with its plan file, on its own.
-// Resolves to why it could not be, or null.
+// The core's claim (plan.py), made at the go-ahead: the item moves to Now and that is committed with its plan file, on
+// its own. Resolves to why it could not be, or null.
 export async function claimItem(dir: string, item: string, file: string): Promise<string | null> {
-  let line: string | undefined;
-  const claim = (text: string) => {
-    const board = parsePlan(text), same = (x: string) => planLink(x) === file || itemKey(x) === itemKey(item);
-    line = board.flatMap(x => x.items).find(same);
-    if (!line) throw new Error('That item is no longer in PLAN.md.');
-    const moved = board.find(x => x.name === 'Now')?.items.includes(line) ? text : moveItem(text, line, 'Now', Infinity);
-    return withLink(moved, line, file);
-  };
-  const what = withoutPlanLink(item).split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '');
   try {
-    const r = await changePlan(dir, { 'PLAN.md': claim, [file]: t => t }, `Claim: ${what}`, [file]) as { committed: boolean; reason?: string; error?: string };
+    const r = await claimPlanItem(dir, item, file);
     return r.committed ? null : r.error ?? r.reason ?? 'the claim was not committed';
   } catch (e) { return (e as Error).message; }
 }
@@ -119,7 +99,7 @@ export const interviewBrief = (name: string) => `This project, ${name}, is new, 
 export function claimedElsewhere(dir: string, item: string) {
   const file = planLink(item);
   if (!file || !fs.existsSync(path.join(dir, file))) return false;
-  try { return parsePlan(fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8')).find(x => x.name === 'Now')!.items.some(x => itemKey(x) === itemKey(item) || planLink(x) === file); }
+  try { return parsePlan(dir, fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8')).find(x => x.name === 'Now')!.items.some(x => itemKey(x) === itemKey(item) || planLink(x) === file); }
   catch { return false; }
 }
 
@@ -132,7 +112,7 @@ export function claimIn(dir: string, commits: string[], owned: Set<string>) {
     added = execFileSync('git', ['show', '--format=', '--name-only', '--diff-filter=A', '--diff-merges=first-parent', ...commits, '--', 'plans/'], { cwd: dir, stdio: 'pipe' }).toString().split('\n').filter(Boolean);
     text = fs.readFileSync(path.join(dir, 'PLAN.md'), 'utf8');
   } catch { return null; }
-  const now = parsePlan(text).find(x => x.name === 'Now')?.items ?? [];
+  const now = parsePlan(dir, text).find(x => x.name === 'Now')?.items ?? [];
   for (const item of now) {
     const file = planLink(item);
     if (file && added.includes(file) && !owned.has(file)) return { item, file };
@@ -356,7 +336,7 @@ export class Chat {
     let text: string;
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return; }
     const known = this.store.list(this.dir);
-    for (const sec of parsePlan(text)) {
+    for (const sec of parsePlan(this.dir, text)) {
       for (const item of sec.items) {
         const file = planLink(item), key = withoutPlanLink(item);
         if (file && fs.existsSync(path.join(this.dir, file))) continue;
@@ -401,7 +381,7 @@ export class Chat {
   reconcile() {
     let text: string;
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return false; }
-    const board = parsePlan(text).flatMap(x => x.items);
+    const board = parsePlan(this.dir, text).flatMap(x => x.items);
     let changed = false, finished: Finished[] | null = null;
     for (const stored of this.store.list(this.dir)) {
       if (this.elsewhere(stored.id)) continue;       // its own copy of Hemvist keeps it in step
@@ -415,12 +395,7 @@ export class Chat {
       if (!waiting) continue;               // nothing waits on it: what the conversation says stays as it was
       if (this.runs.has(c.id)) this.closeRun(c.id);
       waiting.answer = 'No longer on the board';
-      finished ??= (() => {
-        let done: Finished[] = [], log: Finished[] = [];
-        try { done = finishedFromDone(fs.readFileSync(path.join(this.dir, 'DONE.md'), 'utf8')); } catch { /* no DONE.md yet */ }
-        try { log = finishedFromLog(execFileSync('git', FINISHED_LOG, { cwd: this.dir, stdio: 'pipe', maxBuffer: 64 << 20 }).toString(), board); } catch { /* not a git repository */ }
-        return allFinished(done, log);
-      })();
+      finished ??= (() => { try { return finishedSync(this.dir); } catch { return []; } })();
       const f = finished.find(x => alike(x.text, item.text));
       c.items.push({ t: 'note', text: f
         ? `This item was ${f.how === 'done' ? 'done' : 'dropped'} outside this conversation (${f.sha ? `${f.sha} ${f.subject}` : 'see DONE.md'}), so its plan no longer waits for your go-ahead.`
@@ -556,7 +531,7 @@ export class Chat {
   private sectionOf(item: string) {
     try {
       const key = withoutPlanLink(item.trim());
-      const sec = parsePlan(fs.readFileSync(this.planFile, 'utf8')).find(x => x.items.some(t => itemKey(t) === itemKey(key) || withoutPlanLink(t) === key));
+      const sec = parsePlan(this.dir, fs.readFileSync(this.planFile, 'utf8')).find(x => x.items.some(t => itemKey(t) === itemKey(key) || withoutPlanLink(t) === key));
       return !!sec && (sec.name === 'Waiting on' || sec.name === 'Later');
     } catch { return false; }
   }

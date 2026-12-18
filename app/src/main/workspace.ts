@@ -8,7 +8,7 @@ import type { Core } from './core';
 import { summary } from './projects';
 import { deliverables } from './deliverables';
 import os from 'node:os';
-import { FINISHED_LOG, addDone, addItem, editItem, finished, finishedFromDone, finishedFromLog, moveItem, parsePlan, plan, removeItem, SECTIONS, type SectionName } from './plan';
+import { SECTIONS, addItem, editItem, finished, finishItem, moveItem, plan, type SectionName } from './plan';
 import { decisions } from './decisions';
 import { copies, copyDiff, mergeCopy } from './copies';
 
@@ -142,61 +142,6 @@ async function commitNow(root: string, given: string[]) {
   return { committed: true, message };
 }
 
-// A change to the board made on the Work view: PLAN.md is rewritten, with DONE.md when an item is done or dropped, and
-// the change committed at once, with the person as its author. Only this change goes in: it is applied to the
-// committed files too and committed through an index of its own, so another session's uncommitted edits to them, and
-// anything staged, stay as they were. The pre-commit hook still runs. An item's plan file stays (the core's rule).
-// A file in `whole` is committed as it is on disk (an item's plan file, new to git when its item is claimed).
-export async function changePlan(root: string, changes: Record<string, (text: string) => string>, message: string, whole: string[] = []) {
-  const job = commitQueue.then(async () => {
-    const files = Object.keys(changes);
-    const read = (f: string) => { const p = path.join(root, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; };
-    const now = Object.fromEntries(files.map(f => [f, read(f)]));
-    const next = Object.fromEntries(files.map(f => [f, changes[f](now[f])]));     // throws when the item is gone: nothing is written
-    if (!whole.length && files.every(f => next[f] === now[f])) return { committed: false, reason: '' };   // dropped back where it was
-    // What each file becomes on top of its committed version, so uncommitted edits to it are never swept in. A file
-    // git does not have yet starts empty, unless one is already on disk, uncommitted.
-    const committedNext: Record<string, string | null> = {}, was: Record<string, string> = {};
-    for (const f of files) {
-      const head = await git(root, 'show', `HEAD:${f}`);
-      was[f] = head.code ? '' : (await git(root, 'rev-parse', `HEAD:${f}`)).stdout.trim();
-      if (whole.includes(f)) committedNext[f] = next[f];
-      else if (!head.code) { try { committedNext[f] = changes[f](head.stdout); } catch { committedNext[f] = null; } }
-      else committedNext[f] = fs.existsSync(path.join(root, f)) ? null : changes[f]('');
-    }
-    for (const f of files) if (next[f] !== now[f]) fs.writeFileSync(path.join(root, f), next[f]);
-    if ((await git(root, 'rev-parse', '--git-dir')).code) return { committed: false, reason: 'not a git repository' };
-    if (files.some(f => committedNext[f] === null)) return { committed: false, reason: `${files.join(' or ')} has changes that are not committed yet, so this one was saved but not committed` };
-    const index = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-plan-')), 'index');
-    const env = { GIT_INDEX_FILE: index };
-    try {
-      const blobs: Record<string, string> = {};
-      await run('git', ['-C', root, 'read-tree', 'HEAD'], undefined, env);
-      for (const f of files) {
-        const blobFile = `${index}.${files.indexOf(f)}`;
-        fs.writeFileSync(blobFile, committedNext[f]!);
-        blobs[f] = (await run('git', ['-C', root, 'hash-object', '-w', blobFile])).stdout.trim();
-        await run('git', ['-C', root, 'update-index', '--add', '--cacheinfo', `100644,${blobs[f]},${f}`], undefined, env);
-      }
-      if (!(await run('git', ['-C', root, 'diff', '--cached', '--quiet'], undefined, env)).code) return { committed: true };   // already so
-      const r = await run('git', ['-C', root, 'commit', '-q', '-m', message], undefined, env);
-      if (r.code) {
-        const lines = (r.stdout + r.stderr).trim().split('\n').filter(l => l.trim());
-        return { committed: false, error: (lines.at(-1) ?? 'git commit failed').slice(0, 200) };
-      }
-      // The real index follows where it held the committed version (or nothing, for a new file), so git status shows
-      // only what is still uncommitted.
-      for (const f of files) {
-        const staged = (await git(root, 'ls-files', '-s', '--', f)).stdout.split(/\s+/)[1] ?? '';
-        if (staged === was[f]) await git(root, 'update-index', '--add', '--cacheinfo', `100644,${blobs[f]},${f}`);
-      }
-      return { committed: true, message: message.split('\n')[0] };
-    } finally { fs.rmSync(path.dirname(index), { recursive: true, force: true }); }
-  });
-  commitQueue = job.catch(() => {});
-  return job;
-}
-const whatOf = (item: string) => item.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]/g, '').slice(0, 60);
 const sectionOf = (s: unknown): SectionName => { const n = SECTIONS.find(x => x === s); if (!n) throw new HttpError(400, 'no such section'); return n; };
 
 // `release` shuts down the app's agents in a working copy before it is merged and removed (copies.ts).
@@ -214,38 +159,27 @@ export async function handle(root: string, core: Core, method: string, url: stri
       case 'GET /api/overview': return json(200, await summary(root));
       case 'GET /api/deliverables': return json(200, deliverables(root));
       // user: the person's first name, as plan items name their holders ("Rasmus"), from git's user.name.
-      case 'GET /api/plan': return json(200, { ...plan(root), user: (await git(root, 'config', 'user.name')).stdout.trim().split(/\s+/)[0] });
-      case 'GET /api/plan/finished': {               // what left the board, done or dropped: DONE.md, and git for what came before it
-        const limit = Math.min(Math.max(Number(q.limit) || 40, 1), 500);
-        const done = path.join(root, 'DONE.md');
-        const fromDone = fs.existsSync(done) ? finishedFromDone(fs.readFileSync(done, 'utf8'), limit) : [];
-        const r = await git(root, ...FINISHED_LOG);
-        const current = plan(root).sections.flatMap(x => x.items);
-        return json(200, finished(fromDone, r.code ? [] : finishedFromLog(r.stdout, current, limit), limit));
-      }
+      // The plan and every change to it are the core's (plan.py): the app asks the project's own copy.
+      case 'GET /api/plan': return json(200, await plan(root));
+      case 'GET /api/plan/finished': return json(200, await finished(root, Math.min(Math.max(Number(q.limit) || 40, 1), 500)));   // DONE.md, and git for what came before it
       case 'POST /api/plan/add': {
         const b = JSON.parse(body!), to = sectionOf(b.section);
-        const what = String(b.what ?? '').replace(/\s+/g, ' ').trim().replace(/[.:]$/, ''), who = String(b.who ?? '').trim();
+        const what = String(b.what ?? '').replace(/\s+/g, ' ').trim(), who = String(b.who ?? '').trim();
         if (!what) return json(400, { error: 'empty' });
-        const line = who ? `${what} (${who}).` : `${what}.`;
-        return json(200, await changePlan(root, { 'PLAN.md': t => addItem(t, to, line) }, `PLAN.md: add "${whatOf(line)}" to ${to}`));
+        return json(200, await addItem(root, to, what, who));
       }
       case 'POST /api/plan/move': {
-        const b = JSON.parse(body!), to = sectionOf(b.to), item = String(b.item);
-        const from = parsePlan(fs.readFileSync(path.join(root, 'PLAN.md'), 'utf8')).find(x => x.items.includes(item))?.name;
-        const msg = from === to ? `PLAN.md: reorder ${to}` : `PLAN.md: move "${whatOf(item)}" to ${to}`;
-        return json(200, await changePlan(root, { 'PLAN.md': t => moveItem(t, item, to, Number(b.index) || 0) }, msg));
+        const b = JSON.parse(body!), to = sectionOf(b.to);
+        return json(200, await moveItem(root, String(b.item), to, Number(b.index) || 0));
       }
       case 'POST /api/plan/edit': {                  // a card reworded, or handed to someone else, in place
-        const b = JSON.parse(body!), item = String(b.item), what = String(b.what ?? '').trim();
+        const b = JSON.parse(body!), what = String(b.what ?? '').trim();
         if (!what) return json(400, { error: 'empty' });
-        const who = b.who === undefined ? undefined : String(b.who);
-        return json(200, await changePlan(root, { 'PLAN.md': t => editItem(t, item, what, who) }, `PLAN.md: reword "${whatOf(item)}"`));
+        return json(200, await editItem(root, String(b.item), what, b.who === undefined ? undefined : String(b.who)));
       }
       case 'POST /api/plan/finish': {                // done or dropped: the item's line moves from PLAN.md to the top of DONE.md; its plan file stays
-        const b = JSON.parse(body!), item = String(b.item), how = b.how === 'dropped' ? 'dropped' : 'done';
-        const msg = how === 'dropped' ? `PLAN.md: drop "${whatOf(item)}"` : `PLAN.md: "${whatOf(item)}" is done`;
-        return json(200, await changePlan(root, { 'PLAN.md': t => removeItem(t, item), 'DONE.md': t => addDone(t, item, how) }, msg));
+        const b = JSON.parse(body!);
+        return json(200, await finishItem(root, String(b.item), b.how === 'dropped' ? 'dropped' : 'done'));
       }
       case 'GET /api/copies': return json(200, await copies(root));      // working copies (git worktrees) made by the core's task.py
       case 'GET /api/copies/diff': { const d = await copyDiff(root, String(q.name ?? '')); return d === null ? json(404, { error: 'no such working copy' }) : text(d); }

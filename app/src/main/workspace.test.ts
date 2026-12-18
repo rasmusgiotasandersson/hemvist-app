@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { autoname, handle, image, slug } from './workspace';
 import { deliverables } from './deliverables';
 import { Core } from './core';
+import { withCore } from '../testing/core';
 
 const core = new Core(path.resolve(__dirname, '..', '..'));
 afterAll(() => core.stop());
@@ -168,7 +169,7 @@ describe('images', () => {
 describe('the Work board', () => {
   const PLAN = '# PLAN.md\n\n## Now\n\n- Build it (agent). → [plan](plans/build-it.md)\n\n## Next\n\n1. First (agent).\n2. Second (agent).\n\n## Waiting on\n\n## Later\n\n- Old idea.\n';
   const repo = () => {
-    const root = project();
+    const root = withCore(project());
     git(root, 'init', '-q'); git(root, 'config', 'user.name', 'Rasmus'); git(root, 'config', 'user.email', 'r@example.com');
     fs.writeFileSync(path.join(root, 'PLAN.md'), PLAN);
     fs.mkdirSync(path.join(root, 'plans')); fs.writeFileSync(path.join(root, 'plans/build-it.md'), '# Build it\n');
