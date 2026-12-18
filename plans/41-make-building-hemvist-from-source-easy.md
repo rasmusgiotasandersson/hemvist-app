@@ -21,3 +21,10 @@ The clean clone above; the tool check run with a tool made to look missing (an e
 ## Not covered
 
 Windows and Linux have not been tried. The README says so. Bundling `uv` and `git`, auto-update and downloadable builds wait on a reason to pay for signing, or on a decision to ship unsigned.
+
+## Outcome
+
+Done 2026-12-18. The top-level README has a "Run the desktop app" section (Node 22.12 or newer plus the tools above, then clone, `npm install`, `npm start`, and `npm run release` on macOS). `app/scripts/check-tools.mjs` runs before `npm start` and `npm run dev`, checks Node against `engines`, git and uv, and prints the install command for the person's system without installing anything; tried with only Node on the path, it listed git and uv and exited 1. In a throwaway clone with an empty `node_modules`, `npm ci`, the tool check, `npm run build` and `npm run typecheck` pass and `npm test` passed 99 of 100: the one failure was a timing test that waited one second for a commit made through `uv`, and now waits up to twenty. The release script's message for other systems points to `npm start`. [#37](37-bundling-uv-and-git-signing-auto-update-and-releas.md) is reworded to what waits on signing, and the decision is in `DECISIONS.md`.
+
+What was not done: `npm start` was not opened in a window from the clean clone, since the session cannot see one, so that step rests on the app running here from the same source. Windows and Linux are untried. The README's build time ("a few minutes") is an estimate.
+

@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · #41 Make building Hemvist from source easy: one clear route in the README, a tool check before it runs, tried on a clean clone (agent, for Rasmus). → [plan](plans/41-make-building-hemvist-from-source-easy.md)
 - **2026-12-18** · Done · #36 Give every plan item a consecutive number, and refer to items by number and link, never by title alone (agent, for Rasmus). → [plan](plans/36-give-every-plan-item-a-consecutive-number-and-refer-to-it-.md)
 - **2026-12-18** · Done · #35 Flag pages that mention an item when it finishes, so a statement about its state is corrected at once instead of going stale (agent, for Rasmus). → [plan](plans/35-flag-pages-that-mention-an-item-when-it-finishes.md)
 - **2026-12-18** · Done · #34 Classify work by reach: `project`, `module` or `core` in a `Scope:` line of each plan file, audience set by where work is sent (Rasmus; agent brought the options). → [plan](plans/34-classify-work-by-reach-project-specific-module-or.md)

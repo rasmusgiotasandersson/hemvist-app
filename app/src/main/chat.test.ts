@@ -417,7 +417,7 @@ test('a plan page the person saves is committed on its own, even when no convers
   Object.assign(process.env, { GIT_AUTHOR_NAME: 'T', GIT_COMMITTER_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_EMAIL: 't@t' });
   const chat = new Chat(dir, new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'))), () => {}, 'p', (() => ({})) as unknown as typeof startAgent);
   chat.planEdited('plans/someday.md');
-  await vi.waitFor(() => expect(g('log', '-1', '--format=%s')).toBe('Plan page edited: Someday\n'));
+  await vi.waitFor(() => expect(g('log', '-1', '--format=%s')).toBe('Plan page edited: Someday\n'), { timeout: 20000 });
   expect(g('show', '--name-only', '--format=', 'HEAD').trim()).toBe('plans/someday.md');
   expect(g('status', '--short').trim()).toBe('?? scratch.txt');   // anyone else's work is left alone
   chat.close();
