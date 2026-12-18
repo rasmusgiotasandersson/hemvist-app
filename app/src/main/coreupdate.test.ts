@@ -86,7 +86,7 @@ describe('core updates', () => {
   test("an update adds the starter files the new version brings, even when the project's update.py is too old to", { timeout: 60000 }, async () => {
     const { up, proj } = setup();
     const script = path.join(proj, '.hemvist', 'update.py');            // as an update.py from before starter files
-    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replace('    print(f"Updated .hemvist/ to {short(new)}.")\n    finish(old, new, root)\n', '    print(f"Updated .hemvist/ to {short(new)}.")\n'));
+    fs.writeFileSync(script, fs.readFileSync(script, 'utf8').replaceAll('--status', '--stat-us').replace('    print(f"Updated .hemvist/ to {short(new)}.", file=TALK)\n    finish(old, new, root)\n', '    print(f"Updated .hemvist/ to {short(new)}.")\n'));
     expect(fs.readFileSync(script, 'utf8')).not.toMatch(/\n    finish\(old, new, root\)\n/);
     git(proj, 'commit', '-qam', 'old update.py');
     fs.writeFileSync(path.join(up, '.hemvist', 'skeleton', 'NEW.md'), 'new\n');

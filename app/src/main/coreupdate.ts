@@ -25,11 +25,26 @@ export type CoreStatus =
 // The latest update the project took, read from its own history: when, between which versions, and what it brought.
 export interface CoreUpdated { t: number; from: string; to: string; commits: CoreCommit[] }
 
+// What a project's own update.py can do. One from before --status and --auto cannot say whether it is behind, or take the
+// update safely on its own, so the app does both itself for it (below): the one place the app still decides, since a core
+// has to be able to update its way out of being too old to ask.
+const updateScript = (dir: string) => path.join(dir, CORE, 'update.py');
+const asksItself = (dir: string) => { try { return fs.readFileSync(updateScript(dir), 'utf8').includes('--status'); } catch { return false; } };
+async function ask(dir: string, ...args: string[]): Promise<any | null> {
+  const r = await run('uv', ['run', updateScript(dir), ...args], dir, 180000);
+  try { return JSON.parse(r.out.trim().split('\n').at(-1) ?? ''); } catch { return null; }
+}
+
 export async function coreStatus(dir: string, ref = 'master'): Promise<CoreStatus> {
   if (oldCore(dir)) return { state: 'old' };
   const pin = readPin(dir);
   if (!pin) return { state: 'source' };
   if (!pin.url || !pin.commit) return { state: 'unknown', reason: `${CORE}/upstream is missing its url or commit` };
+  if (asksItself(dir) && ref === 'master') {                       // the project's own update.py decides, as it does for agents
+    const s = await ask(dir, '--status');
+    if (s?.state === 'current') return { ...s, last: await lastUpdate(dir) };
+    if (s?.state) return s;
+  }
   const { url, commit } = pin;
   const f = await git(dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', url, `+refs/heads/${ref}:refs/${CORE.slice(1)}/check`);
   if (!f.ok) return { state: 'unknown', reason: `the upstream could not be reached: ${f.err.trim().split('\n')[0]}`, url, commit };
@@ -81,6 +96,10 @@ export async function holdBack(dir: string, diff: string): Promise<string | unde
 export const QUIET_MS = 10 * 60_000;
 export async function autoUpdate(dir: string, busy: () => boolean, quietMs = QUIET_MS): Promise<string | null> {
   if (busy()) return null;
+  if (asksItself(dir)) {                                           // the project's own update.py checks, takes it and finishes it
+    const r = await ask(dir, '--auto', `--quiet=${Math.round(quietMs / 1000)}`);
+    return r?.state === 'updated' ? r.to : null;
+  }
   const last = +(await git(dir, 'log', '-1', '--format=%ct')).out.trim() * 1000;
   if (last && Date.now() - last < quietMs) return null;
   const s = await coreStatus(dir);
