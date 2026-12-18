@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Commit a plan page when the app writes it or the person saves it, so it is never left as a stray change (agent, for Rasmus). → [plan](plans/commit-plan-pages-when-written-or-saved.md)
-
 ## Next
 
 ## Waiting on

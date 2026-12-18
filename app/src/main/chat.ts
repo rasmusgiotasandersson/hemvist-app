@@ -12,7 +12,7 @@ import { Hosted, type Hosts, type Listener } from './agenthost';
 import { PhoneSession, saidSince, sessionFile } from './phone';
 import { alike, itemKey, planLink, planSlug, withoutPlanLink } from './planlink';
 import { runCoreSync } from './corescript';
-import { claimPlanItem, finishedSync, parsePlan, type Finished } from './plan';
+import { claimPlanItem, commitPage, finishedSync, parsePlan, type Finished } from './plan';
 import { copyFolder, hasTaskScript, startCopy } from './copies';
 import { readSettings } from './person';
 import { isNew } from './projects';
@@ -546,7 +546,8 @@ export class Chat {
     const p = path.join(this.dir, c.plan);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, text.trim() + '\n');
-    linkPlan(this.dir, item.text, c.plan);
+    // The page and its link are committed together, on their own; a core without `plan.py page` only links it, in the file.
+    void commitPage(this.dir, c.plan, item.text).then(why => { if (why) linkPlan(this.dir, item.text, c.plan!); });
   }
   // Returns whether the message was taken, so the page keeps what was written and attached when it was not.
   send(text: string, hidden = false, uploads: Upload[] = []) {
@@ -642,6 +643,8 @@ export class Chat {
   // The plan file was edited on the item's page: its conversation notes it, and the agent is told with its next message.
   planEdited(file: string) {
     const c = this.store.list(this.dir).map(x => this.live.get(x.id) ?? x).find(x => x.plan === file);
+    const item = c?.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
+    void commitPage(this.dir, file, item?.text, true);   // the person's edit is committed whether or not a conversation owns the page
     if (!c) return;
     c.planEdited = true;
     c.items.push({ t: 'note', text: 'You edited the plan page directly. The agent is told before its next reply.' });

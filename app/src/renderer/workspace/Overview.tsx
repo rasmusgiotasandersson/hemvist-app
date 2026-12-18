@@ -498,7 +498,7 @@ function PlanEditor({ file, text, mine, done }: { file: string; text: string; mi
     const r = await fetch('/api/file?path=' + q + '&base=' + m, { method: 'PUT', body: draft });
     if (r.status === 409) return setErr('This page changed on disk while you were editing it, most likely the agent rewriting it. Copy what you wrote, cancel, and edit again.');
     if (!r.ok) return setErr('Could not save: ' + r.status);
-    if (mine) window.cp.chat.planEdited(file);
+    window.cp.chat.planEdited(file);   // commits the page, and tells the conversation that owns it, if there is one
     done(draft);
   };
   return (

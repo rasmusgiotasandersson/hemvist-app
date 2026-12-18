@@ -85,7 +85,10 @@ test("the go-ahead claims the item and makes its working copy, where the agent r
   expect(started[1]).toMatchObject({ cwd: wc, resume: 's1' });
   expect(started[1].sent[0]).toMatch(/working copy/);
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('Claim: Build it\n');
-  expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual(['PLAN.md', 'plans/build-it.md']);
+  expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean)).toEqual(['PLAN.md']);
+  // The plan page was committed on its own when the agent presented it, with the item's link, before the claim.
+  expect(git(dir, 'log', '-2', '--format=%s')).toBe('Claim: Build it\nPlan page: Build it\n');
+  expect(git(dir, 'show', '--name-only', '--format=', 'HEAD~1').split('\n').filter(Boolean).sort()).toEqual(['PLAN.md', 'plans/build-it.md']);
   expect(fs.readFileSync(path.join(wc, 'PLAN.md'), 'utf8')).toMatch(/## Now\n\n- Build it \(agent\)\. → \[plan\]\(plans\/build-it\.md\)/);
 
   const work = (file: string, message: string) => {
@@ -389,6 +392,24 @@ test('every card on the board gets its page started in the background, one at a 
   for (const r of (chat as any).runs.values()) r.busy = false;
   chat.prepareNext();
   expect(sent).toHaveLength(4);          // every card has its page: nothing more is started
+  chat.close();
+});
+
+test('a plan page the person saves is committed on its own, even when no conversation owns it', async () => {
+  const dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
+  const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@t', ...a], { cwd: dir }).toString();
+  g('init', '-q'); fs.mkdirSync(path.join(dir, 'plans'));
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Later\n\n- Someday (Rasmus). \u2192 [plan](plans/someday.md)\n');
+  fs.writeFileSync(path.join(dir, 'plans/someday.md'), '# Someday\n\nFirst look.\n');
+  g('add', '-A'); g('commit', '-q', '-m', 'start');
+  fs.writeFileSync(path.join(dir, 'plans/someday.md'), '# Someday\n\nEdited by hand.\n');
+  fs.writeFileSync(path.join(dir, 'scratch.txt'), 'someone else\'s file\n');
+  Object.assign(process.env, { GIT_AUTHOR_NAME: 'T', GIT_COMMITTER_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_EMAIL: 't@t' });
+  const chat = new Chat(dir, new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'))), () => {}, 'p', (() => ({})) as unknown as typeof startAgent);
+  chat.planEdited('plans/someday.md');
+  await vi.waitFor(() => expect(g('log', '-1', '--format=%s')).toBe('Plan page edited: Someday\n'));
+  expect(g('show', '--name-only', '--format=', 'HEAD').trim()).toBe('plans/someday.md');
+  expect(g('status', '--short').trim()).toBe('?? scratch.txt');   // anyone else's work is left alone
   chat.close();
 });
 

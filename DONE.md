@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · Commit a plan page when the app writes it or the person saves it, so it is never left as a stray change (agent, for Rasmus). → [plan](plans/commit-plan-pages-when-written-or-saved.md)
 - **2026-12-18** · Done · Move all workflow logic into Hemvist core, in Python and markdown, leaving the app as the interface (agent, for Rasmus). → [plan](plans/move-workflow-logic-into-core.md)
 - **2026-12-18** · Done · Attach files in the chat, by button, drag-and-drop or paste (agent, for Rasmus). → [plan](plans/attach-files-in-chat.md)
 - **2026-12-18** · Done · Install Codex and sign in, so its ACP adapter can be tried too (Rasmus). → [plan](plans/install-codex-and-sign-in-so-its-acp-adapter-can-b.md) Codex works over ACP with the installed program; the in-app screens are not yet clicked through.

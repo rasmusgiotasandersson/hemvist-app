@@ -14,3 +14,9 @@ A card's page (its plan, or the first look for a card in Waiting on or Later) is
 ## Decided
 
 Rasmus asked for it (2026-12-18) after finding the phone item's page uncommitted in the main folder. Author is the repo's configured user either way; the message says whether the person or the agent wrote it.
+
+## Outcome
+
+Done as planned. `plan.py page` (commit `23dab39`) commits a page and, given the item, its plan link, in one commit of their own; `writePlan` and the page's **Save** call it through the app's `commitPage`, and Save does so whether or not a conversation owns the page (before, the page's Save only told a conversation that owned it). A core without `page` keeps the old behaviour: the file is written and the link added, uncommitted.
+
+Differences from the plan: all the app's plan-changing commits (board moves, the claim, pages) now run one after another in `plan.ts`, since a page commit now runs while the person may press go or drag a card, and two commits at once could compete for git's lock on the branch. A page committed before the claim means the claim commit no longer carries the plan file when the page was already committed; the go-ahead test checks both commits. The author is the repo's configured user either way, as for board changes; the message says "Plan page edited" for the person's Save.

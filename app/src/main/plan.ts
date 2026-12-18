@@ -26,15 +26,26 @@ export function parsePlan(root: string, text: string): Section[] {
 export const finished = (root: string, limit = 40) => runCore<Finished[]>(root, 'plan.py', ['finished', `--limit=${limit}`]);
 export const finishedSync = (root: string, limit = 40) => runCoreSync<Finished[]>(root, 'plan.py', ['finished', `--limit=${limit}`]);
 
-// Changes to the board, each committed by the core on its own.
+// Changes to the board, each committed by the core on its own. They run one after another, so two never compete
+// for git's lock on the branch (a plan page committed as the person presses go, a card dragged meanwhile).
 export interface Change { committed: boolean; reason?: string; error?: string; message?: string }
+let queue: Promise<unknown> = Promise.resolve();
+const change = (root: string, args: string[]) => { const job = queue.then(() => runCore<Change>(root, 'plan.py', args)); queue = job.catch(() => {}); return job; };
 export const addItem = (root: string, section: SectionName, what: string, who: string) =>
-  runCore<Change>(root, 'plan.py', ['add', `--section=${section}`, `--what=${what}`, ...(who ? [`--who=${who}`] : [])]);
+  change(root, ['add', `--section=${section}`, `--what=${what}`, ...(who ? [`--who=${who}`] : [])]);
 export const moveItem = (root: string, item: string, to: SectionName, index: number) =>
-  runCore<Change>(root, 'plan.py', ['move', `--item=${item}`, `--to=${to}`, `--index=${index}`]);
+  change(root, ['move', `--item=${item}`, `--to=${to}`, `--index=${index}`]);
 export const editItem = (root: string, item: string, what: string, who?: string) =>
-  runCore<Change>(root, 'plan.py', ['edit', `--item=${item}`, `--what=${what}`, ...(who === undefined ? [] : [`--who=${who}`])]);
+  change(root, ['edit', `--item=${item}`, `--what=${what}`, ...(who === undefined ? [] : [`--who=${who}`])]);
 export const finishItem = (root: string, item: string, how: 'done' | 'dropped') =>
-  runCore<Change>(root, 'plan.py', ['finish', `--item=${item}`, `--how=${how}`]);
+  change(root, ['finish', `--item=${item}`, `--how=${how}`]);
 export const claimPlanItem = (root: string, item: string, file: string) =>
-  runCore<Change>(root, 'plan.py', ['claim', `--item=${item}`, `--file=${file}`]);
+  change(root, ['claim', `--item=${item}`, `--file=${file}`]);
+// An item's plan page, committed on its own with the item's plan link (the core's `plan.py page`). `edited` says the
+// person wrote it. Resolves to why it was not committed, or null; a core without `page` leaves the file as written.
+export async function commitPage(root: string, file: string, item?: string, edited = false): Promise<string | null> {
+  try {
+    const r = await change(root, ['page', `--file=${file}`, ...(item ? [`--item=${item}`] : []), ...(edited ? ['--edited'] : [])]);
+    return r.committed ? null : r.error ?? r.reason ?? 'the page was not committed';
+  } catch (e) { return (e as Error).message; }
+}
