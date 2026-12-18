@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Flag pages that mention an item when it finishes, so a statement about its state is corrected at once instead of going stale (agent, for Rasmus).
+- Flag pages that mention an item when it finishes, so a statement about its state is corrected at once instead of going stale (agent, for Rasmus). → [plan](plans/flag-pages-that-mention-an-item-when-it-finishes.md)
 
 ## Next
 
