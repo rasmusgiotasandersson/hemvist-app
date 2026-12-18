@@ -4,11 +4,11 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Classify work by reach: project-specific, module or core, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
+
 ## Next
 
 ## Waiting on
-
-- Classify work by reach: project-specific, module or core, with a promotion chain by audience (private, organisation, public) and an open module library. Rasmus decides the names and the chain; the agent brings the options (Rasmus; discussed 2026-12-14, nothing written yet). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
 
 ## Later
 
