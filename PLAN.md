@@ -4,6 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- Give every plan item a consecutive number, and refer to items by number and link, never by title alone (agent, for Rasmus).
 
 ## Next
 
