@@ -1,6 +1,7 @@
 // A new project: how it is recognised, its first conversation, and when the tour is offered.
 import { expect, test } from 'vitest';
 import fs from 'node:fs';
+import { withCore } from '../testing/core';
 import os from 'node:os';
 import path from 'node:path';
 import { Chat, Store } from './chat';
@@ -9,6 +10,7 @@ import { isNew, usedBefore } from './projects';
 import { readSettings, setToured, toured } from './person';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-setup-'));
+const proj = () => withCore(tmp());
 const write = (dir: string, file: string, text: string) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
 const SKELETON = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', '.hemvist', 'skeleton', 'PROJECT.md'), 'utf8');
 
@@ -37,7 +39,7 @@ function chatIn(dir: string) {
 }
 
 test('the first conversation starts once, keeps its title, and reopens', () => {
-  const dir = tmp(); write(dir, 'PROJECT.md', SKELETON); write(dir, 'PLAN.md', '# PLAN.md\n\n## Next\n\n1. Something (agent).\n');
+  const dir = proj(); write(dir, 'PROJECT.md', SKELETON); write(dir, 'PLAN.md', '# PLAN.md\n\n## Next\n\n1. Something (agent).\n');
   const { chat, started } = chatIn(dir);
   chat.prepareNext();                                       // no plan pages while the project is new
   expect(started).toHaveLength(0);

@@ -70,29 +70,13 @@ export async function claimItem(dir: string, item: string, file: string): Promis
   } catch (e) { return (e as Error).message; }
 }
 
-// The opening brief for a conversation started from a plan item: the agent reads what it needs, proposes, and waits.
-// In plan mode its plan comes back through the plan tool and the app keeps it in the plan file; an agent without plan
-// mode writes the file itself.
-// An item that is not being worked on yet (Waiting on, Later) gets a first look in place of a plan: what is known about it,
-// what is not, and what finding out would take.
-export const lookBrief = (item: string, file: string, exists: boolean, planMode: boolean) => `This conversation is about one item in PLAN.md, one that is not being worked on yet:
-
-${item}
-
-Read what you need to understand it (the documents it links to first${exists ? `, and what is already written in ${file}` : ''}), then ${planMode
-  ? `present a first look at it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
-  : `write a first look at it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. This is not a plan to carry out. Write a short page someone new to the project can follow, with these headings: What this is; What we know (each fact with where it comes from: a document, a decision, a commit); What we do not know yet (the open questions, what would have to be found out or decided and by whom, and what is only your guess, marked as such); What could come first once it is picked up. Say plainly where the project's documents are silent, and do not fill the gaps with invention. Change nothing else, and do not move or claim the item. Then wait. If the person later gives the go-ahead, first turn the page into a full plan and present it again.`;
-
-export const itemBrief = (item: string, file: string, exists: boolean, planMode: boolean) => `This conversation is about one item in PLAN.md:
-
-${item}
-
-Read what you need to understand it (the documents it links to first${exists ? `, and its current plan in ${file}` : ''}), then ${planMode
-  ? `present your plan for it with your plan tool. The app saves it to ${file}, shows it on the item's page and links it from the item's line in PLAN.md`
-  : `write your plan for it to ${file}, and link it from the item's line in PLAN.md as \`[plan](${file})\``}. Write it as a short document someone new to the project can follow: what the item is about, what you will change, how you will check it, and anything you need decided. Then wait: the person gives feedback, which you fold into the plan and present again, or the go-ahead. Change nothing else until you have it. Then, before anything else, claim the item as the core's rules say: move it to Now in PLAN.md and commit that with ${file}, on its own. Commit ${file} with the work, and keep it: when the item is done, add an Outcome section to it (what was actually done, how and why, what turned out differently, the commits) and move the item's line from PLAN.md to the top of DONE.md, as the core's rules say, in the same commit.`;
-
-// The opening brief of a new project's first conversation, not shown in the panel: the agent speaks first.
-export const interviewBrief = (name: string) => `This project, ${name}, is new, and the person has just pressed Get started: they have written nothing yet. Follow .hemvist/interview.md (in a project with an older core, the "First task" section of PROJECT.md). Do not read around first: greet them and ask your first question, in two or three short sentences, such as "Hi! I'll be working on this with you. What is the project about?"`;
+// The opening briefs (for a plan, a first look at an item not being worked on yet, and a new project's first
+// conversation) are the core's own words, in .hemvist/briefs/ filled in by .hemvist/scripts/brief.py, so any tool opens
+// the same way. Resolves to null when the project's core has no such script yet.
+export function briefFrom(dir: string, kind: 'plan-item' | 'first-look' | 'interview', o: { item?: string; file?: string; name?: string; exists?: boolean; planMode?: boolean }): string {
+  const args = [kind, ...(o.item ? [`--item=${o.item}`] : []), ...(o.file ? [`--file=${o.file}`] : []), ...(o.name ? [`--name=${o.name}`] : []), ...(o.exists ? ['--exists'] : []), ...(o.planMode ? ['--plan-mode'] : [])];
+  return runCoreSync<{ text: string }>(dir, 'brief.py', args).text;
+}
 
 // Whether an item stands in Now with its plan file written: claimed, in the core's sense. Who claimed it is for the
 // caller to say: an item no conversation here owns was claimed outside the app.
@@ -499,7 +483,7 @@ export class Chat {
     if (!c) return;
     c.interview = true;
     c.title = 'Getting started';
-    this.send(interviewBrief(this.project), true);
+    this.sendBrief(() => briefFrom(this.dir, 'interview', { name: this.project }));
   }
   // The conversation about a plan item: its latest one when it has one, so its plan and answers carry on, else a new
   // one. A new one gets a brief as its first message, not shown in the panel, and the agent answers with its plan,
@@ -524,8 +508,20 @@ export class Chat {
     if (planMode) c.mode = 'plan';
     c.look = notYet;
     c.title = key.split(/\s+→\s+/)[0].replace(/\s*\([^()]*\)\.?$/, '').replace(/\s+/g, ' ').slice(0, 70);
-    this.send((notYet ? lookBrief : itemBrief)(key, c.plan, fs.existsSync(path.join(this.dir, c.plan)), planMode), true);
+    this.sendBrief(() => briefFrom(this.dir, notYet ? 'first-look' : 'plan-item', { item: key, file: c.plan, exists: fs.existsSync(path.join(this.dir, c.plan!)), planMode }));
     return 'started';
+  }
+  // Sends the core's opening brief as the conversation's first message; when the project's core cannot give it, the
+  // conversation says so and waits for the person to update.
+  private sendBrief(make: () => string) {
+    let text: string;
+    try { text = make(); }
+    catch (e) {
+      const c = this.c;
+      if (c) { c.items.push({ t: 'note', text: (e as Error).message }); c.updated = Date.now(); this.save(c); }
+      return;
+    }
+    this.send(text, true);
   }
   // Whether the item stands in Waiting on or Later: not being worked on yet, so it gets a first look rather than a plan.
   private sectionOf(item: string) {
