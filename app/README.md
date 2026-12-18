@@ -4,7 +4,7 @@ The desktop app for projects that carry Hemvist core (the `.hemvist/` folder). I
 
 ## Run it from source
 
-Needs Node, git and uv. From this folder:
+Needs Node 22.12 or newer, git and uv; `npm start` and `npm run dev` check for them first (`scripts/check-tools.mjs`) and say how to install what is missing. From this folder:
 
 ```bash
 npm install

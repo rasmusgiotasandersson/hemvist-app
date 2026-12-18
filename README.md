@@ -35,6 +35,19 @@ You need three things on your computer. Nothing here installs them for you; each
 
 Check with `git --version` and `uv --version` in a new terminal window (PowerShell on Windows).
 
+## Run the desktop app
+
+There is no download yet: the app is built from this repo's source, on your own computer, in a few minutes. Besides the tools above you need [**Node**](https://nodejs.org/) 22.12 or newer (`winget install OpenJS.NodeJS.LTS` on Windows, `brew install node` on macOS, or the installer from nodejs.org). Then:
+
+```bash
+git clone <address of this repo> hemvist
+cd hemvist/app
+npm install
+npm start
+```
+
+`npm start` first checks that Node, git and uv are installed and says how to get any that are missing, then builds the app and opens it. On macOS, `npm run release` goes one step further: it builds a standalone `Hemvist.app` into `~/Applications`, which you can open like any other app. It is built on your computer, so macOS has no reason to block it. Windows and Linux have not been tried: `npm start` should work there, but `npm run release` is macOS only for now. [app/README.md](app/README.md) describes how the app is put together and how to run its tests.
+
 ## Start a project
 
 In the desktop app, **New project** on the home view asks for a name and a folder (and, under Advanced, the upstream, which is this repo unless you name another), makes the project, and opens it on a first conversation with your agent.

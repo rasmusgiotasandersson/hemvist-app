@@ -9,7 +9,7 @@ import path from 'node:path';
 import { packager } from '@electron/packager';
 
 const root = path.resolve(import.meta.dirname, '..');
-if (process.platform !== 'darwin') { console.error('npm run release makes a macOS app; other systems are not set up yet.'); process.exit(1); }
+if (process.platform !== 'darwin') { console.error('npm run release makes a macOS app; on other systems run the app with `npm start` for now.'); process.exit(1); }
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit' });
 
