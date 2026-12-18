@@ -39,7 +39,7 @@ Rasmus decides the names and the chain. The agent brings the options.
 
 **Related items**
 
-- How projects connect (typed links between them) is its own Waiting on item. ([PLAN.md](../PLAN.md))
+- How projects connect was decided on 2026-12-16: two links, upstream and reads, with an organisation as a project that reads the others. ([how-projects-connect.md](how-projects-connect.md), [DECISIONS.md](../DECISIONS.md))
 - Review when several people work on a project is under Later. ([PLAN.md](../PLAN.md))
 
 The project's documents are silent on reach, audience, a promotion chain and a module library. [DECISIONS.md](../DECISIONS.md) records no call on any of them.
@@ -63,14 +63,13 @@ The project's documents are silent on reach, audience, a promotion chain and a m
 
 **My guesses, not checked**
 
-- Reach and the `Scope:` line could be settled now. The library and multiple sources probably depend on the project-connections item.
+- Reach and the `Scope:` line could be settled now. The library and multiple sources depend on a project needing one, not on how projects connect, which is decided.
 - "Organisation" can wait until a real one uses Hemvist. A private and a public destination may be enough at first.
 
 ## What could come first
 
 1. Rasmus picks the names. The agent brings two or three sets, each with a one-line meaning.
 2. The agent brings options for the chain, worked through on real cases: `design`, `outreach`, and one organisation-only case.
-3. Decide how this relates to the project-connections item: together, or reach first.
 4. Only then write the rule: likely a short addition to the core's rules and a line in each plan file.
 
 ## Outcome
