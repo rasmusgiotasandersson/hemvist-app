@@ -16,7 +16,7 @@ Rasmus decides the names and the chain. The agent brings the options.
 
 **The request**
 
-- Rasmus raised it: classify work as project-specific, module or general, with the names open to change. A project inside a proprietary organisation may publish to the organisation's library or its own copy of Hemvist without reaching outside users. ([conversation of 2026-12-14](../transcripts/conversations/2026-12-14-hemvist-ux-feedback.md))
+- Rasmus raised it: classify work as project-specific, module or general, with the names open to change. A project inside a proprietary organisation may publish to the organisation's library or its own copy of Hemvist without reaching outside users. (conversation of 2026-12-14 (`transcripts/conversations/2026-12-14-hemvist-ux-feedback.md`, not committed in this repo))
 - It is on the plan under Waiting on. ([PLAN.md](../PLAN.md), commit `8c88a61`)
 
 **Proposed by an agent in that conversation, not decided**
@@ -48,7 +48,7 @@ The project's documents are silent on reach, audience, a promotion chain and a m
 
 **For Rasmus to decide**
 
-- The names: `project` / `module` / `core`, or others. Rasmus later asked what "kit" meant, which is why the core was renamed; the labels here predate that. ([same conversation](../transcripts/conversations/2026-12-14-hemvist-ux-feedback.md))
+- The names: `project` / `module` / `core`, or others. Rasmus later asked what "kit" meant, which is why the core was renamed; the labels here predate that. (same conversation (`transcripts/conversations/2026-12-14-hemvist-ux-feedback.md`, not committed in this repo))
 - The chain: whether it is private, organisation, public, and whether work may skip a step.
 - Who says yes at each step, and whether anything is ever sent on without a person saying so.
 - When the classification is made: when work is claimed, when it is done, or both.
@@ -72,3 +72,16 @@ The project's documents are silent on reach, audience, a promotion chain and a m
 2. The agent brings options for the chain, worked through on real cases: `design`, `outreach`, and one organisation-only case.
 3. Decide how this relates to the project-connections item: together, or reach first.
 4. Only then write the rule: likely a short addition to the core's rules and a line in each plan file.
+
+## Outcome
+
+Decided 2026-12-18 by Rasmus, on the agent's options and recommendation (see [DECISIONS.md](../DECISIONS.md)):
+
+- **Names:** `project`, `module`, `core`.
+- **Chain:** audience is a property of the destination, not a label. A project sends `module` and `core` work to its nearest upstream, which decides whether to pass it on. Private and public come first; an organisation is an upstream in the middle once a real one uses Hemvist.
+- **Who says yes:** a person approves every send-on to a wider audience.
+- **When:** the agent proposes `Scope:` when it writes the plan, the person confirms it at the go-ahead, and the agent checks the diff against it when the item is done, raising a mismatch before finishing.
+
+Written as a rule in [.hemvist/AGENTS.md](../.hemvist/AGENTS.md) and in the plan brief (`.hemvist/briefs/plan-item.md`), so the agent writes the line into new plans. Commit `58981e8`. Nothing enforces the line yet: it is a rule for agents, and plans written before it have none.
+
+What is left open moved to Later in [PLAN.md](../PLAN.md): the module library, taking a module from another source, telling modules from core in `contribute.py`, and a check that nothing private travels.
