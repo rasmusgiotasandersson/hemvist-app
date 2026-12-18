@@ -126,15 +126,9 @@ export class Store {
   private importClaude(dir: string) {
     if (!this.claudeSessions || Date.now() - (this.lastImport.get(dir) ?? 0) < 15000) return;
     this.lastImport.set(dir, Date.now());
-    const have = this.read(dir), byId = new Map(have.map(c => [c.id, c]));
-    for (const c of importSessions(dir, have, this.seen)) {
-      const mine = byId.get(c.id);
-      if (mine) c.transcript = mine.transcript;
-      this.save(dir, c);
-      writeTranscript(dir, c, '', 'Claude');
-      // Committed once the session has been quiet as long as the panel's own conversations are.
-      if (Date.now() - c.updated > COMMIT_QUIET_MS) void commitTranscript(dir, c.transcript!, c.title);
-    }
+    // The core saves each session as a conversation, writes its transcript and commits it once it has been quiet as long
+    // as the panel's own conversations are; what it brings in shows the next time the list is read.
+    void importSessions(dir, this.seen, COMMIT_QUIET_MS).catch(() => {});
   }
   list(dir: string): Conversation[] {
     this.adopt(dir);
