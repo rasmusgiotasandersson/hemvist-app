@@ -11,14 +11,14 @@ This sits under **Later** in [PLAN.md](../PLAN.md). Nothing for it is built, and
 **Why it is needed**
 
 - A project's context is shared by default: everyone involved gets all of it, conversation transcripts included. (Rasmus, 2026-12-14, [DECISIONS.md](../DECISIONS.md))
-- Git gives access per repository, all or nothing. What has been committed and cloned cannot reliably be taken back. ([transparency-by-default.md](transparency-by-default.md))
+- Git gives access per repository, all or nothing. What has been committed and cloned cannot reliably be taken back. ([transparency-by-default.md](3-transparency-by-default.md))
 
 **What has been decided**
 
-- A narrower group gets a linked project of its own, rather than encrypted files or storage outside git. (Rasmus, 2026-12-14, [transparency-by-default.md](transparency-by-default.md), "Decided")
+- A narrower group gets a linked project of its own, rather than encrypted files or storage outside git. (Rasmus, 2026-12-14, [transparency-by-default.md](3-transparency-by-default.md), "Decided")
 - Personal data of people outside the project, such as a customer on a recorded call, stays out of the wider project's repository, which gets a summary without it. (same date, [DECISIONS.md](../DECISIONS.md))
 - The kit (the shared process rules every project carries) already tells agents to use a linked project for this. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md), commit `1e4e21f`) So the rule exists, but nothing helps anyone follow it.
-- Where the linked project lives, beside the main one or inside it as a folder git ignores, is open and can wait until this is built. ([transparency-by-default.md](transparency-by-default.md), "Needs deciding")
+- Where the linked project lives, beside the main one or inside it as a folder git ignores, is open and can wait until this is built. ([transparency-by-default.md](3-transparency-by-default.md), "Needs deciding")
 
 **What the code does today**
 

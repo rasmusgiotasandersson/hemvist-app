@@ -32,7 +32,7 @@ The documents do not say how review should work. These are the open questions.
 - What may still go straight to the main branch, such as claims, notes and transcripts.
 - Whether this is a rule every project carries, an optional module (an add-on a project adopts), or each project's own choice. Solo projects should presumably stay as they are (my guess).
 - Whether review requires GitHub, or must also work with plain git, given the project's "no lock-in" aim.
-- Whether this is designed together with the Later item on [parallel agents](parallel-agents-in-one-project-each-in-its-own-wor.md), which also needs branches and a review step.
+- Whether this is designed together with the Later item on [parallel agents](20-parallel-agents-in-one-project-each-in-its-own-wor.md), which also needs branches and a review step.
 
 **To find out (by an agent)**
 - What GitHub can enforce (protected branches, required approvals, a `CODEOWNERS` file naming who reviews which files), and on which account plans for private repositories. I have not checked this.
@@ -50,5 +50,5 @@ The documents do not say how review should work. These are the open questions.
 ## What could come first once it is picked up
 
 1. Name a real case: which project, who the second person is, and what they should not be able to change unreviewed. The documents name none.
-2. Try it by hand with two copies of a throwaway project: claim, branch, pull request, merge. Note what breaks on the board, in the app's commits and in transcripts. The [GitHub test under Next](run-contribute-py-s-fork-and-pull-request-path-aga.md) sets up two accounts that could be reused.
+2. Try it by hand with two copies of a throwaway project: claim, branch, pull request, merge. Note what breaks on the board, in the app's commits and in transcripts. The [GitHub test under Next](24-run-contribute-py-s-fork-and-pull-request-path-aga.md) sets up two accounts that could be reused.
 3. Rasmus decides what needs approval and by whom, from options and costs brought by the agent. Then write the full plan.

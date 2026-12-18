@@ -188,7 +188,7 @@ describe('the Work board', () => {
   test('adding a card, then dropping one and finishing another: they move to the top of DONE.md, plan files kept', async () => {
     const root = repo();
     expect((await call(root, 'POST', '/api/plan/add', { section: 'Waiting on', what: 'Sign in.', who: 'Rasmus' })).json()).toMatchObject({ committed: true });
-    expect((await call(root, 'GET', '/api/plan')).json()).toMatchObject({ user: 'Rasmus', sections: [{ name: 'Now' }, { name: 'Next' }, { name: 'Waiting on', items: ['Sign in (Rasmus).'] }, { name: 'Later' }] });
+    expect((await call(root, 'GET', '/api/plan')).json()).toMatchObject({ user: 'Rasmus', sections: [{ name: 'Now' }, { name: 'Next' }, { name: 'Waiting on', items: ['#1 Sign in (Rasmus).'] }, { name: 'Later' }] });
     await call(root, 'POST', '/api/plan/finish', { item: 'Old idea.', how: 'dropped' });
     await call(root, 'POST', '/api/plan/finish', { item: 'Build it (agent). → [plan](plans/build-it.md)', how: 'done' });
     expect(fs.existsSync(path.join(root, 'plans/build-it.md'))).toBe(true);     // its plan file stays, for the record

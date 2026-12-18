@@ -20,7 +20,7 @@ The proposal is to separate the two: commit about 60 seconds after the last acti
 
 **What was decided before**
 - Shutting an idle agent down after ten minutes: Rasmus, on Claude's proposal, 2026-12-11 ([DECISIONS.md](../DECISIONS.md), commit ad59736).
-- Committing a conversation when it goes quiet, rather than per message or when the person leaves it: 2026-12-14 ([DECISIONS.md](../DECISIONS.md), [transparency by default](transparency-by-default.md)).
+- Committing a conversation when it goes quiet, rather than per message or when the person leaves it: 2026-12-14 ([DECISIONS.md](../DECISIONS.md), [transparency by default](3-transparency-by-default.md)).
 
 **How it works now**
 - One timer does both jobs. It starts when the agent finishes a turn or presents a plan, and when it runs out the app shuts the agent down and then commits (`app/src/main/chat.ts`, `idleSoon`, default `10 * 60_000` milliseconds).

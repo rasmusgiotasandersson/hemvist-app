@@ -2,7 +2,7 @@
 
 ## What this is
 
-The second half of [parallel agents, each in its own working copy](parallel-agents-in-one-project-each-in-its-own-wor.md): the kit's `task.py` makes and merges working copies (git worktrees, second folders of a project on their own branch); this makes the app show them and merge them. Decided 2026-12-16 ([DECISIONS.md](../DECISIONS.md)): work that builds or changes something gets a copy by default; finished copies wait in a Review column for Rasmus's Merge; kept separate from review among several people.
+The second half of [parallel agents, each in its own working copy](20-parallel-agents-in-one-project-each-in-its-own-wor.md): the kit's `task.py` makes and merges working copies (git worktrees, second folders of a project on their own branch); this makes the app show them and merge them. Decided 2026-12-16 ([DECISIONS.md](../DECISIONS.md)): work that builds or changes something gets a copy by default; finished copies wait in a Review column for Rasmus's Merge; kept separate from review among several people.
 
 ## Outcome (2026-12-16)
 

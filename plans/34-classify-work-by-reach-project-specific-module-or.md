@@ -39,7 +39,7 @@ Rasmus decides the names and the chain. The agent brings the options.
 
 **Related items**
 
-- How projects connect was decided on 2026-12-16: two links, upstream and reads, with an organisation as a project that reads the others. ([how-projects-connect.md](how-projects-connect.md), [DECISIONS.md](../DECISIONS.md))
+- How projects connect was decided on 2026-12-16: two links, upstream and reads, with an organisation as a project that reads the others. ([how-projects-connect.md](13-how-projects-connect.md), [DECISIONS.md](../DECISIONS.md))
 - Review when several people work on a project is under Later. ([PLAN.md](../PLAN.md))
 
 The project's documents are silent on reach, audience, a promotion chain and a module library. [DECISIONS.md](../DECISIONS.md) records no call on any of them.

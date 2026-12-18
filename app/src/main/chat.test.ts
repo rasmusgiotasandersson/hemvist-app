@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { withCore } from '../testing/core';
 import { transcriptsSettled } from './transcript';
 import { Chat, Holds, Store, linkPlan, planLink, planSlug, withoutPlanLink, type Conversation } from './chat';
+import { alike, itemId } from './planlink';
 import { mergeCopy } from './copies';
 import type { Agent, AgentEvent, AgentInfo, startAgent } from './agents';
 
@@ -38,6 +39,15 @@ test('a plan file is named from what the item is, without who holds it, its link
   expect(planSlug('Remove the `~/soredia` link once nothing uses it (Rasmus).')).toBe('remove-the-soredia-link-once-nothing-uses-it');
   expect(planSlug('Decide [where](x.md) it lives (Rasmus; the agent brings the options). → [PROJECT.md](PROJECT.md) · [plan](plans/old.md)')).toBe('decide-where-it-lives');
   expect(planSlug('Översätt **allt**')).toBe('oversatt-allt');
+});
+
+test("an item's number starts its plan file's name and decides whether two lines are one item", () => {
+  expect(itemId('#42 Build it (agent).')).toBe(42);
+  expect(itemId('Build it (agent).')).toBeUndefined();
+  expect(planSlug('#42 Build the board (agent).')).toBe('42-build-the-board');
+  expect(alike('#4 Build it (agent).', '#4 Something else entirely (Rasmus).')).toBe(true);
+  expect(alike('#4 Build the board (agent).', '#5 Build the board (agent).')).toBe(false);
+  expect(alike('#4 Build the board (agent).', 'Build the board (agent).')).toBe(true);
 });
 
 test("the plan's link goes on the item's line, after its other links, once", () => {

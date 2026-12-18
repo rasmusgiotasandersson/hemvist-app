@@ -2,7 +2,7 @@
 
 ## Context
 
-A **working copy** (git calls it a worktree) is a second folder of the project with its own branch, so agents working at the same time don't touch each other's files. The kit's script `task.py` makes and merges them, and the app already shows them in the board's Review column ([the first half](the-app-shows-working-copies.md) of this work). But the app still starts every agent in the main folder and leaves it to the agent to move. This item closes that gap, so that pressing go on a plan is enough: the work happens in its own copy, shows up in the conversation, and the copy is gone after Merge.
+A **working copy** (git calls it a worktree) is a second folder of the project with its own branch, so agents working at the same time don't touch each other's files. The kit's script `task.py` makes and merges them, and the app already shows them in the board's Review column ([the first half](21-the-app-shows-working-copies.md) of this work). But the app still starts every agent in the main folder and leaves it to the agent to move. This item closes that gap, so that pressing go on a plan is enough: the work happens in its own copy, shows up in the conversation, and the copy is gone after Merge.
 
 ## What I will change
 

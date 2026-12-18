@@ -21,7 +21,7 @@ The hard part is security. A conversation drives an agent that can change files 
 - **This repository has no git remote on this laptop**, so the GitHub app route does not cover this copy. (`git remote -v`, 2026-12-18)
 - **Continue on phone** hands a conversation from the app to the Claude phone app, and **Bring it back** reads what was said there into the app. It was tried with a phone. (commits 6b6745a and 9756618; [phone.ts](../app/src/main/phone.ts))
 - **The hand-off is limited.** It works for an idle Claude conversation that has a saved session. The laptop must stay awake with the window open, the phone shows only what follows, and it gives the conversation, not Hemvist's views. ([chat.ts](../app/src/main/chat.ts), PROJECT.md)
-- **Rasmus has worked this way**: a check was made from his phone with a session on the laptop on 2026-12-15. ([plans/split-public-and-private.md](split-public-and-private.md))
+- **Rasmus has worked this way**: a check was made from his phone with a session on the laptop on 2026-12-15. ([plans/split-public-and-private.md](11-split-public-and-private.md))
 
 **What the app would have to change**
 

@@ -33,7 +33,7 @@ describe('plan, through the core', () => {
   test('each change is one commit of the plan, made by the core', async () => {
     const dir = project();
     expect(await addItem(dir, 'Later', 'Another idea', 'agent')).toMatchObject({ committed: true });
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('PLAN.md: add "Another idea" to Later\n');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('PLAN.md: add "#1 Another idea" to Later\n');
     expect(await moveItem(dir, 'First (agent).', 'Now', 0)).toMatchObject({ committed: true });
     expect(await editItem(dir, 'Second (Rasmus).', 'Second item', 'Rasmus')).toMatchObject({ committed: true });
     expect(await finishItem(dir, 'First (agent).', 'done')).toMatchObject({ committed: true });
