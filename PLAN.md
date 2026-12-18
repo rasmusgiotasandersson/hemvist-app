@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #41 Make building Hemvist from source easy: one clear route in the README, a tool check before it runs, tried on a clean clone (agent, for Rasmus) (agent, for Rasmus).
+
 ## Next
 
 ## Waiting on
