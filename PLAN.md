@@ -4,7 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- Move all workflow logic into Hemvist core, in Python and markdown, leaving the app as the interface (agent, for Rasmus). → [plan](plans/move-workflow-logic-into-core.md)
 
 ## Next
 

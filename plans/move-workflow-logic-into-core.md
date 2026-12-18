@@ -34,3 +34,25 @@ Files touched: new scripts and markdown under `.hemvist/`, with tests beside the
 ## Outside this item
 
 Scheduled jobs (fetching mail, a weekly todo list, news summaries), which would build on this.
+
+## Outcome
+
+Done in the five pieces planned, each with its core commit(s) before its app commit, on branch `task/move-workflow-logic-into-core`.
+
+1. **The line is stated.** `PROJECT.md` ("The app is the interface; the workflow lives in core") and a `DECISIONS.md` entry: b5e4678.
+2. **Plan items.** `.hemvist/scripts/plan.py` (show, parse, add, move, edit, link, claim, finish, finished) with `test_plan.py`; the app's `plan.ts`, `changePlan` and `claimItem` now ask the project's own copy through the new `corescript.ts`. Each change is committed through a private git index, as before. Core: 665f17d, 234c884, 908cb32, 2eda500; app: 272f659.
+3. **Agent briefs.** `.hemvist/briefs/{plan-item,first-look,interview}.md` filled in by `.hemvist/scripts/brief.py`; the app sends their text, and says to update the core when a project lacks them. Core: 1aa8813; app: 1519c68.
+4. **Transcripts.** `.hemvist/scripts/transcripts.py` names, renders, commits and imports; Claude Code sessions from a terminal are imported now, not only the Claude app's. The app writes markdown off the main thread, coalesced, so a streaming reply costs one write behind it. Core: ad0aa4a; app: 96dabab; `PROJECT.md`: 29a31f4.
+5. **Core updates and creation.** `update.py --status` and `--auto` hold the safety checks; `AGENTS.md` tells an agent to run `--auto` at the start of a session; `.hemvist/start.py` is the shared end of `new_project.py` and the app's New project. Core: 62c81df, 256a7ad, 2b8e57c, 8d4b80f; root: abf934c, 35cbe38 (app), de1fba8, da78948 (app).
+
+How it was checked: `uv run .hemvist/scripts/test_*.py` and `test_flow.py` (which now covers `--status`, `--auto` and `start.py` through `new_project.py`), and `npm test` and `npx tsc` in `app/` (93 tests). The core scripts' own tests run each command from a terminal on a throwaway repository, with no app.
+
+What turned out differently:
+
+- **The app keeps its own update check for one case.** A project whose `update.py` predates `--status` cannot answer, and an old core has to be able to update itself out of being old, so `coreupdate.ts` still carries the earlier TypeScript check and applies it only then. It can be deleted once old cores are gone.
+- **New project needs an upstream that has `start.py`.** An upstream whose core predates it is refused with a message to update it first.
+- **A degraded mode for conversations.** A project whose core has no `transcripts.py` still saves conversation state (under a plain name), with no markdown, commits or imports until its core is updated, rather than losing the conversation.
+- **A race fixed on the way.** Merging a working copy now waits for pending transcript commits (`releaseCopy`), since they are slower once `uv` runs them.
+- **Plan-file naming stays in the app.** `planSlug` in `planlink.ts` names plan files and is also ported in `transcripts.py` for transcript names, so that one rule exists twice; item matching (`alike`, `itemKey`) stays in the app for the pages that draw the board.
+- **Not moved:** agent processes, permission prompts, phone handoff, deliverable windows and the board's drawing, which are the app's by the line drawn in step 1.
+- **Merge:** the app's message to this agent said not to merge, while Rasmus's earlier message in the conversation said to merge each piece without asking. The branch is not merged; it carries all five pieces, which `task.py finish --merge` moves to the main branch on Rasmus's word.
