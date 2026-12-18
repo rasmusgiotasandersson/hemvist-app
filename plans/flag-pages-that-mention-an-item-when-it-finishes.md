@@ -21,3 +21,9 @@ A test in `.hemvist/scripts/test_plan.py`: finish an item that a second plan pag
 ## Not covered
 
 A check that runs by itself cannot tell a stale statement from a true one, so this lists where to look and a person or agent reads. It will not catch a page that describes an item without naming it.
+
+## Outcome
+
+Done 2026-12-18. `plan.py finish` now returns `mentions` beside `committed`: the tracked markdown files (not `PLAN.md`, `DONE.md`, `DECISIONS.md`, `transcripts/`, `scratch/`, `.hemvist/` or the item's own plan file) that contain the item's plan file name or its short title, matched without regard to case. The core's rules in `.hemvist/AGENTS.md` tell the agent to read each before finishing and correct what it says about the item's state in the same commit, and to link to another item's plan file instead of restating its state. The plan-item brief says the same where the agent finishes an item. A test finishes an item that a second page names and sees only that page listed. Commit `plan.py finish lists the documents that mention the item`.
+
+What turned out differently: the app finishes items too, but it does not show `mentions`, so the check reaches agents that run `plan.py finish` and not a person clicking Done on the board. Surfacing it there is not built. A page that describes an item without naming it is not found.

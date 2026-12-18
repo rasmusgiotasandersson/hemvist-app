@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-18** · Done · Flag pages that mention an item when it finishes, so a statement about its state is corrected at once instead of going stale (agent, for Rasmus). → [plan](plans/flag-pages-that-mention-an-item-when-it-finishes.md)
 - **2026-12-18** · Done · Classify work by reach: `project`, `module` or `core` in a `Scope:` line of each plan file, audience set by where work is sent (Rasmus; agent brought the options). → [plan](plans/classify-work-by-reach-project-specific-module-or.md)
 - **2026-12-18** · Done · Commit a plan page when the app writes it or the person saves it, so it is never left as a stray change (agent, for Rasmus). → [plan](plans/commit-plan-pages-when-written-or-saved.md)
 - **2026-12-18** · Done · Move all workflow logic into Hemvist core, in Python and markdown, leaving the app as the interface (agent, for Rasmus). → [plan](plans/move-workflow-logic-into-core.md)
