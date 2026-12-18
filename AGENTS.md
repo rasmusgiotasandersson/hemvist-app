@@ -11,6 +11,8 @@ Rules that apply to this project only and add to the core's. Keep process in `.h
 - Design work, Hemvist's own brand and identity included, follows the design module, [.hemvist/modules/design/design.md](.hemvist/modules/design/design.md). Its record is [brand/brand.md](brand/brand.md).
 - A change to what the app does lands with its description in the same commit: the user-facing behaviour in [app/WORKSPACE.md](app/WORKSPACE.md), a new file in `app/src/main/` in the list in [app/README.md](app/README.md) (a test fails without it), and a call Rasmus makes in conversation in `DECISIONS.md`. Counts, file lists and statuses are written in one document and linked from the others, not restated.
 
+- Work in this project is not held for review. Once an item's work is finished in its working copy and `task.py finish` reports the tests passing, the agent runs `task.py finish --merge` and `task.py drop NAME` itself, without waiting for Rasmus; this is his standing yes to the core's "only when the person has said so". A rebase conflict or failing test is still the agent's to resolve first, never to merge around. See `DECISIONS.md`: it is Rasmus's call for this project at its current stage, and other projects keep the core's default.
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .hemvist/AGENTS.md
