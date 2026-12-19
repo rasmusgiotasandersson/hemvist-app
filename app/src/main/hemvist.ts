@@ -158,9 +158,17 @@ ipcMain.handle('projects:add', async () => {
   return { dir };
 });
 // New projects: where they go and what they start from, a folder picker, and making one.
-const ownRepo = path.resolve(APP_ROOT, '..');   // the repository the app comes from, the first upstream on offer
-ipcMain.handle('create:defaults', () => ({ parent: os.homedir(),
-  upstream: registry.data.lastUpstream ?? (fs.existsSync(path.join(ownRepo, '.hemvist', 'AGENTS.md')) ? ownRepo : '') }));
+const ownRepo = path.resolve(APP_ROOT, '..');   // the repository the app comes from, itself a project whose upstream is the core
+// The first upstream on offer is the core the app's own repository takes its core from (its pin names the address), or the
+// repository itself when it carries a core of its own (an older layout, or a checkout of the core).
+function ownUpstream(): string {
+  try {
+    const m = fs.readFileSync(path.join(ownRepo, '.hemvist', 'upstream'), 'utf8').match(/^\s*url\s*=\s*(.+?)\s*$/m);
+    if (m) return m[1];
+  } catch { /* no pin: the repository may be the core itself */ }
+  return fs.existsSync(path.join(ownRepo, '.hemvist', 'AGENTS.md')) ? ownRepo : '';
+}
+ipcMain.handle('create:defaults', () => ({ parent: os.homedir(), upstream: registry.data.lastUpstream ?? ownUpstream() }));
 ipcMain.handle('create:pick', async (_, current: string) => {
   const r = await dialog.showOpenDialog(home!, { properties: ['openDirectory', 'createDirectory'], defaultPath: current, message: 'Choose where the project folder goes' });
   return r.canceled ? null : r.filePaths[0] ?? null;
