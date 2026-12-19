@@ -4,9 +4,9 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-## Next
+- #43 The contract between Hemvist core and the app, and module hook points: write down the layout (PLAN.md line format, plans/, DONE.md, DECISIONS.md, deliverables.toml, .hemvist/upstream), the scripts' arguments and JSON output, a contract number the app declares support for, contract tests in core, and the places a module plugs in (rules, commands, briefs, scripts, pre-commit checks). First step toward splitting core and app into two repositories (Claude). → [plan](plans/43-the-contract-between-core-and-the-app.md)
 
-1. #43 The contract between Hemvist core and the app, and module hook points: write down the layout (PLAN.md line format, plans/, DONE.md, DECISIONS.md, deliverables.toml, .hemvist/upstream), the scripts' arguments and JSON output, a contract number the app declares support for, contract tests in core, and the places a module plugs in (rules, commands, briefs, scripts, pre-commit checks). First step toward splitting core and app into two repositories (Claude).
+## Next
 
 ## Waiting on
 
