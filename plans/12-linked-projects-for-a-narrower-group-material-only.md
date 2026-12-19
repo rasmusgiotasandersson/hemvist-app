@@ -28,7 +28,7 @@ This sits under **Later** in [PLAN.md](../PLAN.md). Nothing for it is built, and
 **The wider picture**
 
 - The stated direction is that organisations are trees of projects, each with its own people, agents and read and write permissions. ([PROJECT.md, "What it is for"](../PROJECT.md#what-it-is-for))
-- In a conversation on 2026-12-14, Rasmus said the way projects connect still feels vague, and that a tree may not fit: there may be several kinds of link. ([transcript](../transcripts/conversations/2026-12-14-hemvist-ux-feedback.md))
+- In a conversation on 2026-12-14, Rasmus said the way projects connect still feels vague, and that a tree may not fit: there may be several kinds of link. (from a conversation not kept in this repository)
 - In the same conversation an agent proposed four kinds of link, one of them "reads" (one-way access to context, which covers this item), and putting linked projects beside each other. No decision on it is recorded, and the `plans/project-graph.md` page it offered does not exist.
 
 ## What we do not know yet

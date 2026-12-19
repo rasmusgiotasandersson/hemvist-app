@@ -14,7 +14,7 @@ The proposal is to separate the two: commit about 60 seconds after the last acti
 ## What we know
 
 **Where the proposal comes from**
-- On 2026-12-14 Rasmus wrote "ten minutes feels long to me. I might want it to be a bit more responsive than that, but haven't thought it through." ([that conversation](../transcripts/conversations/2026-12-14-hemvist-ux-feedback.md))
+- On 2026-12-14 Rasmus wrote "ten minutes feels long to me. I might want it to be a bit more responsive than that, but haven't thought it through." (from a conversation not kept in this repository)
 - The figures of 60 seconds and 5 minutes are Claude's picks from the reply, described there as not measured. The same reply proposed 60 seconds of quiet for conversations brought in from the Claude app. The PLAN.md line does not mention those.
 - The item is under "Waiting on" Rasmus (commit 8c88a61).
 
