@@ -6,6 +6,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Next
 
+1. #45 Background plan pages skip a card that already has a page: a guard in plan.py page, plan.py add --file to claim in one step, and rechecks in the app before it starts and before it commits a page (Claude).
+
 ## Waiting on
 
 ## Later
