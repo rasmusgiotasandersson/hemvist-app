@@ -4,9 +4,9 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-## Next
+- #42 Rewrite the history before publishing: one noreply author address, and no names of other projects or accounts. Backup bundle first; then repoint the local projects that pin commits of this repository (agent). → [plan](plans/42-rewrite-the-history-before-publishing.md)
 
-1. #42 Rewrite the history before publishing: one noreply author address, and no names of other projects or accounts. Backup bundle first; then repoint the local projects that pin commits of this repository (agent).
+## Next
 
 ## Waiting on
 
