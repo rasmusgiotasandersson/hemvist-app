@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #49 Do the split: core and the app become two repositories (the real one, after the dry run of #47) (Claude). → [plan](plans/48-do-the-split-core-and-the-app-become-two-repositories.md)
+- #49 Do the split: core and the app become two repositories (the real one, after the dry run of #47) (Claude). → [plan](plans/49-do-the-split-core-and-the-app-become-two-repositories.md)
 
 ## Next
 
