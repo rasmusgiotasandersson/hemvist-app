@@ -1,0 +1,3 @@
+[upstream]
+	url = https://github.com/rasmusgiotasandersson/hemvist-core
+	commit = cb0ba370a1820cda56e86e676bd9af77305616b4
