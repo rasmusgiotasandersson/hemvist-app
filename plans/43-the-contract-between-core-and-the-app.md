@@ -28,3 +28,11 @@ Rasmus wants to publish core and the app as two repositories with separate audie
 ## Not in this item
 
 The split of the repositories, the module mechanism and registry, and publication: separate items, in that order.
+
+## Outcome
+
+Done 2026-12-19. Core got `.hemvist/contract.md` (the files a tool may read, each script's arguments and JSON answer, and the specified module hook points), `.hemvist/contract` (the number, 1) and `scripts/test_contract.py`, which runs the scripts on a throwaway project and fails when an answer drifts from the text; the pre-commit hook runs it (commit `14f7504`). The app got `SUPPORTED_CONTRACT` and `coreContract()` in `corescript.ts`, and `corescript.test.ts`, which fails when the app runs a core command the contract does not name (commit `43b9c49`).
+
+Differed from the plan: the module hook points are specified in the document, not built (they belong to the module-mechanism item), and they are outside contract number 1. The app does not yet show a project whose core is outside the supported range; `coreContract()` is ready for the overview to use. The test finds calls written as `runCore(root, 'x.py', ['cmd'...` and `change(root, ['cmd'...`; `brief.py` and `transcripts.py import` build their arguments elsewhere and are checked only by the core's own test. The running app wrote a second plan page for this item in the background (`9d573bc`, proposing an uppercase `CONTRACT.md`); it was removed.
+
+The two repositories stay one until a later item splits them.
