@@ -33,3 +33,13 @@ export function runCoreSync<T = any>(root: string, script: string, args: string[
     throw e;
   }
 }
+
+// The contract numbers of Hemvist core this app works with (.hemvist/contract.md in the core). A project's core states its own in
+// `.hemvist/contract`; one from before the contract has no such file and counts as 0.
+export const SUPPORTED_CONTRACT = { min: 1, max: 1 };
+export type ContractState = { number: number; supported: boolean };
+export function coreContract(root: string): ContractState {
+  let number = 0;
+  try { number = parseInt(fs.readFileSync(path.join(root, '.hemvist', 'contract'), 'utf8').trim(), 10) || 0; } catch { /* an older core */ }
+  return { number, supported: number >= SUPPORTED_CONTRACT.min && number <= SUPPORTED_CONTRACT.max };
+}
