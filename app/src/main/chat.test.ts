@@ -405,6 +405,29 @@ test('every card on the board gets its page started in the background, one at a 
   chat.close();
 });
 
+test('a card added after the first look is given time to be claimed with its page, and a page written beside a claimed one is not kept', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-chat-'));
+  const store = new Store(root), dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n## Next\n\n## Waiting on\n\n## Later\n');
+  const sent: string[] = [];
+  const fake = ((_i: AgentInfo, _c: string, _e: (e: AgentEvent) => void): Agent => ({ send: t => { sent.push(t); }, stop: () => {}, answer: () => {}, close: () => {} })) as typeof startAgent;
+  const chat = new Chat(dir, store, () => {}, 'p', fake);
+  (chat as any).agents = [{ id: 'claude', name: 'Claude Code', protocol: 'claude' }];
+  chat.prepareNext();                                            // the first look: nothing on the board
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n## Next\n\n1. #7 New thing (agent).\n\n## Waiting on\n\n## Later\n');
+  chat.prepareNext();
+  expect(sent).toHaveLength(0);                                  // just added: it may be claimed with its page any moment
+  fs.mkdirSync(path.join(dir, 'plans'));
+  fs.writeFileSync(path.join(dir, 'plans', '7-new-thing.md'), 'The agent\'s own page.\n');
+  fs.writeFileSync(path.join(dir, 'PLAN.md'), '# PLAN.md\n\n## Now\n\n- #7 New thing (agent). → [plan](plans/7-new-thing.md)\n\n## Next\n\n## Waiting on\n\n## Later\n');
+  (chat as any).cardSeen.set('#7 New thing (agent).', 0);
+  chat.prepareNext();
+  expect(sent).toHaveLength(0);                                  // it has a page: nothing is started, however long it waited
+  expect((chat as any).otherPage('#7 New thing (agent).', 'plans/7-new-thing-a.md')).toBe('plans/7-new-thing.md');
+  expect((chat as any).otherPage('#7 New thing (agent).', 'plans/7-new-thing.md')).toBeNull();
+  chat.close();
+});
+
 test('a plan page the person saves is committed on its own, even when no conversation owns it', async () => {
   const dir = withCore(fs.mkdtempSync(path.join(os.tmpdir(), 'hemvist-proj-')));
   const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@t', ...a], { cwd: dir }).toString();

@@ -15,3 +15,9 @@ The app writes a plan page ahead for every card on the board that has none. An a
 ## How it is checked
 
 Core tests for 1 and 2; an app test where a card is claimed with a page while its background page is being written and only the claimed page is committed; `test_contract.py`, the quick tests and `npm test`.
+
+## Outcome
+
+Done 2026-12-19. Core (commit `99088f0`): `plan.py page` commits nothing when the item's line already links another existing page and answers `{committed: false, reason, page}`; `plan.py add --file` adds an item already claimed and linked in one commit; the rules (`.hemvist/AGENTS.md`) and the contract say so, with tests. App: a card first seen after the app's first look waits a minute before its background page is started (`cardSeen`, `Chat.CLAIM_GRACE_MS`), and `writePlan` skips a page when the item's line already links another existing one (`otherPage`); `chat.test.ts` covers both.
+
+Differed from the plan: the app's recheck is a grace period plus a check before writing, not a check before committing, since the core's guard now refuses the commit. A conversation already started for a card claimed meanwhile still runs its turn, and its tokens are spent; the grace period and `add --file` make that rare, and stopping it is left until it is seen to happen. The fix reaches a running app only when it is rebuilt from this commit and restarted; until then the old build still writes stray pages (Rasmus closed it at 15:25 on 2026-12-19). The stray pages of #43 and #45 were removed by hand.

@@ -297,6 +297,11 @@ export class Chat {
   // look (what is known, what is not) for what is waiting or later. What is on screen stays where it was.
   // Items that already have a plan file, a conversation, or a claim from outside the app are left alone.
   private preparing = new Set<string>();
+  // When each card without a page was first seen: one an agent just added is given a minute to be claimed with its page (the
+  // core's rule is to write the page first), so the app does not write a second page beside it. Cards there at the first look are not waited for.
+  private cardSeen = new Map<string, number>();
+  private firstLook = true;
+  static readonly CLAIM_GRACE_MS = 60_000;
   private prepareTimer: NodeJS.Timeout | null = null;
   startPreparing() {
     if (this.prepareTimer) return;
@@ -314,10 +319,16 @@ export class Chat {
     let text: string;
     try { text = fs.readFileSync(this.planFile, 'utf8'); } catch { return; }
     const known = this.store.list(this.dir);
+    const first = this.firstLook; this.firstLook = false;
+    for (const sec of parsePlan(this.dir, text)) for (const item of sec.items) {   // every card is stamped when first seen, not when its turn comes
+      const f = planLink(item), k = withoutPlanLink(item);
+      if (!(f && fs.existsSync(path.join(this.dir, f))) && !this.cardSeen.has(k)) this.cardSeen.set(k, first ? 0 : Date.now());
+    }
     for (const sec of parsePlan(this.dir, text)) {
       for (const item of sec.items) {
         const file = planLink(item), key = withoutPlanLink(item);
         if (file && fs.existsSync(path.join(this.dir, file))) continue;
+        if (Date.now() - (this.cardSeen.get(key) ?? 0) < Chat.CLAIM_GRACE_MS) continue;   // just added: it may be claimed with its page any moment
         if (known.some(c => (file && c.plan === file) || c.items.some(i => i.t === 'item' && withoutPlanLink(i.text) === key))) continue;
         const shown = this.c;
         if (shown && !shown.items.length) this.c = null;       // an empty conversation on screen would be reused for the item
@@ -539,10 +550,23 @@ export class Chat {
       if (!fs.existsSync(path.join(this.dir, f))) return f;
     }
   }
+  // The page an item's line on the board links, when it exists and is not `file`: the item already has a page.
+  private otherPage(item: string, file: string): string | null {
+    try {
+      const key = withoutPlanLink(item);
+      for (const sec of parsePlan(this.dir, fs.readFileSync(this.planFile, 'utf8')))
+        for (const x of sec.items) {
+          const f = planLink(x);
+          if (f && f !== file && withoutPlanLink(x) === key && fs.existsSync(path.join(this.dir, f))) return f;
+        }
+    } catch { /* no plan: nothing to compare */ }
+    return null;
+  }
   // Keeps the item's plan file in step with the plan the agent presents, and links it from the item's line.
   private writePlan(c: Conversation, text: string) {
     const item = c.items.find(i => i.t === 'item') as Extract<Item, { t: 'item' }> | undefined;
     if (!item || !c.plan || !text.trim()) return;
+    if (this.otherPage(item.text, c.plan)) return;     // the item was claimed with a page of its own meanwhile: that one stands
     const p = path.join(this.dir, c.plan);
     fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, text.trim() + '\n');
