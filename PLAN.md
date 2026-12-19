@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #47 Split core and the app into two repositories: a dry run on copies in the scratchpad (core by path filter, app with the pinned core added), checked by the tests on each side, for Rasmus to inspect before anything here is replaced (Claude). → [plan](plans/47-split-core-and-the-app-into-two-repositories-dry-run.md)
-
 ## Next
 
 ## Waiting on
