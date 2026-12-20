@@ -19,3 +19,7 @@ What can be done before Rasmus makes `hemvist-app` and `hemvist-core` public, wi
 ## How it is checked
 
 `npm test` and `npm run typecheck` in `app/`, the commit hook in both repositories.
+
+## Outcome
+
+Done 2026-12-20. `people/rasmus.md` corrected (775caef); the vendor-terms bullet in `PROJECT.md` cut to the terms that decide what the app does (da1cf0c); `CONTRIBUTING.md` and `SECURITY.md` in both repositories (926ee7c here, d14d8db and 338c940 in the core); `package.json` names the repository, issues and homepage (b3f4972). `scratch/` stays. No third-party notice file: the repository redistributes no dependency, and a distributed build would need one. The overview warning for an unsupported core contract was not part of this item; it is its own.
