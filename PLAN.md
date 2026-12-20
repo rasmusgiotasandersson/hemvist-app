@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #69 Offer a private side repository for a project's conversations, which stay out of its repository (agent). → [plan](plans/68-back-up-conversations-privately.md)
+
 ## Next
 
 ## Waiting on
