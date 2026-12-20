@@ -15,6 +15,15 @@ Rules that apply to this project only and add to the core's. Keep process in `.h
 
 - Work in this project is not held for review. Once an item's work is finished in its working copy and `task.py finish` reports the tests passing, the agent runs `task.py finish --merge` and `task.py drop NAME` itself, without waiting for Rasmus; this is his standing yes to the core's "only when the person has said so". A rebase conflict or failing test is still the agent's to resolve first, never to merge around. See `DECISIONS.md`: it is Rasmus's call for this project at its current stage, and other projects keep the core's default.
 
+## Working together
+
+How the people on this repository add work and who reads what first. To change any of it, edit the lines below or ask an agent to.
+
+- `Visibility:` private for now; public once Rasmus publishes it
+- `Decides:` maintainer: Rasmus
+- `Approval:` none beyond the rule above: once `task.py finish` reports the tests passing, the agent merges (adds the finished work to the main version) itself
+- `Also read before it goes out:` anything that names money, business plans, outreach, personal circumstances or other projects (Rasmus, in chat), since this repository is meant to be public
+
 <!-- BEGIN GENERATED AGENT CONTEXT -->
 ## Preloaded project context
 ### .hemvist/AGENTS.md
