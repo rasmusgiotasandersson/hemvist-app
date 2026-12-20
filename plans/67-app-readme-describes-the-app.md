@@ -17,3 +17,7 @@ Each claim against `app/WORKSPACE.md` and `PROJECT.md`; the commit hook.
 ## Needs deciding
 
 Nothing.
+
+## Outcome
+
+Done 2026-12-21 in 335855a. "What you get" became "What the app does" (seven of the app's own parts: projects, the board, conversations with review and merge, the workspace, deliverables, backup, core updates), each checked against `app/WORKSPACE.md` and `PROJECT.md`, and "What every project carries", five short points from the core that say it works without the app and link to the core's README. The core's README was read for the same question and left as it is: it describes the core and mentions the app only where the app does something for the person.
