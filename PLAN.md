@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #51 Readiness for making the repositories public: stale lines, CONTRIBUTING and SECURITY in both repositories, a shorter vendor-terms text, package.json address (Claude). → [plan](plans/50-readiness-for-making-the-repositories-public.md)
+
 ## Next
 
 ## Waiting on
