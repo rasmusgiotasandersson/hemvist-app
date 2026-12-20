@@ -1,6 +1,6 @@
 # Hemvist brand
 
-The brand and visual identity of Hemvist, worked through the design module ([.hemvist/modules/design/design.md](../.hemvist/modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
+The brand and visual identity of Hemvist, worked through the design module ([modules/design/design.md](../modules/design/design.md)). This document holds the brief, the feel the brand has to create, and every decision with its reason.
 
 **Status: brief agreed through Rasmus's brain-dumps; direction D, Grove, approved by Rasmus.** Values and feel below are Rasmus's; the category analysis and constraints are the agent's, from the repo.
 
