@@ -13,3 +13,7 @@ Modules became repositories of their own in the core (the core's plan #2, Module
 ## How it is checked
 
 The module's own test (`test_contrast.py`) runs in the hook; links check clean.
+
+## Outcome
+
+Done 2026-12-20. The core was updated to `32107fd`, which no longer carries `design`; `module.py add design` reviewed `hemvist-module-design` at `630aea8` (no problems; it declares instructions and scripts) and installed it at `modules/design/` (8b3731a). `AGENTS.md` and `brand/brand.md` point at `modules/design/design.md`, `PROJECT.md` describes modules as repositories, [#40](34-classify-work-by-reach-project-specific-module-or.md) is reworded to what is left, and the decision is logged (c8ed727). The module's own test runs in the commit hook.
