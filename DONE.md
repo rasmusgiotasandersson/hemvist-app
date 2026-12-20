@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-20** · Done · #51 Readiness for making the repositories public: stale lines, CONTRIBUTING and SECURITY in both repositories, a shorter vendor-terms text, package.json address (Claude). → [plan](plans/51-readiness-for-making-the-repositories-public.md)
 - **2026-12-19** · Done · #49 Do the split: core and the app become two repositories (the real one, after the dry run of #47) (Claude). → [plan](plans/49-do-the-split-core-and-the-app-become-two-repositories.md)
 - **2026-12-19** · Done · #47 Split core and the app into two repositories: a dry run on copies in the scratchpad (core by path filter, app with the pinned core added), checked by the tests on each side, for Rasmus to inspect before anything here is replaced (Claude). → [plan](plans/47-split-core-and-the-app-into-two-repositories-dry-run.md)
 - **2026-12-19** · Done · #45 Background plan pages skip a card that already has a page: a guard in plan.py page, plan.py add --file to claim in one step, and rechecks in the app before it starts and before it commits a page (Claude). → [plan](plans/45-background-plan-pages-skip-a-card-that-has-a-page.md)
