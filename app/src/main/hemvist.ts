@@ -10,6 +10,7 @@ import { handle, image } from './workspace';
 import { deliverables, FLAG, Runner, type Spec } from './deliverables';
 import { Core } from './core';
 import { autoUpdate, coreStatus, coreUpdate } from './coreupdate';
+import { coreContract } from './corescript';
 import { createProject } from './create';
 import { readSettings, setAuto, setEager, setToured, toured } from './person';
 import { installedAgents } from './agents';
@@ -200,7 +201,7 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
   return d ? handle(d, core, method, url, body, name => releaseCopy(d, name)) : { status: 403, body: '{"error":"no project"}', type: 'application/json' };
 });
 // The project's core against its upstream, and taking the upstream's version the person reviewed.
-ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return coreStatus(d); });
+ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return { ...(await coreStatus(d)), contract: coreContract(d) }; });
 ipcMain.handle('project:core-update', (e, next: string) => { const d = byWindow(e); return d ? coreUpdate(d, next) : null; });
 // The wizard in a new project's window: whether the project is still new, and whether to offer the tour.
 ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });

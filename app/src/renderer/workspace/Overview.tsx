@@ -95,7 +95,7 @@ const where = (url: string) => url.replace(/^.*[/:]([^/:]+?)(\.git)?$/, '$1');
 
 // Hemvist core (.hemvist/) against its upstream: up to date, or what an update would change, reviewed before it is applied.
 function Core() {
-  const [s, setS] = useState<CoreStatus | null>(null);
+  const [s, setS] = useState<(CoreStatus & { contract?: { number: number; supported: boolean } }) | null>(null);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -124,8 +124,12 @@ function Core() {
   else body = <div className="corerow"><span><b>{s.commits.length || 'An'} update{s.commits.length === 1 ? '' : 's'}</b> from {where(s.url)} since {short(s.commit)}.
     {s.held ? <> Not taken on its own because {s.held}.</> : null}</span>
     <button className="primary" onClick={() => { setMsg(''); setReview(true); }}>Review update</button></div>;
+  const c = s?.contract;
+  const contractNote = c && !c.supported && <p className="coreerr">{c.number === 0
+    ? <>This project's core predates the contract between the core and the app, so some actions may not work until it is updated.</>
+    : <>This project's core is at contract {c.number}, newer than this version of Hemvist supports, so some actions may not work until Hemvist is updated.</>}</p>;
   return (
-    <div className="card core"><h2>Hemvist core</h2>{body}
+    <div className="card core"><h2>Hemvist core</h2>{body}{contractNote}
       {review && s?.state === 'behind' && (
         <div className="coredlg" onMouseDown={e => { if (e.target === e.currentTarget && !busy) setReview(false); }}>
           <div className="corebox" role="dialog" aria-modal="true" aria-label="Core update">
