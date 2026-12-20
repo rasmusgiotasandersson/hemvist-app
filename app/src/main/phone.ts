@@ -49,7 +49,6 @@ export class PhoneSession {
   constructor(cwd: string, session: string, name: string, on: (e: PhoneEvent) => void, command = 'claude') {
     // `script` refuses Node's own pipes for its input (they are sockets on macOS) but takes a shell pipe, kept open
     // by a long sleep; the sleep, `script` and Claude Code share one process group, so closing ends all three.
-    if (process.platform === 'win32') { queueMicrotask(() => on({ kind: 'failed', message: 'Continuing on the phone needs a terminal that Windows does not have. Hemvist on Windows runs in WSL, where it works.' })); this.child = spawn(process.execPath, ['-e', '0']); this.timer = setTimeout(() => {}, 0); return; }
     const args = [command, '--resume', session, '--remote-control', name, '--no-chrome', '--permission-mode', 'default'];
     this.child = spawn('/bin/sh', ['-c', ...scriptCommand(args)],
       { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, TERM: 'xterm-256color' } });

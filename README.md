@@ -30,10 +30,10 @@ You need three things on your computer. Nothing here installs them for you; each
 
 | | Windows (through WSL) | macOS | Linux |
 |---|---|---|---|
-| git ([guide](https://git-scm.com/downloads)) | in WSL, as on Linux; or the [Git for Windows](https://git-scm.com/download/win) installer for native Windows | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
-| uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | in WSL, as on Linux; or `winget install --id=astral-sh.uv -e` for native Windows | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| git ([guide](https://git-scm.com/downloads)) | inside WSL, as on Linux (usually already there) | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
+| uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | inside WSL, as on Linux | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 
-Check with `git --version` and `uv --version` in a new terminal window in the same place. **Windows is used through [WSL](https://learn.microsoft.com/windows/wsl/install)**, a Linux that runs inside Windows: run `wsl --install` once, open its terminal, and follow the Linux column there. That keeps one way of working across macOS, Linux and Windows, and it is the route that is kept working. Running natively on Windows is also possible and is a matter of preference: the app has code for it (its own paths for pipes, the shell and installing GitHub's program), but it has never been run on Windows, so expect to meet rough edges and tell us.
+Check with `git --version` and `uv --version` in a new terminal window. **Windows is used through [WSL](https://learn.microsoft.com/windows/wsl/install)**, a Linux that runs inside Windows: run `wsl --install` once, open its terminal, and follow the Linux column there. That keeps one way of working across macOS, Linux and Windows. Hemvist does not run natively on Windows.
 
 ## Run the desktop app
 

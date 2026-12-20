@@ -150,7 +150,6 @@ function writeWhole(file: string, value: unknown) {
 
 // Where a run's socket goes: a folder only this user can open (a socket's path has to be short, so not in the project).
 function socketPath(run: string) {
-  if (process.platform === 'win32') return `\\\\.\\pipe\\hemvist-${run}`;
   const dir = path.join(os.tmpdir(), `hemvist-${process.getuid!()}`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const s = fs.lstatSync(dir);
@@ -247,7 +246,7 @@ export class Hosts {
     if (r) {
       fs.rmSync(this.logFile(project, r.run), { force: true });
       fs.rmSync(path.join(this.folder(project)!, `${r.run}.spec`), { force: true });
-      if (process.platform !== 'win32') fs.rmSync(r.socket, { force: true });
+      fs.rmSync(r.socket, { force: true });
     }
     for (const ext of ['.json', '.read.json']) fs.rmSync(this.file(project, id, ext), { force: true });
   }

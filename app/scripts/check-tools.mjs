@@ -11,11 +11,15 @@ const atLeast = (have, want) => {
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
   return true;
 };
-const os = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
+if (process.platform === 'win32') {
+  console.error('\nHemvist runs on Windows through WSL (the Windows Subsystem for Linux, a Linux that runs inside Windows).\nInstall it once with `wsl --install`, open its terminal, and run this from there: https://learn.microsoft.com/windows/wsl/install\n');
+  process.exit(1);
+}
+const os = process.platform === 'darwin' ? 'macos' : 'linux';
 const how = {
-  node: { windows: 'winget install OpenJS.NodeJS.LTS', macos: 'brew install node', linux: 'https://nodejs.org/en/download (or your package manager)' },
-  git: { windows: 'winget install --id Git.Git -e', macos: 'git --version, and accept the offer to install Apple\'s tools (or brew install git)', linux: 'sudo apt install git (or your package manager)' },
-  uv: { windows: 'winget install --id=astral-sh.uv -e', macos: 'brew install uv', linux: 'curl -LsSf https://astral.sh/uv/install.sh | sh' },
+  node: { macos: 'brew install node', linux: 'https://nodejs.org/en/download (or your package manager)' },
+  git: { macos: 'git --version, and accept the offer to install Apple\'s tools (or brew install git)', linux: 'sudo apt install git (or your package manager)' },
+  uv: { macos: 'brew install uv', linux: 'curl -LsSf https://astral.sh/uv/install.sh | sh' },
 };
 const has = (cmd) => { try { execFileSync(cmd, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } };
 

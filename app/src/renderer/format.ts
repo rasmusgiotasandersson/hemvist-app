@@ -5,7 +5,7 @@ export function ago(t: number): string {   // t in milliseconds
     if (s >= n) { const k = Math.floor(s / n); return `${k} ${u}${k > 1 ? 's' : ''} ago`; }
   return 'just now';
 }
-export const tilde = (p: string) => p.replace(/^\/Users\/[^/]+|^\/home\/[^/]+|^C:\\Users\\[^\\]+/, '~');
+export const tilde = (p: string) => p.replace(/^\/Users\/[^/]+|^\/home\/[^/]+/, '~');
 // What a project's remote is called on its card: owner/repo on any git host (GitHub, GitLab, Codeberg, a server of its own), a
 // folder on this computer for a path, and nothing for a project that has no remote.
 export const repoName = (url?: string | null) => {

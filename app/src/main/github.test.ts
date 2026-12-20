@@ -14,7 +14,7 @@ function stub(script: string) {
   process.env.PATH = `${bin}:${PATH0}`;
 }
 
-describe.skipIf(process.platform === 'win32')('ghState', () => {
+describe('ghState', () => {
   it('says where the person is: signed out, then ready with the account name', async () => {
     stub('[ "$1" = "--version" ] && exit 0; exit 1');
     expect(await ghState()).toEqual({ gh: 'signed-out' });
@@ -23,7 +23,7 @@ describe.skipIf(process.platform === 'win32')('ghState', () => {
   });
 });
 
-describe.skipIf(process.platform === 'win32')('createRepo', () => {
+describe('createRepo', () => {
   it('names the repository after the project, tries another name when it is taken, and reports a refusal', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proj-'));
     execFileSync('git', ['init', '-q'], { cwd: dir });
@@ -42,7 +42,7 @@ describe.skipIf(process.platform === 'win32')('createRepo', () => {
   });
 });
 
-describe.skipIf(process.platform === 'win32')('visibility', () => {
+describe('visibility', () => {
   it('reads it, and makes it public with the consequences accepted', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proj-'));
     stub('[ "$2" = "view" ] && echo PRIVATE && exit 0; echo "$@" > "$(dirname "$0")/args"');

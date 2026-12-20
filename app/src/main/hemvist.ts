@@ -32,7 +32,6 @@ process.env.PATH = [loginShellPath(), process.env.PATH, '/opt/homebrew/bin', '/u
   .join(path.delimiter);
 
 function loginShellPath(): string {
-  if (process.platform === 'win32') return '';
   const mark = '__HEMVIST_PATH__';
   try {
     const out = execFileSync(process.env.SHELL || '/bin/sh', ['-ilc', `printf '${mark}%s${mark}' "$PATH"`],
