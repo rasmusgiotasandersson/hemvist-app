@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #53 The overview warns when a project's core is outside the contract numbers the app supports (Claude). → [plan](plans/53-overview-warns-when-a-core-is-outside-the-contract.md)
-
 ## Next
 
 ## Waiting on
