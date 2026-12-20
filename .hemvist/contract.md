@@ -46,9 +46,11 @@ Always `uv run .hemvist/scripts/<script> ...` from anywhere with `--root <projec
 
 **`update.py`** (run from `.hemvist/`) `--status` and `--auto [--busy=REASON] [--quiet=SECONDS]` → one JSON object with `state` (`current`, `behind`, `held`, `updated`, `unknown`); `behind` carries `url, commit, next, commits, diff, truncated, held`; `--finish OLD NEW` completes an update the previous version began; `update.py [version]` takes one.
 
-## Module hook points (specified here; built with the module mechanism)
+**`module.py`** (modules are repositories of their own, installed at `modules/<name>/` with the pin in `modules.toml` at the project root, both the project's own files) `list` → `{modules: [{name, url, commit, installed, revoked}]}`; `status` → `{modules: [{name, url, commit, latest, state: current, behind or unknown, revoked}]}`; `add NAME URL [--ref]` and `update NAME [--ref]` → `{state: review, name, url, commit, description, capabilities, requires_contract, files, problems}` (an update adds `from`, `commits`, `diff`, `truncated`; `state: current` when nothing is newer) and change nothing; the same with `--apply COMMIT` installs or takes exactly the reviewed commit and answers `{state: installed or updated, name, commit}`, refusing when `problems` is not empty or the module has moved on; `remove NAME` → `{state: removed, name}`. `.hemvist/modules-revoked.toml` lists revoked modules.
 
-Not part of contract number 1: the commands above are what exists now. A module is a folder `.hemvist/modules/<name>/` with a `module.toml` that names what it contributes, and the core finds each by that file instead of by name:
+## Module hook points (specified here; not built yet)
+
+Not part of contract number 1: the commands above are what exists now. A module's repository root holds a `module.toml` that names what it contributes (today `name`, `description`, `requires_contract` and `capabilities`, which `module.py` checks), and the core will find each module by that file instead of by name:
 
 - `requires_contract`: the lowest contract number it works with.
 - `rules`: a markdown file whose text joins the agent's instructions (in the generated block of the root `AGENTS.md`).

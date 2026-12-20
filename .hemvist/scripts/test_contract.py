@@ -49,6 +49,13 @@ class TestContract(unittest.TestCase):
         for cmd in ("show", "parse", "finished", "add", "move", "edit", "claim", "finish", "link", "page", "number"):
             self.assertIn(f"| `{cmd}` |", text, cmd)
 
+    def test_document_lists_every_module_command(self):
+        text = (CORE / "contract.md").read_text()
+        for cmd in ("list", "status", "add NAME URL", "update NAME", "remove NAME"):
+            self.assertIn(f"`{cmd}", text, cmd)
+        self.assertIn("modules-revoked.toml", text)
+        self.assertTrue((CORE / "modules-revoked.toml").is_file())
+
     def test_plan_commands_answer_as_documented(self):
         plan = lambda *a, **k: self.run_script("plan.py", *a, **k)   # noqa: E731
         shown = plan("show")
