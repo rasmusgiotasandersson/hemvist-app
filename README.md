@@ -20,7 +20,17 @@ It's open source and needs no account. Your files stay readable without the app.
 - **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
 - **A way of working that spreads.** The rules, scripts and checks live in Hemvist core, the `.hemvist/` folder that each project carries a copy of: the process rules, helper scripts, commit hook, slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about, and each copy is pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
 
-## Before you start
+## The easy way: let your agent set it up
+
+You do not need to know git or use a terminal. If you already have an AI coding agent (Claude Code in the Claude app, Codex, Gemini and others):
+
+1. On this page, choose **Code**, then **Download ZIP**, and unzip it.
+2. Open your agent in the unzipped folder.
+3. Say: **"Set this up."**
+
+The agent reads [SETUP.md](SETUP.md), tells you what it needs to install and why, asks for your yes, installs it, builds the app and opens it. Windows is used through WSL (a Linux that runs inside Windows), and the agent walks you through that too. The rest of this page is the same thing done by hand.
+
+## Or by hand: before you start
 
 You need three things on your computer. Nothing here installs them for you; each has its own guide for every operating system, and these are the usual commands from them:
 
