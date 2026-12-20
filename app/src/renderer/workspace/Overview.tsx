@@ -116,10 +116,10 @@ function GitHubSteps() {
       {code && <div>Your browser opened GitHub. Type this code there: <b style={{ fontSize: '1.3em', letterSpacing: '.1em' }}>{code}</b>, then press Continue and Authorize.</div>}
     </div>}
     {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. Who may see the backup?
-      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && !later} onChange={() => { setVis('private'); setLater(false); }} /> <b>Private.</b> Only you, and the colleagues you invite, can see it. This is the usual choice.</label>
-      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && later} onChange={() => { setVis('private'); setLater(true); }} /> <b>Private for now, public later</b> (recommended). It starts private; a button in the overview makes it public when you are ready. Hemvist is built around a commons that people add to, so unless the work is proprietary we hope you will share it once it is mature.</label>
-      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'public'} onChange={() => setVis('public')} /> <b>Public.</b> Anyone on the internet can read it, with everything in its history. Choose this only if nothing in the project is private.</label>
-      <button disabled={!!busy} onClick={async () => { const r = await step('create', () => window.cp.github.create(vis)); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Backing up…' : 'Back this project up'}</button></div>}
+      <label style={{ display: 'block', margin: '6px 0' }}><input type="radio" checked={vis === 'private' && !later} onChange={() => { setVis('private'); setLater(false); }} /> <b>Private.</b> Only you, and the colleagues you invite, can see it. This is the usual choice.</label>
+      <label style={{ display: 'block', margin: '6px 0' }}><input type="radio" checked={vis === 'private' && later} onChange={() => { setVis('private'); setLater(true); }} /> <b>Private for now, public later</b> (recommended). It starts private; a button in the overview makes it public when you are ready. Hemvist is built around a commons that people add to, so unless the work is proprietary we hope you will share it once it is mature.</label>
+      <label style={{ display: 'block', margin: '6px 0' }}><input type="radio" checked={vis === 'public'} onChange={() => setVis('public')} /> <b>Public.</b> Anyone on the internet can read it, with everything in its history. Choose this only if nothing in the project is private.</label>
+      <button style={{ marginTop: 8 }} disabled={!!busy} onClick={async () => { const r = await step('create', () => window.cp.github.create(vis)); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Backing up…' : 'Back this project up'}</button></div>}
     {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
   </div>;
 }
