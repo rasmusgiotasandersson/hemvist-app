@@ -72,10 +72,9 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
 
 // A project needs no hosting service. This is the optional step, written for a person who knows nothing about git: GitHub is the
 // default we steer to (an account, a sign-in, one button), and any other git address, or a folder, goes in the field below.
-function Backup() {
-  const [open, setOpen] = useState(false);
+function Backup({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up and share it with colleagues</a> (optional)</>;
-  return <><Explainer /><GitHubSteps /><Other /></>;
+  return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(false); }}>Not now</a></>;
 }
 
 // What putting a project online means, in words for a person who has never used git. Nothing here is required.
@@ -87,7 +86,7 @@ function Explainer() {
       <li><b>work together with colleagues</b>: you invite them, and everyone's changes meet in the same project,</li>
       <li><b>carry on from another computer</b>.</li>
     </ul>
-    Making a project public, for anyone to read, is a separate choice, for later, and you never have to make it. (Unless the work is proprietary, we hope you will, once it is mature: what people share is what the commons around Hemvist is built from.) It is optional: everything works without any of this. GitHub is the usual place, and it is free. You can pick another (GitLab, Codeberg, a server of your own) below.
+    Making a project public, for anyone to read, is a separate choice, for later, and you never have to make it. (Unless the work is proprietary, we hope you will, once it is mature: what people share is what the commons around Hemvist is built from.) Nothing here is required: everything works without it. GitHub is the usual place, and it is free; you can pick another (GitLab, Codeberg, a server of your own) below.
   </div>;
 }
 
@@ -152,12 +151,14 @@ function Visibility({ origin }: { origin: string }) {
 
 function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
+  const [backup, setBackup] = useState(false);
   return (
+    <>
     <div className="cols">
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : <Backup />}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : <Backup open={backup} setOpen={setBackup} />}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (
@@ -167,6 +168,8 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
         )) : <li className="sum">No commits yet.</li>}</ul>
       </div>
     </div>
+    {backup && !o.origin && <div className="card" style={{ marginTop: 12 }}><h2>Back it up and share it</h2><div style={{ lineHeight: 1.5 }}><Explainer /><GitHubSteps /><Other /></div></div>}
+    </>
   );
 }
 
