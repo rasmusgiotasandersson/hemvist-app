@@ -35,18 +35,18 @@ async function ask(dir: string, ...args: string[]): Promise<any | null> {
   try { return JSON.parse(r.out.trim().split('\n').at(-1) ?? ''); } catch { return null; }
 }
 
-export async function coreStatus(dir: string, ref = 'master'): Promise<CoreStatus> {
+export async function coreStatus(dir: string, ref?: string): Promise<CoreStatus> {   // ref: a branch of the upstream; none means the one it serves by default
   if (oldCore(dir)) return { state: 'old' };
   const pin = readPin(dir);
   if (!pin) return { state: 'source' };
   if (!pin.url || !pin.commit) return { state: 'unknown', reason: `${CORE}/upstream is missing its url or commit` };
-  if (asksItself(dir) && ref === 'master') {                       // the project's own update.py decides, as it does for agents
+  if (asksItself(dir) && !ref) {                       // the project's own update.py decides, as it does for agents
     const s = await ask(dir, '--status');
     if (s?.state === 'current') return { ...s, last: await lastUpdate(dir) };
     if (s?.state) return s;
   }
   const { url, commit } = pin;
-  const f = await git(dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', url, `+refs/heads/${ref}:refs/${CORE.slice(1)}/check`);
+  const f = await git(dir, 'fetch', '-q', '--no-tags', '--no-write-fetch-head', url, `+${ref ? `refs/heads/${ref}` : 'HEAD'}:refs/${CORE.slice(1)}/check`);
   if (!f.ok) return { state: 'unknown', reason: `the upstream could not be reached: ${f.err.trim().split('\n')[0]}`, url, commit };
   const next = (await git(dir, 'rev-parse', `refs/${CORE.slice(1)}/check`)).out.trim();
   if (!(await git(dir, 'cat-file', '-e', `${commit}^{commit}`)).ok)
