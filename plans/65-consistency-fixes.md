@@ -4,7 +4,7 @@ Scope: project
 
 ## What it is about
 
-Rasmus asked (2026-12-20) for both Hemvist repositories to be checked for internal consistency and for suitable fixes to be made or suggested. The findings are in [scratch/consistency-open.md](../scratch/consistency-open.md); this item fixes the ones in this repository. The core's are fixed by an item of its own in `hemvist-core`.
+Rasmus asked (2026-12-20) for both Hemvist repositories to be checked for internal consistency and for suitable fixes to be made or suggested. The findings are in [scratch/consistency-open.md](../scratch/consistency-open.md); this item fixes the ones in this repository. The core's are fixed by #11 in `hemvist-core`.
 
 ## What will change
 

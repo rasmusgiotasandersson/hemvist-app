@@ -12,7 +12,7 @@ __
 
 ## 2026-12-20
 
-A check of this repository and `hemvist-core` together, fixed by [#65](../plans/65-consistency-fixes.md) here and #10 in the core. Fixed here:
+A check of this repository and `hemvist-core` together, fixed by [#65](../plans/65-consistency-fixes.md) here and #11 in the core. Fixed here:
 
 - `PROJECT.md` said this repository holds the core and its modules, which have had repositories of their own since the split; it also named another project of Rasmus's, against the rule that other projects stay out of this public repository, and a link's text still carried the plan page's old name.
 - `people/rasmus.md` said `master`, and asked agents to propose the next piece rather than start it, which contradicted Rasmus's own setting (eager execution on, in his `person.md`); how eagerly agents work is a per-person setting, so the line left the profile.
