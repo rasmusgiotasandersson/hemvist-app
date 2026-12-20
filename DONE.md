@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-20** · Done · #58 Publish the projects as private repositories, after removing what looks private (Claude). → [plan](plans/58-publish-the-projects-as-private-repositories.md)
 - **2026-12-20** · Done · #56 Take the design module from its own repository (hemvist-module-design), with the references and documents that follow (Claude). → [plan](plans/56-take-the-design-module-from-its-own-repository.md)
 - **2026-12-20** · Done · #53 The overview warns when a project's core is outside the contract numbers the app supports (Claude). → [plan](plans/53-overview-warns-when-a-core-is-outside-the-contract.md)
 - **2026-12-20** · Done · #51 Readiness for making the repositories public: stale lines, CONTRIBUTING and SECURITY in both repositories, a shorter vendor-terms text, package.json address (Claude). → [plan](plans/51-readiness-for-making-the-repositories-public.md)

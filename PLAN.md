@@ -5,7 +5,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #55 Take the design module from its own repository (hemvist-module-design), with the references and documents that follow (Claude). → [plan](plans/56-take-the-design-module-from-its-own-repository.md)
-- #58 Publish the projects as private repositories, after removing what looks private (Claude). → [plan](plans/57-publish-the-projects-as-private-repositories.md)
 
 ## Next
 
