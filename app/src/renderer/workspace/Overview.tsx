@@ -72,9 +72,14 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
 
 // A project needs no hosting service. This is the optional step, written for a person who knows nothing about git: GitHub is the
 // default we steer to (an account, a sign-in, one button), and any other git address, or a folder, goes in the field below.
-function Backup({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
-  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up and share it with colleagues</a> (optional)</>;
-  return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(false); }}>Not now</a></>;
+// The first thing a person sees on a project that exists only on their computer: a short, plain call to back it up. The
+// choice is already made for them in the form below (private, public later is preselected), so it is one click to go on.
+function BackupBanner() {
+  const [open, setOpen] = useState(false), [later, setLater] = useState(false);
+  if (later) return null;
+  if (!open) return <div className="card setup"><span><b>This project only exists on this computer.</b> If the computer is lost or breaks, so is your work. Back it up in a minute, free and private, and invite colleagues when you want to work together.</span>
+    <button className="primary" onClick={() => setOpen(true)}>Back it up</button><button onClick={() => setLater(true)}>Later</button></div>;
+  return <div className="card"><h2>Back it up and share it</h2><div style={{ lineHeight: 1.5 }}><Explainer /><GitHubSteps /><Other /></div></div>;
 }
 
 // What putting a project online means, in words for a person who has never used git. Nothing here is required.
@@ -151,14 +156,12 @@ function Visibility({ origin }: { origin: string }) {
 
 function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
-  const [backup, setBackup] = useState(false);
   return (
-    <>
     <div className="cols">
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : <Backup open={backup} setOpen={setBackup} />}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : 'Only on this computer'}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (
@@ -168,8 +171,6 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
         )) : <li className="sum">No commits yet.</li>}</ul>
       </div>
     </div>
-    {backup && !o.origin && <div className="card" style={{ marginTop: 12 }}><h2>Back it up and share it</h2><div style={{ lineHeight: 1.5 }}><Explainer /><GitHubSteps /><Other /></div></div>}
-    </>
   );
 }
 
@@ -549,6 +550,7 @@ function Overview({ d, a }: { d: ViewData; a: Actions }) {
     <>
       {o.fresh && <div className="card setup"><span>This project is new. A first conversation with your agent writes down what it is about.</span>
         <button className="primary" onClick={() => window.dispatchEvent(new Event('hemvist:setup'))}>Finish setting up</button></div>}
+      {o.isGit && !o.origin && !o.fresh && <BackupBanner />}
       <AskBox ask={a.ask} />
       <h1>{o.title}</h1>
       {o.summary && <p className="sum">{o.summary}</p>}
