@@ -74,21 +74,20 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
 // default we steer to (an account, a sign-in, one button), and any other git address, or a folder, goes in the field below.
 function Backup() {
   const [open, setOpen] = useState(false);
-  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Put it online</a> (optional)</>;
+  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up and share it with colleagues</a> (optional)</>;
   return <><Explainer /><GitHubSteps /><Other /></>;
 }
 
 // What putting a project online means, in words for a person who has never used git. Nothing here is required.
 function Explainer() {
   return <div className="hint" style={{ margin: '6px 0' }}>
-    <b>What this is.</b> Your project is a folder on this computer, with every change remembered by a tool called git. Putting it online keeps a second copy on a website that stores git projects (a "remote"). You never have to: everything works without it. People do it to
+    <b>A second copy, kept safe.</b> Your project is a folder on this computer, with every change remembered by a tool called git. Backing it up keeps a second copy on a website that stores git projects (git calls that a "remote"). It is private: nobody sees it unless you invite them. It is also what lets you
     <ul style={{ margin: '4px 0 4px 18px' }}>
-      <li><b>keep a safe copy</b>, in case this computer is lost or breaks,</li>
-      <li><b>work from another computer</b>, or hand the project to a new one,</li>
-      <li><b>share it with people</b> you choose, so they can read it or work on it with you,</li>
-      <li><b>publish it</b>, so anyone can read it, when you want that.</li>
+      <li><b>recover the project</b> if this computer is lost or breaks,</li>
+      <li><b>work together with colleagues</b>: you invite them, and everyone's changes meet in the same project,</li>
+      <li><b>carry on from another computer</b>.</li>
     </ul>
-    GitHub is the usual place, and it is free. You can pick another (GitLab, Codeberg, a server of your own) below.
+    Making a project public, for anyone to read, is a separate choice you never have to make. It is optional: everything works without any of this. GitHub is the usual place, and it is free. You can pick another (GitLab, Codeberg, a server of your own) below.
   </div>;
 }
 
@@ -106,9 +105,9 @@ function GitHubSteps() {
     return r;
   };
   if (!s) return <span className="hint">Checking…</span>;
-  if (done) return <div>Online{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. It is {vis === 'public' ? 'public' : 'private'}. {vis === 'private' && later ? 'When it is ready to share with everyone, come back here and make it public.' : ''}</div>;
+  if (done) return <div>Backed up{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. It is {vis === 'public' ? 'public' : 'private'}. {vis === 'private' && later ? 'To invite colleagues, use the repository page on GitHub (Settings, then Collaborators). Come back here if you ever want to make it public.' : vis === 'private' ? 'To invite colleagues, use the repository page on GitHub (Settings, then Collaborators).' : ''}</div>;
   return <div>
-    <b>Back up to GitHub</b> (free, and private: only you can see it)
+    <b>Back up to GitHub</b> (free; private unless you decide otherwise)
     {s.gh === 'missing' && <div className="hint">First, GitHub's helper program is needed on this computer. {s.brew
       ? <button disabled={!!busy} onClick={async () => { if ((await step('install', window.cp.github.install))?.ok) check(); }}>{busy === 'install' ? 'Installing… this takes a minute' : 'Install it'}</button>
       : <>Download it from <a href="https://cli.github.com" target="_blank" rel="noreferrer">cli.github.com</a>, install it, then <a href="#" onClick={e => { e.preventDefault(); check(); }}>check again</a>.</>}</div>}
@@ -117,11 +116,11 @@ function GitHubSteps() {
       Have one? <button disabled={!!busy} onClick={async () => { if ((await step('login', window.cp.github.login))?.ok) check(); }}>{busy === 'login' ? 'Waiting for GitHub…' : 'Sign in to GitHub'}</button>
       {code && <div>Your browser opened GitHub. Type this code there: <b style={{ fontSize: '1.3em', letterSpacing: '.1em' }}>{code}</b>, then press Continue and Authorize.</div>}
     </div>}
-    {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. Who may see the project online?
-      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && !later} onChange={() => { setVis('private'); setLater(false); }} /> <b>Private.</b> Only you, and people you invite, can see it.</label>
-      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && later} onChange={() => { setVis('private'); setLater(true); }} /> <b>Private until it is ready, then public</b> (recommended if you might share it one day). It starts private; when you are happy with it, a button here makes it public.</label>
+    {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. Who may see the backup?
+      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && !later} onChange={() => { setVis('private'); setLater(false); }} /> <b>Private.</b> Only you, and the colleagues you invite, can see it. This is the usual choice.</label>
+      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && later} onChange={() => { setVis('private'); setLater(true); }} /> <b>Private for now, public later</b> if you ever want that. It starts private; a button in the overview makes it public when you are ready.</label>
       <label style={{ display: 'block' }}><input type="radio" checked={vis === 'public'} onChange={() => setVis('public')} /> <b>Public.</b> Anyone on the internet can read it, with everything in its history. Choose this only if nothing in the project is private.</label>
-      <button disabled={!!busy} onClick={async () => { const r = await step('create', () => window.cp.github.create(vis)); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Putting it online…' : 'Put this project online'}</button></div>}
+      <button disabled={!!busy} onClick={async () => { const r = await step('create', () => window.cp.github.create(vis)); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Backing up…' : 'Back this project up'}</button></div>}
     {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
   </div>;
 }
@@ -158,7 +157,7 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Online: {o.origin}<Visibility origin={o.origin} /></> : <Backup />}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : <Backup />}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (
