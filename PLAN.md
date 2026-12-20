@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #63 Set Hemvist up by an agent: download the repository as a zip, open any agent in the folder, say set this up; no git or terminal knowledge needed (Claude). → [plan](plans/63-set-up-by-an-agent.md)
-
 ## Next
 
 ## Waiting on

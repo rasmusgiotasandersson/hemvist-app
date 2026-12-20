@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-20** · Done · #63 Set Hemvist up by an agent: download the repository as a zip, open any agent in the folder, say set this up; no git or terminal knowledge needed (Claude). → [plan](plans/63-set-up-by-an-agent.md)
 - **2026-12-20** · Done · #61 A guided way to put a project on GitHub, for people who know nothing about git: create an account, sign in, create a private repository and push, in three plain steps (Claude). → [plan](plans/61-guided-github-backup.md)
 - **2026-12-20** · Done · #55 Take the design module from its own repository (hemvist-module-design), with the references and documents that follow (Claude). → [plan](plans/56-take-the-design-module-from-its-own-repository.md)
 - **2026-12-20** · Done · #58 Publish the projects as private repositories, after removing what looks private (Claude). → [plan](plans/58-publish-the-projects-as-private-repositories.md)
