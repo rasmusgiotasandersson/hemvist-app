@@ -28,16 +28,16 @@ You need three things on your computer. Nothing here installs them for you; each
 - [**uv**](https://docs.astral.sh/uv/), which runs the core's Python scripts the same way on every OS and brings the Python version they need, so you do not install Python separately.
 - **An AI coding agent** that reads `AGENTS.md`, such as [Claude Code](https://claude.com/claude-code).
 
-| | Windows | macOS | Linux |
+| | Windows (through WSL) | macOS | Linux |
 |---|---|---|---|
-| git ([guide](https://git-scm.com/downloads)) | the [Git for Windows](https://git-scm.com/download/win) installer | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
-| uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | `winget install --id=astral-sh.uv -e` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| git ([guide](https://git-scm.com/downloads)) | inside WSL, as on Linux (usually already there) | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
+| uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | inside WSL, as on Linux | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 
-Check with `git --version` and `uv --version` in a new terminal window (PowerShell on Windows). The app and the core are meant to run the same on all three systems. Where Windows lacks something Linux has (the phone handoff needs a terminal Windows does not offer), [WSL](https://learn.microsoft.com/windows/wsl/install), a Linux that runs inside Windows, is the way: `wsl --install` once, then follow the Linux column inside it.
+Check with `git --version` and `uv --version` in a new terminal window in the same place. **Windows is used through [WSL](https://learn.microsoft.com/windows/wsl/install)**, a Linux that runs inside Windows: run `wsl --install` once, open its terminal, and follow the Linux column there. That keeps one way of working across macOS, Linux and Windows, and everything Hemvist does is written for it.
 
 ## Run the desktop app
 
-There is no download yet: the app is built from this repo's source, on your own computer, in a few minutes. Besides the tools above you need [**Node**](https://nodejs.org/) 22.12 or newer (`winget install OpenJS.NodeJS.LTS` on Windows, `brew install node` on macOS, or the installer from nodejs.org). Then:
+There is no download yet: the app is built from this repo's source, on your own computer, in a few minutes. Besides the tools above you need [**Node**](https://nodejs.org/) 22.12 or newer (`brew install node` on macOS, your package manager or the installer from nodejs.org on Linux and WSL). Then:
 
 ```bash
 git clone https://github.com/rasmusgiotasandersson/hemvist-app hemvist-app
