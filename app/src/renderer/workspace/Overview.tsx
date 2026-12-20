@@ -92,7 +92,7 @@ function Explainer() {
 }
 
 function GitHubSteps() {
-  const [s, setS] = useState<{ gh: string; login?: string; brew?: boolean } | null>(null);
+  const [s, setS] = useState<{ gh: string; login?: string; installer?: string | null } | null>(null);
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [code, setCode] = useState(''), [done, setDone] = useState('');
   const check = () => window.cp.github.state().then(setS);
   useEffect(() => { check(); return window.cp.github.onCode(c => setCode(c)); }, []);
@@ -108,7 +108,7 @@ function GitHubSteps() {
   if (done) return <div>Backed up{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. It is {vis === 'public' ? 'public' : 'private'}. {vis === 'private' && later ? 'To invite colleagues, use the repository page on GitHub (Settings, then Collaborators). Come back here if you ever want to make it public.' : vis === 'private' ? 'To invite colleagues, use the repository page on GitHub (Settings, then Collaborators).' : ''}</div>;
   return <div>
     <b>Back up to GitHub</b> (free; private unless you decide otherwise)
-    {s.gh === 'missing' && <div className="hint">First, GitHub's helper program is needed on this computer. {s.brew
+    {s.gh === 'missing' && <div className="hint">First, GitHub's helper program is needed on this computer. {s.installer
       ? <button disabled={!!busy} onClick={async () => { if ((await step('install', window.cp.github.install))?.ok) check(); }}>{busy === 'install' ? 'Installing… this takes a minute' : 'Install it'}</button>
       : <>Download it from <a href="https://cli.github.com" target="_blank" rel="noreferrer">cli.github.com</a>, install it, then <a href="#" onClick={e => { e.preventDefault(); check(); }}>check again</a>.</>}</div>}
     {s.gh === 'signed-out' && <div className="hint">

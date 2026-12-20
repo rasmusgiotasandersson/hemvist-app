@@ -5,10 +5,16 @@ import { ChildProcess, execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type GhState = { gh: 'missing' | 'signed-out' | 'ready'; login?: string; brew?: boolean };
+export type Installer = 'brew' | 'winget' | null;
 
-// Read when used, so a changed PATH is seen; a Mac app starts with a short PATH, so Homebrew's folders are added.
-const env = () => ({ ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', PATH: `${process.env.PATH ?? ''}:/opt/homebrew/bin:/usr/local/bin` });
+export type GhState = { gh: 'missing' | 'signed-out' | 'ready'; login?: string; installer?: Installer };
+
+// Read when used, so a changed PATH is seen. An app started from the desktop can have a short PATH on macOS and Linux, so the
+// usual folders of Homebrew and the system's packages are added there; Windows keeps its own.
+const env = () => {
+  const extra = process.platform === 'win32' ? [] : ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
+  return { ...process.env, GH_PROMPT_DISABLED: '1', GIT_TERMINAL_PROMPT: '0', PATH: [process.env.PATH ?? '', ...extra].join(path.delimiter) };
+};
 
 function run(cmd: string, args: string[], cwd?: string, ms = 120000): Promise<{ ok: boolean; out: string; err: string }> {
   return new Promise(resolve => execFile(cmd, args, { cwd, timeout: ms, maxBuffer: 16 << 20, env: env() }, (e, out, err) => resolve({ ok: !e, out: String(out), err: String(err) })));
@@ -16,14 +22,25 @@ function run(cmd: string, args: string[], cwd?: string, ms = 120000): Promise<{ 
 
 export async function ghState(): Promise<GhState> {
   const v = await run('gh', ['--version'], undefined, 10000);
-  if (!v.ok) return { gh: 'missing', brew: (await run('brew', ['--version'], undefined, 10000)).ok };
+  if (!v.ok) return { gh: 'missing', installer: await installer() };
   const u = await run('gh', ['api', 'user', '-q', '.login'], undefined, 20000);
   return u.ok && u.out.trim() ? { gh: 'ready', login: u.out.trim() } : { gh: 'signed-out' };
 }
 
+// What can install GitHub's program here without the person typing a command: winget on Windows, Homebrew where it exists
+// (macOS, and Linux with Homebrew). Otherwise null, and the guide points to its download page.
+export async function installer(): Promise<Installer> {
+  if (process.platform === 'win32') return (await run('winget', ['--version'], undefined, 10000)).ok ? 'winget' : null;
+  return (await run('brew', ['--version'], undefined, 10000)).ok ? 'brew' : null;
+}
+
 export async function installGh(): Promise<{ ok: boolean; message?: string }> {
-  const r = await run('brew', ['install', 'gh'], undefined, 600000);
-  return r.ok ? { ok: true } : { ok: false, message: r.err.trim().split('\n').slice(-3).join('\n') || 'The install did not finish.' };
+  const how = await installer();
+  if (!how) return { ok: false, message: 'There is nothing here to install it with. Download it from cli.github.com.' };
+  const r = how === 'winget'
+    ? await run('winget', ['install', '--id', 'GitHub.cli', '-e', '--accept-package-agreements', '--accept-source-agreements'], undefined, 600000)
+    : await run('brew', ['install', 'gh'], undefined, 600000);
+  return r.ok ? { ok: true } : { ok: false, message: (r.err.trim() || r.out.trim()).split('\n').slice(-3).join('\n') || 'The install did not finish.' };
 }
 
 let login: ChildProcess | null = null;

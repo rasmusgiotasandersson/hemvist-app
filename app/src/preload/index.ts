@@ -32,7 +32,7 @@ const api = {
   core: call('project:core'),
   coreUpdate: call('project:core-update'),
   github: {
-    state: call('github:state') as () => Promise<{ gh: 'missing' | 'signed-out' | 'ready'; login?: string; brew?: boolean }>,
+    state: call('github:state') as () => Promise<{ gh: 'missing' | 'signed-out' | 'ready'; login?: string; installer?: 'brew' | 'winget' | null }>,
     install: call('github:install') as () => Promise<{ ok: boolean; message?: string }>,
     login: call('github:login') as () => Promise<{ ok: boolean; message?: string }>,
     cancel: call('github:cancel'),
