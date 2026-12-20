@@ -43,6 +43,10 @@ const api = {
     onCode: (f: (code: string, url: string) => void) => { const h = (_: unknown, c: string, u: string) => f(c, u); ipcRenderer.on('github:code', h); return () => { ipcRenderer.removeListener('github:code', h); }; },
   },
   setRemote: call('project:remote') as (address: string) => Promise<{ ok: boolean; message?: string } | null>,
+  privateBackup: {
+    status: call('project:private-status') as () => Promise<{ repo: boolean; url: string | null; pending: number | null; suggested: string | null; github: boolean } | null>,
+    start: call('project:private-backup') as (address?: string) => Promise<{ ok: boolean; url?: string; message?: string } | null>,
+  },
   chat: {
     state: call('chat:state'),
     newConversation: call('chat:new'),

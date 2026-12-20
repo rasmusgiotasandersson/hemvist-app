@@ -1,6 +1,6 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
 // Deliverables and agents run as processes of their own (standalone.ts, agenthost.ts), so they outlive this one.
-import { setRemote } from './remote';
+import { privateBackup, privateStatus, setRemote } from './remote';
 import { cancelLogin, createRepo, ghLogin, ghState, installGh, makePublic, visibility } from './github';
 import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
 import { execFileSync, spawn } from 'node:child_process';
@@ -204,6 +204,8 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
 // The project's core against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return { ...(await coreStatus(d)), contract: coreContract(d) }; });
 ipcMain.handle('project:remote', (e, address: string) => { const d = byWindow(e); return d ? setRemote(d, address) : null; });
+ipcMain.handle('project:private-status', e => { const d = byWindow(e); return d ? privateStatus(d) : null; });
+ipcMain.handle('project:private-backup', (e, address?: string) => { const d = byWindow(e); return d ? privateBackup(d, typeof address === 'string' ? address : undefined) : null; });
 // The guided GitHub backup: where the person is, installing GitHub's program, signing in on the web (the code to type is sent
 // to the window and the device page opened in their browser), and creating the private repository.
 ipcMain.handle('github:state', () => ghState());

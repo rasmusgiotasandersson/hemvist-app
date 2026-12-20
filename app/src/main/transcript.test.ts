@@ -28,24 +28,25 @@ test('the markdown is written by the core, from the latest state', async () => {
   expect(fs.readFileSync(path.join(d, c.transcript!), 'utf8')).toBe('# Hi\n\n- Date: 2026-12-11\n- Taking part: Rasmus, Claude\n\n**Rasmus**\n\none\n\n**Claude**\n\ntwo\n');
 });
 
-test('committed alone, and only when something changed; what git ignores stays out', async () => {
+test("never committed to the project; committed alone to its private side repository when it has one", async () => {
   const d = repo(), f = 'transcripts/conversations/2026-12-11-a.md';
   fs.mkdirSync(path.join(d, 'transcripts/conversations'), { recursive: true });
   fs.writeFileSync(path.join(d, f), '# A\n');
   fs.writeFileSync(path.join(d, f.replace(/\.md$/, '.json')), '{}');
-  fs.writeFileSync(path.join(d, 'other.md'), 'x'); git(d, 'add', 'other.md');
+  const head = git(d, 'rev-parse', 'HEAD');
   expect(await commitTranscript(d, f, 'A')).toBeNull();
-  expect(git(d, 'log', '-1', '--format=%s', '--name-only')).toBe('Add conversation: A\n\n' + f.replace(/\.md$/, '.json') + '\n' + f + '\n');
-  expect(git(d, 'status', '--porcelain')).toBe('A  other.md\n');   // what else was staged stays staged
+  expect(git(d, 'rev-parse', 'HEAD')).toBe(head);                  // no side repository: it stays on this computer
+  const side = path.join(d, 'transcripts');
+  git(side, 'init', '-q', '-b', 'main'); git(side, 'config', 'user.name', 'T'); git(side, 'config', 'user.email', 't@t'); git(side, 'config', 'commit.gpgsign', 'false');
+  expect(await commitTranscript(d, f, 'A')).toBeNull();
+  expect(git(side, 'log', '-1', '--format=%s', '--name-only')).toBe('Add conversation: A\n\nconversations/2026-12-11-a.json\nconversations/2026-12-11-a.md\n');
+  expect(git(d, 'rev-parse', 'HEAD')).toBe(head);
+  const before = git(side, 'rev-parse', 'HEAD');
   expect(await commitTranscript(d, f, 'A')).toBeNull();            // nothing new: no commit
+  expect(git(side, 'rev-parse', 'HEAD')).toBe(before);
   fs.appendFileSync(path.join(d, f), 'more\n');
   await commitTranscript(d, f, 'A');
-  expect(git(d, 'log', '-1', '--format=%s')).toBe('Update conversation: A\n');
-  const g = 'transcripts/conversations/2026-12-11-b.md';
-  fs.writeFileSync(path.join(d, g), '# B\n');
-  fs.writeFileSync(path.join(d, '.gitignore'), '/transcripts/conversations/*-b.*\n');
-  await commitTranscript(d, g, 'B');
-  expect(git(d, 'log', '-1', '--format=%s')).toBe('Update conversation: A\n');
+  expect(git(side, 'log', '-1', '--format=%s')).toBe('Update conversation: A\n');
 });
 
 test('transcripts written while the app kept them on this computer stay there, each by name; new ones do not', () => {

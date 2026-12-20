@@ -54,7 +54,7 @@ describe('core updates', () => {
     const r = await coreUpdate(proj, s.next);
     expect(r).toMatchObject({ ok: true });
     expect(fs.readFileSync(path.join(proj, '.hemvist', 'AGENTS.md'), 'utf8')).toContain('- A new rule.');
-    expect(git(proj, 'log', '-1', '--format=%s')).toMatch(/^Update \.hemvist to /);
+    expect(git(proj, 'log', '-2', '--format=%s')).toMatch(/^Update \.hemvist to /m);   // then, the first time, keeping transcripts/ out
     expect(git(proj, 'status', '--porcelain')).toBe('');
     expect(await coreStatus(proj)).toMatchObject({ state: 'current' });
     expect((await coreUpdate(proj, 'not a sha')).ok).toBe(false);

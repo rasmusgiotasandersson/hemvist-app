@@ -154,6 +154,28 @@ function Visibility({ origin }: { origin: string }) {
   return <div className="hint">It is {v}. {v === 'private' && <button disabled={busy} onClick={go}>{busy ? 'Making it public…' : 'It is ready: make it public'}</button>}{msg && <div style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}</div>;
 }
 
+// Conversations stay on this computer, out of the project's repository. Where the project is backed up, this offers a
+// private side repository for them on the same host (made on GitHub, or an address made by hand elsewhere), and says where
+// they go once there is one.
+function PrivateBackup() {
+  const [s, setS] = useState<Awaited<ReturnType<typeof window.cp.privateBackup.status>>>(null);
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [addr, setAddr] = useState('');
+  const load = () => window.cp.privateBackup.status().then(setS);
+  useEffect(() => { load(); }, []);
+  if (!s) return null;
+  if (s.repo && s.url) return <div className="hint">Conversations are kept on this computer, and backed up privately at: {s.url}{s.pending ? ` (${s.pending} not sent yet)` : ''}</div>;
+  const go = async (address?: string) => {
+    setBusy(true); setMsg(''); const r = await window.cp.privateBackup.start(address); setBusy(false);
+    if (r?.ok) load(); else setMsg(r?.message || 'The backup could not be made.');
+  };
+  return <div className="hint">Conversations are kept on this computer, never in the project's repository.{' '}
+    {s.github
+      ? <button disabled={busy} onClick={() => go()} title={`Makes ${s.suggested} on GitHub, private, and sends the conversations there as they go quiet`}>{busy ? 'Backing up…' : 'Back them up to a private repository'}</button>
+      : <span>To back them up, make a private repository on the host{s.suggested ? <> (such as {s.suggested})</> : null} and give its address:{' '}
+        <input value={addr} placeholder={s.suggested ?? 'git address'} onChange={e => setAddr(e.target.value)} /> <button disabled={busy || !addr.trim()} onClick={() => go(addr)}>{busy ? 'Backing up…' : 'Back up'}</button></span>}
+    {msg && <div style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}</div>;
+}
+
 function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
   return (
@@ -161,7 +183,7 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /></> : 'Only on this computer'}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Backed up at: {o.origin}<Visibility origin={o.origin} /><PrivateBackup /></> : 'Only on this computer'}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (
