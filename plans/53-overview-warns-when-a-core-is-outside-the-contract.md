@@ -13,3 +13,7 @@ The app declares which contract numbers of Hemvist core it works with (`SUPPORTE
 ## How it is checked
 
 `npm test` and `npm run typecheck` in `app/`; the card is described in `app/WORKSPACE.md`.
+
+## Outcome
+
+Done 2026-12-20. `project:core` now returns `coreContract()` beside the update status and the core card on the overview shows one line when the number is unsupported (older or newer); `app/WORKSPACE.md` describes it. `coreContract` itself was already tested for the three cases, so no new test; typecheck clean, 104 of 104 tests pass. Not seen on screen, since the app is not to be launched until Rasmus asks. Worked in the shared folder, not a working copy, as no other session was at work.
