@@ -5,7 +5,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 ## Now
 
 - #60 A guided way to put a project on GitHub, for people who know nothing about git: create an account, sign in, create a private repository and push, in three plain steps (Claude). → [plan](plans/61-guided-github-backup.md)
-- #61 A guided way to put a project on GitHub, for people who know nothing about git: create an account, sign in, create a private repository and push, in three plain steps (Claude). → [plan](plans/61-guided-github-backup.md)
 
 ## Next
 
