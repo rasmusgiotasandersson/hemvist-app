@@ -2,6 +2,7 @@
 
 The work that has been finished or given up, newest first: each item's line as it stood in `PLAN.md`, with the date it left the plan, and its plan file, which keeps how and why. The rules are in `.hemvist/AGENTS.md`.
 
+- **2026-12-21** · Done · #69 Offer a private side repository for a project's conversations, which stay out of its repository (agent). → [plan](plans/69-back-up-conversations-privately.md)
 - **2026-12-21** · Done · #67 The app's README describes the app, and summarises the core's part instead of copying it (Claude). → [plan](plans/67-app-readme-describes-the-app.md)
 - **2026-12-20** · Done · #65 Fix the consistency findings of 2026-12-20 in this repository (Claude). → [plan](plans/65-consistency-fixes.md)
 - **2026-12-20** · Done · #63 Set Hemvist up by an agent: download the repository as a zip, open any agent in the folder, say set this up; no git or terminal knowledge needed (Claude). → [plan](plans/63-set-up-by-an-agent.md)

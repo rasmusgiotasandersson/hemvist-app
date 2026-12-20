@@ -20,3 +20,7 @@ A test in `remote.test.ts` against a project with the core and a bare repository
 ## What needs deciding
 
 Nothing: Rasmus asked for it.
+
+## Outcome
+
+Built as planned, in c96e457. `remote.ts` gained `privateStatus` and `privateBackup`, which ask the project's core (`transcripts.py backup-status` and `backup`, with `--create` when the project is on GitHub); the overview shows, under "Backed up at", either where conversations are backed up privately or a button that makes `<project>-private` on GitHub (a field for an address elsewhere). Since the app already committed every conversation through the core, the conversation code itself did not change: the core now sends each one to the side repository, or keeps it uncommitted without one. Four app tests that expected commits in the project now expect them in the side repository; the core update test allows the one-time commit that keeps `transcripts/` out. Checked with `npm test` (112 passing) and `npm run typecheck`. Not looked at in the running app.
