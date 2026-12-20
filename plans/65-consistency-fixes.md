@@ -17,3 +17,7 @@ The pre-commit hook (links, tables, quick tests) and a re-read of each changed l
 ## Needs deciding
 
 Nothing: every fix brings a document in line with a call already made.
+
+## Outcome
+
+Done 2026-12-20 as planned, in fdb8d82: each finding and what was kept deliberately is recorded in [scratch/consistency-resolved.md](../scratch/consistency-resolved.md). One change of substance: `people/rasmus.md` no longer asks agents to propose rather than start, since that is Rasmus's per-person setting and his says the opposite. Checked by the commit hook (links, tables, generated context, quick tests).
