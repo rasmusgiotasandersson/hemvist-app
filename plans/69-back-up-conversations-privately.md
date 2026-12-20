@@ -1,4 +1,4 @@
-# #68 Offer a private side repository for a project's conversations
+# #69 Offer a private side repository for a project's conversations
 
 Scope: project
 
