@@ -1,7 +1,7 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
 // Deliverables and agents run as processes of their own (standalone.ts, agenthost.ts), so they outlive this one.
 import { setRemote } from './remote';
-import { cancelLogin, createRepo, ghLogin, ghState, installGh } from './github';
+import { cancelLogin, createRepo, ghLogin, ghState, installGh, makePublic, visibility } from './github';
 import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -212,7 +212,9 @@ ipcMain.handle('github:install', () => installGh());
 ipcMain.handle('github:login', e => ghLogin((code, url) => { e.sender.send('github:code', code, url); shell.openExternal(url); }));
 ipcMain.handle('github:cancel', () => cancelLogin());
 ipcMain.handle('github:signup', () => shell.openExternal('https://github.com/signup'));
-ipcMain.handle('github:create', (e) => { const d = byWindow(e); return d ? createRepo(d, displayName(d)) : null; });
+ipcMain.handle('github:create', (e, vis: 'private' | 'public') => { const d = byWindow(e); return d ? createRepo(d, displayName(d), vis === 'public' ? 'public' : 'private') : null; });
+ipcMain.handle('github:visibility', e => { const d = byWindow(e); return d ? visibility(d) : null; });
+ipcMain.handle('github:public', e => { const d = byWindow(e); return d ? makePublic(d) : null; });
 ipcMain.handle('project:core-update', (e, next: string) => { const d = byWindow(e); return d ? coreUpdate(d, next) : null; });
 // The wizard in a new project's window: whether the project is still new, and whether to offer the tour.
 ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });

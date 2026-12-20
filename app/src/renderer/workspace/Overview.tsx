@@ -74,8 +74,22 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
 // default we steer to (an account, a sign-in, one button), and any other git address, or a folder, goes in the field below.
 function Backup() {
   const [open, setOpen] = useState(false);
-  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up online</a> (optional)</>;
-  return <><GitHubSteps /><Other /></>;
+  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Put it online</a> (optional)</>;
+  return <><Explainer /><GitHubSteps /><Other /></>;
+}
+
+// What putting a project online means, in words for a person who has never used git. Nothing here is required.
+function Explainer() {
+  return <div className="hint" style={{ margin: '6px 0' }}>
+    <b>What this is.</b> Your project is a folder on this computer, with every change remembered by a tool called git. Putting it online keeps a second copy on a website that stores git projects (a "remote"). You never have to: everything works without it. People do it to
+    <ul style={{ margin: '4px 0 4px 18px' }}>
+      <li><b>keep a safe copy</b>, in case this computer is lost or breaks,</li>
+      <li><b>work from another computer</b>, or hand the project to a new one,</li>
+      <li><b>share it with people</b> you choose, so they can read it or work on it with you,</li>
+      <li><b>publish it</b>, so anyone can read it, when you want that.</li>
+    </ul>
+    GitHub is the usual place, and it is free. You can pick another (GitLab, Codeberg, a server of your own) below.
+  </div>;
 }
 
 function GitHubSteps() {
@@ -83,6 +97,7 @@ function GitHubSteps() {
   const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [code, setCode] = useState(''), [done, setDone] = useState('');
   const check = () => window.cp.github.state().then(setS);
   useEffect(() => { check(); return window.cp.github.onCode(c => setCode(c)); }, []);
+  const [vis, setVis] = useState<'private' | 'public'>('private'), [later, setLater] = useState(true);
   const step = async (name: string, f: () => Promise<{ ok: boolean; message?: string } | null>) => {
     setBusy(name); setMsg('');
     const r = await f();
@@ -91,7 +106,7 @@ function GitHubSteps() {
     return r;
   };
   if (!s) return <span className="hint">Checking…</span>;
-  if (done) return <div>Backed up{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. Every change you commit can now be pushed there.</div>;
+  if (done) return <div>Online{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. It is {vis === 'public' ? 'public' : 'private'}. {vis === 'private' && later ? 'When it is ready to share with everyone, come back here and make it public.' : ''}</div>;
   return <div>
     <b>Back up to GitHub</b> (free, and private: only you can see it)
     {s.gh === 'missing' && <div className="hint">First, GitHub's helper program is needed on this computer. {s.brew
@@ -102,7 +117,11 @@ function GitHubSteps() {
       Have one? <button disabled={!!busy} onClick={async () => { if ((await step('login', window.cp.github.login))?.ok) check(); }}>{busy === 'login' ? 'Waiting for GitHub…' : 'Sign in to GitHub'}</button>
       {code && <div>Your browser opened GitHub. Type this code there: <b style={{ fontSize: '1.3em', letterSpacing: '.1em' }}>{code}</b>, then press Continue and Authorize.</div>}
     </div>}
-    {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. <button disabled={!!busy} onClick={async () => { const r = await step('create', window.cp.github.create); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Backing up…' : 'Back this project up'}</button></div>}
+    {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. Who may see the project online?
+      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && !later} onChange={() => { setVis('private'); setLater(false); }} /> <b>Private.</b> Only you, and people you invite, can see it.</label>
+      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'private' && later} onChange={() => { setVis('private'); setLater(true); }} /> <b>Private until it is ready, then public</b> (recommended if you might share it one day). It starts private; when you are happy with it, a button here makes it public.</label>
+      <label style={{ display: 'block' }}><input type="radio" checked={vis === 'public'} onChange={() => setVis('public')} /> <b>Public.</b> Anyone on the internet can read it, with everything in its history. Choose this only if nothing in the project is private.</label>
+      <button disabled={!!busy} onClick={async () => { const r = await step('create', () => window.cp.github.create(vis)); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Putting it online…' : 'Put this project online'}</button></div>}
     {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
   </div>;
 }
@@ -118,6 +137,20 @@ function Other() {
   </div>;
 }
 
+// For a GitHub project: whether it is private or public now, and, while private, the button that makes it public once the
+// person decides it is ready. Public cannot be quietly undone, so it asks first and says what that means.
+function Visibility({ origin }: { origin: string }) {
+  const [v, setV] = useState<string | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  useEffect(() => { if (/github\.com/.test(origin)) window.cp.github.visibility().then(setV); }, [origin]);
+  if (!v) return null;
+  const go = async () => {
+    if (!window.confirm('Make this project public?\n\nAnyone on the internet will be able to read it, including everything written in it and its whole history, and anyone can keep a copy. Check that nothing private is in it first. You can make it private again later, but copies others already made stay theirs.')) return;
+    setBusy(true); const r = await window.cp.github.makePublic(); setBusy(false);
+    if (r?.ok) setV('public'); else setMsg(r?.message || 'GitHub did not change it.');
+  };
+  return <div className="hint">It is {v}. {v === 'private' && <button disabled={busy} onClick={go}>{busy ? 'Making it public…' : 'It is ready: make it public'}</button>}{msg && <div style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}</div>;
+}
+
 function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
   return (
@@ -125,7 +158,7 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? `Remote: ${o.origin}` : <Backup />}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? <>Online: {o.origin}<Visibility origin={o.origin} /></> : <Backup />}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (

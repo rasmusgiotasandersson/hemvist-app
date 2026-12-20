@@ -55,17 +55,29 @@ export function cancelLogin() { login?.kill(); login = null; }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
 
-// A private repository named after the project (a taken name gets a number), set as the project's remote, with the first push.
-export async function createRepo(dir: string, title: string): Promise<{ ok: boolean; url?: string; message?: string }> {
+// A repository, private unless the person chose public, named after the project (a taken name gets a number), set as the project's remote, with the first push.
+export async function createRepo(dir: string, title: string, visibility: 'private' | 'public' = 'private'): Promise<{ ok: boolean; url?: string; message?: string }> {
   if (!fs.existsSync(path.join(dir, '.git'))) return { ok: false, message: 'This folder is not a git project yet.' };
   const base = slug(title);
   let last = '';
   for (let n = 1; n <= 5; n++) {
     const name = n === 1 ? base : `${base}-${n}`;
-    const r = await run('gh', ['repo', 'create', name, '--private', '--source', dir, '--remote', 'origin', '--push'], dir);
+    const r = await run('gh', ['repo', 'create', name, visibility === 'public' ? '--public' : '--private', '--source', dir, '--remote', 'origin', '--push'], dir);
     if (r.ok) return { ok: true, url: (r.out + r.err).match(/https:\/\/github\.com\/\S+/)?.[0] };
     last = r.err.trim();
     if (!/already exists|name already/i.test(last)) break;
   }
   return { ok: false, message: last.split('\n').slice(-3).join('\n') || 'The repository could not be created.' };
+}
+
+// What a project's GitHub repository is now, and making it public when the person decides it is ready. Public cannot be
+// quietly undone: everyone can read the whole history, and copies can be made, so the app asks first and says so.
+export async function visibility(dir: string): Promise<'private' | 'public' | null> {
+  const r = await run('gh', ['repo', 'view', '--json', 'visibility', '-q', '.visibility'], dir, 20000);
+  const v = r.out.trim().toLowerCase();
+  return r.ok && (v === 'private' || v === 'public') ? v : null;
+}
+export async function makePublic(dir: string): Promise<{ ok: boolean; message?: string }> {
+  const r = await run('gh', ['repo', 'edit', '--visibility', 'public', '--accept-visibility-change-consequences'], dir, 60000);
+  return r.ok ? { ok: true } : { ok: false, message: r.err.trim().split('\n').slice(-3).join('\n') || 'GitHub did not change it.' };
 }
