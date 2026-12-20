@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #65 Fix the consistency findings of 2026-12-20 in this repository (Claude). → [plan](plans/64-consistency-fixes.md)
+- #65 Fix the consistency findings of 2026-12-20 in this repository (Claude). → [plan](plans/65-consistency-fixes.md)
 
 ## Next
 
