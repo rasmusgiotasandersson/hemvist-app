@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #67 The app's README describes the app, and summarises the core's part instead of copying it (Claude). → [plan](plans/67-app-readme-describes-the-app.md)
-
 ## Next
 
 ## Waiting on
