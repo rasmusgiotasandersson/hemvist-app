@@ -21,8 +21,8 @@ import { Hosts, SPEC_ENV } from './agenthost';
 import { startAgent } from './agents';
 import fs from 'node:fs';
 
-// Apps started from Finder get a minimal PATH, so the tools a deliverable or agent needs (uv, git, cargo, nvm's node...)
-// go missing. Take PATH from the person's own login shell, as Terminal sees it, and add the usual places as a fallback.
+// Apps started from the desktop (Finder, a launcher) get a minimal PATH, so the tools a deliverable or agent needs (uv, git, cargo, nvm's node...)
+// go missing. Take PATH from the person's own login shell, as a terminal sees it, and add the usual places as a fallback.
 process.env.PATH = [loginShellPath(), process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin',
   path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.cargo/bin')]
   .join(path.delimiter).split(path.delimiter)
@@ -35,7 +35,7 @@ function loginShellPath(): string {
   if (process.platform === 'win32') return '';
   const mark = '__HEMVIST_PATH__';
   try {
-    const out = execFileSync(process.env.SHELL || '/bin/zsh', ['-ilc', `printf '${mark}%s${mark}' "$PATH"`],
+    const out = execFileSync(process.env.SHELL || '/bin/sh', ['-ilc', `printf '${mark}%s${mark}' "$PATH"`],
       { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, TERM: 'dumb' } });
     return out.split(mark)[1] ?? '';
   } catch { return ''; }

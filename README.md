@@ -33,7 +33,7 @@ You need three things on your computer. Nothing here installs them for you; each
 | git ([guide](https://git-scm.com/downloads)) | the [Git for Windows](https://git-scm.com/download/win) installer | run `git --version` in Terminal and accept the offer to install Apple's tools, or `brew install git` | your package manager, for example `sudo apt install git` or `sudo dnf install git` |
 | uv ([guide](https://docs.astral.sh/uv/getting-started/installation/)) | `winget install --id=astral-sh.uv -e` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 
-Check with `git --version` and `uv --version` in a new terminal window (PowerShell on Windows).
+Check with `git --version` and `uv --version` in a new terminal window (PowerShell on Windows). The app and the core are meant to run the same on all three systems. Where Windows lacks something Linux has (the phone handoff needs a terminal Windows does not offer), [WSL](https://learn.microsoft.com/windows/wsl/install), a Linux that runs inside Windows, is the way: `wsl --install` once, then follow the Linux column inside it.
 
 ## Run the desktop app
 

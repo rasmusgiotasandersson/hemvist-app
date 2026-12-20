@@ -1,6 +1,6 @@
 // Continue on phone: a conversation from the chat panel, reopened as an interactive Claude Code session with its
 // remote on, so it carries on in the Claude phone app with its memory. Claude Code's streaming mode, which the panel
-// uses, ignores the remote option, and the interactive session needs a terminal: macOS's `script` gives it one that
+// uses, ignores the remote option, and the interactive session needs a terminal: `script` gives it one (macOS's and Linux's differ, see `scriptCommand`) that
 // nobody sees. What is said on the phone lands in the same saved session, so the panel reads it back afterwards
 // and carries on from there (PROJECT.md, "On a phone").
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -31,6 +31,16 @@ export function readScreen(text: string): PhoneEvent | null {
   return null;
 }
 
+// How `script` is called differs: macOS and BSD take the command after the file (`script -q /dev/null cmd args`), Linux's
+// util-linux takes it as one quoted string after -c. Returns the arguments for `/bin/sh -c`.
+export function scriptCommand(args: string[], platform = process.platform): string[] {
+  if (platform === 'linux') {
+    const quoted = args.map(a => `'${a.replace(/'/g, `'\\''`)}'`).join(' ');
+    return [`sleep 2147483647 | exec script -qefc "$1" /dev/null`, 'sh', `exec ${quoted}`];
+  }
+  return ['sleep 2147483647 | exec script -q /dev/null "$@"', 'sh', ...args];
+}
+
 export class PhoneSession {
   private child: ChildProcess;
   private screen = '';
@@ -39,8 +49,9 @@ export class PhoneSession {
   constructor(cwd: string, session: string, name: string, on: (e: PhoneEvent) => void, command = 'claude') {
     // `script` refuses Node's own pipes for its input (they are sockets on macOS) but takes a shell pipe, kept open
     // by a long sleep; the sleep, `script` and Claude Code share one process group, so closing ends all three.
+    if (process.platform === 'win32') { queueMicrotask(() => on({ kind: 'failed', message: 'Continuing on the phone needs a terminal that Windows does not have. Run Hemvist in WSL (Windows Subsystem for Linux) to use it.' })); this.child = spawn(process.execPath, ['-e', '0']); this.timer = setTimeout(() => {}, 0); return; }
     const args = [command, '--resume', session, '--remote-control', name, '--no-chrome', '--permission-mode', 'default'];
-    this.child = spawn('/bin/sh', ['-c', 'sleep 2147483647 | exec script -q /dev/null "$@"', 'sh', ...args],
+    this.child = spawn('/bin/sh', ['-c', ...scriptCommand(args)],
       { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, TERM: 'xterm-256color' } });
     const finish = (e: PhoneEvent) => { if (this.done) return; this.done = true; clearTimeout(this.timer); on(e); };
     const read = (d: Buffer) => {

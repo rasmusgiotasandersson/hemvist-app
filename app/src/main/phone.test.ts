@@ -44,3 +44,11 @@ test('what was said on the phone is read back from the saved session, after the 
   expect(f).toBe(path.join(dir, 'abc.jsonl'));
   expect(saidSince(f, Date.parse(at(10)))).toEqual([{ who: 'user', text: 'What did I ask?' }, { who: 'agent', text: 'To reply OK.' }]);
 });
+
+import { scriptCommand } from './phone';
+test('script is called the way each system takes it', () => {
+  expect(scriptCommand(['claude', '--name', "it's"], 'darwin')).toEqual(['sleep 2147483647 | exec script -q /dev/null "$@"', 'sh', 'claude', '--name', "it's"]);
+  const [cmd, , arg] = scriptCommand(['claude', '--name', "it's"], 'linux');
+  expect(cmd).toContain('script -qefc "$1" /dev/null');
+  expect(arg).toBe(`exec 'claude' '--name' 'it'\\''s'`);
+});
