@@ -70,6 +70,20 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
   );
 }
 
+// A project needs no hosting service. This is the optional step: paste any git address (GitHub, GitLab, Codeberg, a server
+// of one's own, or a folder) and the project is pushed there, for a backup and for sharing.
+function Backup() {
+  const [open, setOpen] = useState(false), [url, setUrl] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up to a git address</a> (optional)</>;
+  const go = async () => { setBusy(true); setMsg(''); const r = await window.cp.setRemote(url); setBusy(false); setMsg(r?.ok ? 'Pushed. Reload the overview to see it.' : r?.message || 'That did not work.'); };
+  return <>
+    <input value={url} placeholder="https://… or git@… or a folder" onChange={e => setUrl(e.target.value)} style={{ width: '100%' }} />
+    <button disabled={busy || !url.trim()} onClick={go}>{busy ? 'Pushing…' : 'Save and push'}</button>
+    <span className="hint"> Any git host works; sign in to it the way git already does.</span>
+    {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
+  </>;
+}
+
 function Activity({ o, a }: { o: Summary; a: Actions }) {
   const weeks = o.weeks ?? [], max = Math.max(1, ...weeks);
   return (
@@ -77,7 +91,7 @@ function Activity({ o, a }: { o: Summary; a: Actions }) {
       <div className="card"><h2>Commits per week</h2>
         <div className="bars">{weeks.map((n, i) => <i key={i} className={n ? '' : 'z'} style={{ height: `${n ? Math.max(4, n / max * 100) : 2}%` }} title={`${n} commits, ${11 - i} weeks ago`} />)}</div>
         <div className="axis"><span>12 weeks ago</span><span>this week</span></div>
-        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? `Remote: ${o.origin}` : 'No remote yet'}</div>
+        <div className="meta">{o.first && <>Started {new Date(o.first).toLocaleDateString()}<br /></>}{o.origin ? `Remote: ${o.origin}` : <Backup />}</div>
       </div>
       <div className="card"><h2>Recent changes</h2>
         <ul className="log">{o.latest?.length ? o.latest.map((c, i) => (

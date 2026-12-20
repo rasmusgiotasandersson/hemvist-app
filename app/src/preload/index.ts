@@ -31,6 +31,7 @@ const api = {
   stopDeliverable: call('project:deliverable-stop'),
   core: call('project:core'),
   coreUpdate: call('project:core-update'),
+  setRemote: call('project:remote') as (address: string) => Promise<{ ok: boolean; message?: string } | null>,
   chat: {
     state: call('chat:state'),
     newConversation: call('chat:new'),

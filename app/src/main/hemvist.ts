@@ -1,5 +1,6 @@
 // The main process: the home window listing projects, one window per open project, and what runs behind them.
 // Deliverables and agents run as processes of their own (standalone.ts, agenthost.ts), so they outlive this one.
+import { setRemote } from './remote';
 import { app, BrowserWindow, ipcMain, dialog, shell, nativeTheme, protocol } from 'electron';
 import { execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -202,6 +203,7 @@ ipcMain.handle('project:api', (e, method: string, url: string, body: string | nu
 });
 // The project's core against its upstream, and taking the upstream's version the person reviewed.
 ipcMain.handle('project:core', async e => { const d = byWindow(e); if (!d) return null; await updateCore(d); return { ...(await coreStatus(d)), contract: coreContract(d) }; });
+ipcMain.handle('project:remote', (e, address: string) => { const d = byWindow(e); return d ? setRemote(d, address) : null; });
 ipcMain.handle('project:core-update', (e, next: string) => { const d = byWindow(e); return d ? coreUpdate(d, next) : null; });
 // The wizard in a new project's window: whether the project is still new, and whether to offer the tour.
 ipcMain.handle('setup:state', e => { const d = byWindow(e); return d ? { dir: d, title: displayName(d), fresh: isNew(d) } : null; });
