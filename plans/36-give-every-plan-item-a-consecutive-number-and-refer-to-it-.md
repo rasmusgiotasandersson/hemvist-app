@@ -27,5 +27,5 @@ An id is unique within one project. A reference across projects needs the projec
 
 Done 2026-12-18, as planned. `plan.py add` numbers new items; `plan.py number` numbered this project's 40 existing ones (finished ones oldest first, then the plan's) and renamed their plan files to `N-name.md` with `links.py`, so every link followed; `reword` keeps the number; `alike` treats two numbered lines as one item exactly when the number matches; `finish`'s `mentions` finds `#N`; the app's matching and file naming follow (`planlink.ts`), and its cards show the number because it starts the line. The rule to refer to an item by number and link is a bullet of its own near the top of `.hemvist/AGENTS.md`. Core commit `654ae68`.
 
-Not done: the one plan page with no item (`decide-where-hemvists-page-lives.md`) stays unnumbered; references to other projects need a project name in front, which waits until a project reads another; the app does not yet show a number on its own as a badge, only as the start of the line's text.
+Not done: the one plan page with no number in its name (#9's) stayed unnumbered until 2026-12-20, when [#65](65-consistency-fixes.md) renamed it; references to other projects need a project name in front, which waits until a project reads another; the app does not yet show a number on its own as a badge, only as the start of the line's text.
 

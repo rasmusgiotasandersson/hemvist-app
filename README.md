@@ -56,7 +56,7 @@ npm install
 npm start
 ```
 
-`npm start` first checks that Node, git and uv are installed and says how to get any that are missing, then builds the app and opens it. On macOS, `npm run release` goes one step further: it builds a standalone `Hemvist.app` into `~/Applications`, which you can open like any other app. It is built on your computer, so macOS has no reason to block it. Windows and Linux have not been tried: `npm start` should work there, but `npm run release` is macOS only for now. [app/README.md](app/README.md) describes how the app is put together and how to run its tests.
+`npm start` first checks that Node, git and uv are installed and says how to get any that are missing, then builds the app and opens it. On macOS, `npm run release` goes one step further: it builds a standalone `Hemvist.app` into `~/Applications`, which you can open like any other app. It is built on your computer, so macOS has no reason to block it. Linux and WSL have not been tried: `npm start` should work there, but `npm run release` is macOS only for now. [app/README.md](app/README.md) describes how the app is put together and how to run its tests.
 
 ## Start a project
 

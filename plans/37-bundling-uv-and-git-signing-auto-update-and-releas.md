@@ -32,7 +32,7 @@ Hemvist is the desktop app in `app/`. Today Rasmus builds it on their own Mac. T
 - A project must stay usable without the app (`PROJECT.md`, "Direction: a desktop app"). Its commit hook and agents run `uv` and `git` themselves.
 - The app runs the person's own installed agent, unmodified, and never handles its sign-in (`PROJECT.md`, "An agent chat inside the app"). The item does not include bundling an agent.
 - App updates are separate from core updates, the updates to each project's shared rules and scripts, which already happen automatically (`PROJECT.md`, "Core updates from the app").
-- Windows and Linux have not been tried (`README.md`; `PROJECT.md`, "Verifying a change").
+- Linux has not been tried, and Windows is used only through WSL, never natively (`README.md`; `PROJECT.md`, "Verifying a change"), so a Windows build is not needed.
 
 ## What we do not know yet
 
@@ -41,7 +41,7 @@ The documents are silent on who the first outside users are, which systems they 
 **For Rasmus to decide**
 1. Who is the first download for: developers who already have the tools, or people who have never used a terminal? This settles how much bundling matters.
 2. Which systems come first? My guess is macOS alone.
-3. Is paying for signing worth it? From my own knowledge, not checked: Apple's developer programme costs about US$99 a year, and Windows signing has its own cost. Rasmus turned down hemvist.ai on cost (`DECISIONS.md`, 2026-12-10), so this is a real question.
+3. Is paying for signing worth it? From my own knowledge, not checked: Apple's developer programme costs about US$99 a year. Rasmus turned down hemvist.ai on cost (`DECISIONS.md`, 2026-12-10), so this is a real question.
 
 **To find out (agent)**
 - Whether unsigned downloads are tolerable for a first release. From my knowledge, macOS blocks them until the person overrides it, and its built-in Electron auto-update requires a signed app.

@@ -1,3 +1,3 @@
 # Open consistency findings
 
-None. The 15 findings of 2026-12-14 were all fixed the same day.
+None. The findings of 2026-12-20 were fixed the same day; see `consistency-resolved.md`.

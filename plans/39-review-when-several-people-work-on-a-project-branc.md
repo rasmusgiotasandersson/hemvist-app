@@ -17,10 +17,10 @@ This is not a plan to carry out. The item is under Later, with no holder.
 - Agents commit without asking, and the person reverses what they disagree with. Review happens after the commit. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
 - The app also commits on its own: notes, board changes, conversation transcripts and core updates. ([PROJECT.md](../PROJECT.md#direction-a-desktop-app), [.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
 - Before working on an item, an agent commits a **claim** that moves it to Now, so others can see it is taken. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md)) A claim reaches another person's copy only once it is shared.
-- For Rasmus's own projects there is already a narrower rule: work done in parallel sessions goes on branches and reaches `master` only after he has looked at it. ([people/rasmus.md](../people/rasmus.md))
-- Improvements to the core (the shared rules and scripts) are already sent as a branch for review, or a pull request on GitHub. The GitHub path has never run. ([PROJECT.md](../PROJECT.md#open)) But when the person asks for a contribution, the agent is told to merge it itself. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
+- For this repository there is a narrower rule, the opposite way: work done in parallel sessions goes on branches, and the agent merges it to `main` itself once its tests pass; Rasmus reverses what he disagrees with afterwards. ([people/rasmus.md](../people/rasmus.md), `DECISIONS.md` 2026-12-18)
+- Improvements to the core (the shared rules and scripts) are already sent as a branch for review, or a pull request on GitHub. The GitHub path ran once against a throwaway repository ([#24](24-run-contribute-py-s-fork-and-pull-request-path-aga.md)); GitLab and Forgejo upstreams get a merge or pull request through `glab` or `tea`. But when the person asks for a contribution, the agent is told to merge it itself. ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md))
 - The checks before a commit run on each person's computer, and only once enabled in that clone (copy). ([.hemvist/AGENTS.md](../.hemvist/AGENTS.md)) I found no checks that run on a server.
-- This repo has no remote (a shared copy elsewhere), all commits so far are Rasmus's, and its main branch is `master`.
+- This repo is a private repository on GitHub, all commits so far are Rasmus's, and its main branch is `main`.
 
 ## What we do not know yet
 
