@@ -70,18 +70,52 @@ function Reports({ dl, open }: { dl: Manifest; open: (d: Deliverable) => void })
   );
 }
 
-// A project needs no hosting service. This is the optional step: paste any git address (GitHub, GitLab, Codeberg, a server
-// of one's own, or a folder) and the project is pushed there, for a backup and for sharing.
+// A project needs no hosting service. This is the optional step, written for a person who knows nothing about git: GitHub is the
+// default we steer to (an account, a sign-in, one button), and any other git address, or a folder, goes in the field below.
 function Backup() {
+  const [open, setOpen] = useState(false);
+  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up online</a> (optional)</>;
+  return <><GitHubSteps /><Other /></>;
+}
+
+function GitHubSteps() {
+  const [s, setS] = useState<{ gh: string; login?: string; brew?: boolean } | null>(null);
+  const [busy, setBusy] = useState(''), [msg, setMsg] = useState(''), [code, setCode] = useState(''), [done, setDone] = useState('');
+  const check = () => window.cp.github.state().then(setS);
+  useEffect(() => { check(); return window.cp.github.onCode(c => setCode(c)); }, []);
+  const step = async (name: string, f: () => Promise<{ ok: boolean; message?: string } | null>) => {
+    setBusy(name); setMsg('');
+    const r = await f();
+    setBusy(''); setCode('');
+    if (!r?.ok) setMsg(r?.message || 'That did not work.');
+    return r;
+  };
+  if (!s) return <span className="hint">Checking…</span>;
+  if (done) return <div>Backed up{done !== 'yes' && <>: <a href={done} target="_blank" rel="noreferrer">{done}</a></>}. Every change you commit can now be pushed there.</div>;
+  return <div>
+    <b>Back up to GitHub</b> (free, and private: only you can see it)
+    {s.gh === 'missing' && <div className="hint">First, GitHub's helper program is needed on this computer. {s.brew
+      ? <button disabled={!!busy} onClick={async () => { if ((await step('install', window.cp.github.install))?.ok) check(); }}>{busy === 'install' ? 'Installing… this takes a minute' : 'Install it'}</button>
+      : <>Download it from <a href="https://cli.github.com" target="_blank" rel="noreferrer">cli.github.com</a>, install it, then <a href="#" onClick={e => { e.preventDefault(); check(); }}>check again</a>.</>}</div>}
+    {s.gh === 'signed-out' && <div className="hint">
+      No account yet? <button onClick={() => window.cp.github.signup()}>Create a GitHub account</button> (opens github.com; come back here when you have one).<br />
+      Have one? <button disabled={!!busy} onClick={async () => { if ((await step('login', window.cp.github.login))?.ok) check(); }}>{busy === 'login' ? 'Waiting for GitHub…' : 'Sign in to GitHub'}</button>
+      {code && <div>Your browser opened GitHub. Type this code there: <b style={{ fontSize: '1.3em', letterSpacing: '.1em' }}>{code}</b>, then press Continue and Authorize.</div>}
+    </div>}
+    {s.gh === 'ready' && <div className="hint">Signed in as {s.login}. <button disabled={!!busy} onClick={async () => { const r = await step('create', window.cp.github.create); if (r?.ok) setDone((r as { url?: string }).url || 'yes'); }}>{busy === 'create' ? 'Backing up…' : 'Back this project up'}</button></div>}
+    {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
+  </div>;
+}
+
+function Other() {
   const [open, setOpen] = useState(false), [url, setUrl] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
-  if (!open) return <>Only on this computer. <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Back it up to a git address</a> (optional)</>;
+  if (!open) return <div className="hint">Use GitLab, Codeberg, your own server or a folder instead? <a href="#" onClick={e => { e.preventDefault(); setOpen(true); }}>Enter its address</a></div>;
   const go = async () => { setBusy(true); setMsg(''); const r = await window.cp.setRemote(url); setBusy(false); setMsg(r?.ok ? 'Pushed. Reload the overview to see it.' : r?.message || 'That did not work.'); };
-  return <>
+  return <div>
     <input value={url} placeholder="https://… or git@… or a folder" onChange={e => setUrl(e.target.value)} style={{ width: '100%' }} />
     <button disabled={busy || !url.trim()} onClick={go}>{busy ? 'Pushing…' : 'Save and push'}</button>
-    <span className="hint"> Any git host works; sign in to it the way git already does.</span>
     {msg && <div className="hint" style={{ whiteSpace: 'pre-wrap' }}>{msg}</div>}
-  </>;
+  </div>;
 }
 
 function Activity({ o, a }: { o: Summary; a: Actions }) {

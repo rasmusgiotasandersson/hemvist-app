@@ -31,6 +31,15 @@ const api = {
   stopDeliverable: call('project:deliverable-stop'),
   core: call('project:core'),
   coreUpdate: call('project:core-update'),
+  github: {
+    state: call('github:state') as () => Promise<{ gh: 'missing' | 'signed-out' | 'ready'; login?: string; brew?: boolean }>,
+    install: call('github:install') as () => Promise<{ ok: boolean; message?: string }>,
+    login: call('github:login') as () => Promise<{ ok: boolean; message?: string }>,
+    cancel: call('github:cancel'),
+    signup: call('github:signup'),
+    create: call('github:create') as () => Promise<{ ok: boolean; url?: string; message?: string } | null>,
+    onCode: (f: (code: string, url: string) => void) => { const h = (_: unknown, c: string, u: string) => f(c, u); ipcRenderer.on('github:code', h); return () => { ipcRenderer.removeListener('github:code', h); }; },
+  },
   setRemote: call('project:remote') as (address: string) => Promise<{ ok: boolean; message?: string } | null>,
   chat: {
     state: call('chat:state'),
