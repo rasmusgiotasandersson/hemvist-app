@@ -10,15 +10,27 @@ The way of working comes with the project, and it travels. A new project starts 
 
 It's open source and needs no account. Your files stay readable without the app.
 
-## What you get
+## What the app does
 
-- **An agent that starts informed.** A short written process (`AGENTS.md`) and a record of what the project is (`PROJECT.md`) load at the start of every session. The first session is a conversation: the agent asks what you're doing and writes it down. Nothing important lives only in a chat.
-- **Memory you can read and edit.** Everything the agent knows is plain markdown in the repo, tracked by git. Change a rule or a decision in a file and every later session follows it. The rules are plain `AGENTS.md`, the convention most coding agents read (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot, Antigravity and others), so you aren't tied to one tool.
-- **A desktop app for your projects.** It lists them (finding the ones already on your computer), shows each one's activity from git, and opens it in a workspace: a file tree, a markdown editor where typing `##` and a space makes a heading, one-click notes that name themselves from what you write, and links between documents that survive renames. The tree shows the project exactly as it is on disk, dotfiles included. What the project produces, such as an app or a report, opens from its overview, in a window of its own. The app is in [app/](app/README.md); the projects work without it.
-- **Numbers that are calculated, not guessed.** Put a formula under a markdown table and a script computes the columns. The agent edits the inputs and never does arithmetic itself.
-- **Documents that stay consistent.** `/consistency` reads across your documents and reports where they contradict each other. `/fix-consistency` walks through the findings with you, one at a time, and remembers what you decided.
-- **Changes you can undo.** Every material change is its own small commit, so a single revert undoes it. A pre-commit check refuses to commit a stale table.
-- **A way of working that spreads.** The rules, scripts and checks live in Hemvist core, the `.hemvist/` folder that each project carries a copy of: the process rules, helper scripts, commit hook, slash commands, optional modules and the starter files a new project begins with. It is the shared way of working, kept apart from what a project is about, and each copy is pinned to a version of the project it started from. Newer versions come in without overwriting your own edits, improvements you make go back upstream, and any project can be the starting point for others.
+- **Every project in one place.** The home view lists your projects, finds the ones already on your computer and shows each one's activity from git. **New project** makes one and opens it on a first conversation, in which the agent asks what the project is about and writes it down.
+- **A board for the work.** The project's plan shows as a kanban board: Now, Next, Waiting on and Later. Drag cards, add them, and open any to a page where the agent has already written a plan for it, or a first look at what is known.
+- **Conversations with the agent you already use.** Claude Code or Codex runs inside the app on your own sign-in, which the app never sees, in as many conversations at once as you like. You give the go-ahead on a plan; the agent works in a copy of the project of its own, and the finished work waits in a **Review** column with its changes and a **Merge** button.
+- **A workspace for the files.** The tree shows the project exactly as it is on disk. Markdown opens as rich text and saves back exactly as written, notes start in one click and name themselves, links between documents survive renames, and formula tables recalculate as you edit them.
+- **What the project makes, one click away.** Apps, sites and reports a project declares open from its overview, each in a window of its own that keeps running when Hemvist restarts.
+- **A backup when you want one, never required.** A project works with no account anywhere. When you want a safe copy or colleagues, the overview walks you through GitHub in three plain steps, private unless you choose otherwise; any other git address works too.
+- **Always the latest way of working.** The app keeps every project's core current on its own and shows what each update changed.
+
+## What every project carries
+
+The app is the interface; the way of working lives in each project, in Hemvist core, the `.hemvist/` folder every project carries a copy of. So a project works the same without the app, with any agent that reads `AGENTS.md` (Claude Code, Codex, OpenCode, Cursor, GitHub Copilot and others):
+
+- **An agent that starts informed.** The process rules and a record of what the project is load at the start of every session, so nothing important lives only in a chat.
+- **A plan, decisions and memory you can read and edit,** as plain markdown tracked by git.
+- **Numbers that are calculated, not guessed,** by a formula under a markdown table, and **documents that stay consistent,** checked by `/consistency`.
+- **Changes you can undo:** every material change is its own small commit.
+- **A way of working that spreads:** each project's core is pinned to a version of the project it started from, takes newer versions without losing its own edits, and sends improvements back.
+
+The details are in [Hemvist core's README](https://github.com/rasmusgiotasandersson/hemvist-core).
 
 ## The easy way: let your agent set it up
 
