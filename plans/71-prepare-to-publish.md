@@ -1,4 +1,4 @@
-# #70 Prepare this repository to be made public
+# #71 Prepare this repository to be made public
 
 Scope: project
 

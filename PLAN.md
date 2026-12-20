@@ -4,7 +4,7 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #71 Prepare this repository to be made public: Working together, and no names of private projects in its files or history (agent). → [plan](plans/70-prepare-to-publish.md)
+- #71 Prepare this repository to be made public: Working together, and no names of private projects in its files or history (agent). → [plan](plans/71-prepare-to-publish.md)
 
 ## Next
 
