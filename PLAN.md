@@ -4,6 +4,8 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
+- #56 Take the design module from its own repository (hemvist-module-design), with the references and documents that follow (Claude). → [plan](plans/54-take-the-design-module-from-its-own-repository.md)
+
 ## Next
 
 ## Waiting on
