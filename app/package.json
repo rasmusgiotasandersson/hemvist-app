@@ -6,6 +6,9 @@
   "description": "Desktop app for projects whose repo is the shared memory between a person and an AI agent.",
   "main": "out/main/index.js",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/rasmusgiotasandersson/hemvist-app.git" },
+  "bugs": { "url": "https://github.com/rasmusgiotasandersson/hemvist-app/issues" },
+  "homepage": "https://github.com/rasmusgiotasandersson/hemvist-app#readme",
   "engines": { "node": ">=22.12.0" },
   "scripts": {
     "prestart": "node scripts/check-tools.mjs",
