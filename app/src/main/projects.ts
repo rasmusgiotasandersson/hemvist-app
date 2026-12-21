@@ -108,15 +108,26 @@ export function displayName(dir: string): string {
   return titleCase(path.basename(dir));
 }
 
-export function summaryLine(dir: string): string | null {
+// What a project is, in a line or two. The README says it for people outside the project and is what they read first,
+// so it comes first: its tagline (a bold-only line under the title) and its first prose paragraph. A project without
+// a README, or one with no prose in it, falls back to the first paragraph of PROJECT.md.
+function firstProse(file: string, withTagline: boolean): string | null {
   let text: string;
-  try { text = fs.readFileSync(path.join(dir, 'PROJECT.md'), 'utf8'); } catch { return null; }
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  const clean = (p: string) => p.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|\*|`/g, '').split(/\s+/).join(' ');
+  const out: string[] = [];
   for (const para of text.split(/\n\s*\n/)) {
     const p = para.trim();
-    if (p && !/^(#|[-*+]\s|\||<|>|```|\d+\.\s)/.test(p))
-      return p.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|\*|`/g, '').split(/\s+/).join(' ');
+    if (!p || /^(#|[-*+]\s|\||<|>|```|!\[|\[!\[|\d+\.\s)/.test(p)) continue;
+    if (withTagline && out.length === 0 && /^\*\*[^*]+\*\*$/.test(p) && !p.includes('\n')) { out.push(clean(p)); continue; }
+    out.push(clean(p));
+    break;
   }
-  return null;
+  return out.length ? out.join(' ') : null;
+}
+
+export function summaryLine(dir: string): string | null {
+  return firstProse(path.join(dir, 'README.md'), true) ?? firstProse(path.join(dir, 'PROJECT.md'), false);
 }
 
 // A new project: nothing written yet under "What this repo is" in PROJECT.md, or the starter's older "First task" section

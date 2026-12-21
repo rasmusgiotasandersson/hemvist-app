@@ -62,6 +62,15 @@ test('summary line is the first prose paragraph of PROJECT.md, without markup', 
   assert.strictEqual(summaryLine(dir), 'Seating helps with plans and code. Second line.');
 });
 
+test('summary line comes from the README: its tagline and first paragraph, badges skipped', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'PROJECT.md'), '# PROJECT.md\n\n## What\n\nOld text.\n');
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Lagom\n\n[![CI](a.svg)](b)\n\n**Calories, close enough.**\n\nA *counter* for people who quit.\n\n## More\n\nNo.\n');
+  assert.strictEqual(summaryLine(dir), 'Calories, close enough. A counter for people who quit.');
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Only a title\n\n- a list\n');
+  assert.strictEqual(summaryLine(dir), 'Old text.');
+});
+
 test('a folder name is shown as a title', () => {
   assert.strictEqual(titleCase('my-app'), 'My App');
   assert.strictEqual(titleCase('my_project'), 'My Project');

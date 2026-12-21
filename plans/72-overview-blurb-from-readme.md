@@ -13,3 +13,7 @@ Rasmus, 2026-12-21: the short blurb at the top of a project's overview was stale
 ## How it is checked
 
 Tests in `projects.test.ts` for the README case (tagline plus paragraph), badges skipped, and the fallback; `npm test` and `npm run typecheck`.
+
+## Outcome
+
+Done 2026-12-21. `summaryLine` reads the README's tagline and first prose paragraph (images and badges skipped) and falls back to `PROJECT.md`; `app/WORKSPACE.md` says so. A test covers both cases. The three application projects' `PROJECT.md` openings were also updated the same day, as a stop-gap.
