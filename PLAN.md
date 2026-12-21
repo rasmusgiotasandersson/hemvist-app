@@ -4,8 +4,6 @@ The work ahead, and who holds each piece. One line per item: what it is, who hol
 
 ## Now
 
-- #72 The overview's blurb is taken from the README, not PROJECT.md (Rasmus, agent). → [plan](plans/72-overview-blurb-from-readme.md)
-
 ## Next
 
 ## Waiting on
