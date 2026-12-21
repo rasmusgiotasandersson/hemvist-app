@@ -19,3 +19,7 @@ A search of every commit for the seven names finds nothing; `npm test` passes on
 ## What needs deciding
 
 Nothing: Rasmus asked for it.
+
+## Outcome
+
+Done as planned. The `Working together` section is 588fcae; plans/58 stopped naming the projects in 67f71a4. The history was then rewritten with git-filter-repo, replacing the seven names with `[project]` in every file and commit message (and "a private meta-project" in the sentence of the earlier `PROJECT.md`), and force-pushed to the private repository; a search of every commit finds none of them, and `npm test` passes (112). Commit hashes changed again, so saved links to older commits no longer resolve. Backup: `~/hemvist-backup-2026-12-21-before-names-hemvist-app.bundle`. Different from the plan: filter-repo stopped at a prompt because the 19 December rewrite had left its marker in `.git/filter-repo`; that folder was moved aside (to this session's scratch space) and the rewrite run again. Since conversations stay out of every repository now ([#69](69-back-up-conversations-privately.md)), this repository had none to remove. Left for Rasmus: making hemvist-core public, then this one.
